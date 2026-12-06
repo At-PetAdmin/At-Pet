@@ -3,7 +3,7 @@ project(AtPet VERSION 1.4.0 LANGUAGES CXX)
 # Human-readable version string compiled into the binary (CMake's project VERSION
 # must stay numeric; pre-release suffixes live here). The Windows resource keeps
 # using PROJECT_VERSION_* for FILEVERSION/PRODUCTVERSION.
-set(AT_PET_VERSION_STRING "1.4.0-beta4" CACHE STRING "Human-readable At-Pet version string")
+set(AT_PET_VERSION_STRING "1.4.0-beta5" CACHE STRING "Human-readable At-Pet version string")
 set(AT_PET_FILE_FLAGS "0x0L")
 if(AT_PET_VERSION_STRING MATCHES "-")
     set(AT_PET_FILE_FLAGS "VS_FF_PRERELEASE")
@@ -55,6 +55,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/settingsdialog.cpp
     app/settingsdialog.h
     app/agentsetup.cpp app/agentsetup.h
+    app/tokensdialog.cpp app/tokensdialog.h
     app/updateswidget.cpp app/updateswidget.h
     integrations/setup.qrc
     app/theme.cpp
@@ -110,6 +111,7 @@ if(AT_PET_BUILD_TESTS)
         app/settingsdialog.h
         app/agentsetup.cpp app/agentsetup.h
         app/agentdiscovery.cpp app/agentdiscovery.h
+        app/tokensdialog.cpp app/tokensdialog.h
         app/updateswidget.cpp app/updateswidget.h
         integrations/setup.qrc
         app/petwindow.cpp

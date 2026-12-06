@@ -9,13 +9,13 @@
 
 如果 Windows 拒绝读取已识别快捷方式的目标，列表会标出该快捷方式，安装状态留待确认。
 
-Trae 和 Qoder 会显示找到的版别，同时找到多个版本时可点击展开。主目录内自定义位置中的便携版可以把命令加入 PATH。Grok Build 可以通过 `grok` 命令检测，事件接入需要外部发送端。
+Qoder 国际版和中国版各显示一张卡片，可分别设置。Trae 的版别显示在同一张卡片上。WorkBuddy 和 WorkBuddy AI 共用一张卡片及其事件设置。主目录内自定义位置中的便携版可以把命令加入 PATH。Grok Build 可以通过 `grok` 命令检测，事件接入需要外部发送端。
 
 | Agent | 一键配置位置（用户主目录下） |
 | --- | --- |
 | Claude Code | `.claude/settings.json` |
 | OpenAI Codex | `.codex/hooks.json`（尊重 `CODEX_HOME`） |
-| WorkBuddy / CodeBuddy | `.codebuddy/settings.json` |
+| WorkBuddy / WorkBuddy AI / CodeBuddy | `.codebuddy/settings.json` |
 | Command Code | `.commandcode/settings.json` |
 | Qwen Code | `.qwen/settings.json` |
 | OpenCode V2 | `.config/opencode/plugins/at-pet.ts` 与 `client-auth.mjs`（尊重 `XDG_CONFIG_HOME`） |
@@ -61,6 +61,12 @@ JSON 注释不受支持，需先整理为合法 JSON。OpenCode 文件变更同�
 本地 API 默认启用密钥鉴权。可在「常规设置 → 安全选项」关闭密钥鉴权，应用并重启后即可免密接入。
 内置 Node 集成需将 `client-auth.mjs` 放在入口脚本旁。已安装的旧版发送端如果仍要求读取密钥，请更新发送端。
 详见 [本地 API 认证与迁移](local-api-security.md)。
+
+## 手动上传 Tokens 用量
+
+打开 **设置 → Agent 事件接入 → Tokens 用量**。如果尚未安装 `tokens-cli`，点击 **复制安装命令**，在终端运行 `npm install -g tokens-cli`，再回到窗口点击 **检测 CLI**。系统 PATH 中的独立 `tokens.exe` 也可以使用。
+
+首次使用时点击 **使用 GitHub 登录**，在浏览器里完成授权。点击 **预览用量** 检查本次统计，然后点击 **上传用量** 并确认。上传使用 CLI 当前配置的 Tokens 服务。公开账号提交的用量可能显示在排行榜上。详见 [Tokens 官方文档](https://tokens.ci/zh-CN/docs)。
 
 ## 获取更新
 

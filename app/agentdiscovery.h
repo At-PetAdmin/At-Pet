@@ -11,6 +11,7 @@ struct Result {
     QSet<QString> known;
     QMap<QString, QString> external;
     QSet<QString> inaccessibleDesktop;
+    QSet<QString> workBuddyEditions;
 };
 
 Result scan();

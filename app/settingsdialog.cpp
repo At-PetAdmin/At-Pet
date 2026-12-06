@@ -5,6 +5,7 @@
 #include "quotepack.h"
 #include "theme.h"
 #include "agentsetup.h"
+#include "tokensdialog.h"
 #include "updateswidget.h"
 
 #include <QApplication>
@@ -49,7 +50,6 @@
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QThread>
-#include <QToolButton>
 #include <QScrollBar>
 #include <QDialogButtonBox>
 #include <QVBoxLayout>
@@ -506,6 +506,10 @@ void SettingsDialog::setupUi() {
     btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
     connect(btnScanAgents_, &QPushButton::clicked, this, &SettingsDialog::scanLocalAgents);
     gatewayRow->addWidget(btnScanAgents_);
+    btnTokensUsage_ = new QPushButton(tr("Tokens usage…"), agentsTab);
+    btnTokensUsage_->setObjectName("openTokensUsage");
+    connect(btnTokensUsage_, &QPushButton::clicked, this, [this] { TokensDialog(this).exec(); });
+    gatewayRow->addWidget(btnTokensUsage_);
     agentsLayout->addLayout(gatewayRow);
     agentDiscoveryLabel_ = new QLabel(agentsTab);
     agentDiscoveryLabel_->setObjectName("agentDiscoveryStatus");
@@ -515,7 +519,7 @@ void SettingsDialog::setupUi() {
     auto *agentToolbar = new QHBoxLayout;
     agentSearch_ = new QLineEdit(agentsTab);
     agentSearch_->setObjectName("agentSearch");
-    connect(agentSearch_, &QLineEdit::textChanged, this, &SettingsDialog::filterAgents);
+    agentSearch_->setClearButtonEnabled(true);
     agentToolbar->addWidget(agentSearch_, 1);
     agentSummary_ = new QLabel(agentsTab);
     agentToolbar->addWidget(agentSummary_);
@@ -535,21 +539,16 @@ void SettingsDialog::setupUi() {
     agentScrollArea->setFrameShape(QFrame::NoFrame);
     agentScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     agentScrollArea->viewport()->setAutoFillBackground(false);
+    connect(agentSearch_, &QLineEdit::textChanged, this, [this, agentScrollArea] {
+        filterAgents();
+        agentScrollArea->verticalScrollBar()->setValue(0);
+    });
     agentGroupBox_ = new QGroupBox(tr("Agent connections"), agentScrollArea);
     agentGroupBox_->setAutoFillBackground(false);
     auto *groupLayout = new QVBoxLayout(agentGroupBox_);
     groupLayout->setSpacing(12);
 
     for (const AgentDefinition &agent : agentDefinitions()) {
-        if (agent.key == "trae" || agent.key == "qoder") {
-            auto *editions = new QToolButton(agentGroupBox_);
-            editions->setObjectName("agentEditions_" + agent.key);
-            editions->setCheckable(true);
-            editions->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            connect(editions, &QToolButton::toggled, this, &SettingsDialog::filterAgents);
-            agentEditionButtons_.insert(agent.key, editions);
-            groupLayout->addWidget(editions, 0, Qt::AlignLeft);
-        }
         auto *itemWidget = new QFrame(agentGroupBox_);
         itemWidget->setProperty("agentCard", true);
         agentCards_.insert(agent.key, itemWidget);
@@ -598,6 +597,10 @@ void SettingsDialog::setupUi() {
         itemLayout->addLayout(actions);
         groupLayout->addWidget(itemWidget);
     }
+    agentSearchEmpty_ = new QLabel(agentGroupBox_);
+    agentSearchEmpty_->setObjectName("agentSearchEmpty");
+    agentSearchEmpty_->setWordWrap(true);
+    groupLayout->addWidget(agentSearchEmpty_);
     updateAgentDescriptions();
     updateAgentConnectionLabels();
     groupLayout->addStretch(1);
@@ -1416,6 +1419,7 @@ void SettingsDialog::scanLocalAgents() {
     auto *scan = QThread::create([detected, scanAgents = scanAgents_] { *detected = scanAgents(); });
     connect(scan, &QThread::finished, this, [this, detected] {
         detectedAgents_ = detected->known;
+        workBuddyEditions_ = detected->workBuddyEditions;
         setExternalAgentCards(*detected);
         agentsScanned_ = true;
         btnScanAgents_->setEnabled(true);
@@ -1546,43 +1550,42 @@ void SettingsDialog::updateAgentSetupUi() {
 
 void SettingsDialog::filterAgents() {
     const QString query = agentSearch_->text().trimmed();
+    const QString token = agentAppToken(query);
     const QString international = tr("International");
     const QString china = tr("China");
     QStringList traeEditions;
     if (detectedAgents_.contains("trae")) traeEditions.append(international);
     if (detectedAgents_.contains("traecn")) traeEditions.append(china);
-    const bool bothQoders = detectedAgents_.contains("qoder") && detectedAgents_.contains("qodercn");
-    QSet<QString> matchingGroups;
+    bool hasMatch = false;
     for (const auto &agent : agentDefinitions()) {
-        QString group;
         QString edition;
         QString name = agent.displayName;
         if (agent.key == "trae") {
             edition = traeEditions.join(tr(", "));
-            if (traeEditions.size() > 1) group = "trae";
         } else if (agent.key == "qoder" || agent.key == "qodercn") {
             name = QStringLiteral("Qoder");
             edition = agent.key == "qoder" ? international : china;
-            if (bothQoders) group = "qoder";
+        } else if (agent.key == "workbuddy" && workBuddyEditions_.contains("workbuddyai")) {
+            name = workBuddyEditions_.contains("workbuddy") ? QStringLiteral("WorkBuddy / WorkBuddy AI")
+                                                           : QStringLiteral("WorkBuddy AI");
         }
         if (!edition.isEmpty()) name = tr("%1 (%2)").arg(name, edition);
         agentCheckboxes_.value(agent.key)->setText(name);
-        const QString haystack = name + ' ' + agent.displayName + ' ' + agent.key + ' ' + agent.aliases.join(' ');
-        const bool matching = agentDetected(agent.key) && haystack.contains(query, Qt::CaseInsensitive);
-        auto *editions = agentEditionButtons_.value(group);
-        if (matching && editions) matchingGroups.insert(group);
-        agentCards_.value(agent.key)->setVisible(matching && (!editions || editions->isChecked()));
-    }
-    for (auto it = agentEditionButtons_.cbegin(); it != agentEditionButtons_.cend(); ++it) {
-        const auto *agent = agentDefinitionFor(it.key());
-        it.value()->setText(tr("%1 (%2 editions)").arg(agent->displayName).arg(2));
-        it.value()->setArrowType(it.value()->isChecked() ? Qt::DownArrow : Qt::RightArrow);
-        it.value()->setVisible(matchingGroups.contains(it.key()));
+        const QString haystack = name + ' ' + agent.displayName;
+        const bool matching = agentDetected(agent.key) &&
+            (haystack.contains(query, Qt::CaseInsensitive) ||
+             (!token.isEmpty() && (agent.key.contains(token) || agent.aliases.join(' ').contains(token))));
+        agentCards_.value(agent.key)->setVisible(matching);
+        hasMatch |= matching;
     }
     for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
         const QString name = externalAgentNames_.value(it.key());
-        it.value()->setVisible(name.contains(query, Qt::CaseInsensitive) || it.key().contains(query, Qt::CaseInsensitive));
+        const bool matching = name.contains(query, Qt::CaseInsensitive) || it.key().contains(query, Qt::CaseInsensitive);
+        it.value()->setVisible(matching);
+        hasMatch |= matching;
     }
+    agentSearchEmpty_->setText(tr("No Agents match your search."));
+    agentSearchEmpty_->setVisible(agentsScanned_ && !query.isEmpty() && !hasMatch);
 }
 
 bool SettingsDialog::agentDetected(const QString &key) const {
@@ -1692,6 +1695,7 @@ void SettingsDialog::retranslateUi() {
     agentGatewayCheck_->setToolTip(tr("Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered."));
     btnScanAgents_->setText(tr("Detect local Agents"));
     btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
+    btnTokensUsage_->setText(tr("Tokens usage…"));
     updateAgentDiscoveryLabel();
     filterAgents();
     agentGroupBox_->setTitle(tr("Agent connections"));

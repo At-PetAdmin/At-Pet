@@ -128,6 +128,13 @@ void record(agentdiscovery::Result &result, const QString &command, const QStrin
     if (key.isEmpty()) key = knownKey(name.section('/', -1));
     if (!key.isEmpty()) {
         result.known.insert(key);
+        if (key == "workbuddy") {
+            const QString product = agentAppToken(name.section('/', -1));
+            const QString edition = product == "workbuddy" || product == "workbuddyai"
+                ? product : agentAppToken(command);
+            if (edition == "workbuddy" || edition == "workbuddyai")
+                result.workBuddyEditions.insert(edition);
+        }
         return;
     }
     if (!identifiesAgent(command) && !identifiesAgent(name) && !describesAgent(description)) return;
@@ -398,7 +405,7 @@ agentdiscovery::Result agentdiscovery::scan() {
 #ifdef Q_OS_WIN
 void agentdiscovery::addDesktopShortcuts(const QStringList &directories, Result &result) {
     static const QMap<QString, QString> desktopNames{
-        {"doubao", "Doubao"}, {"workbuddyai", "WorkBuddy AI"}, {"xiaomimimo", "Xiaomi MiMo"},
+        {"doubao", "Doubao"}, {"xiaomimimo", "Xiaomi MiMo"},
     };
     QMap<QString, QString> inaccessible;
     for (const auto &target : agentdesktop::targets(directories)) {

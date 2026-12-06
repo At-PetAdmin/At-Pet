@@ -103,6 +103,17 @@ private slots:
         QCOMPARE(connected.count(), 2);
     }
 
+    void workBuddyEditionsShareAConnection() {
+        AgentConnectivity tracker;
+        QSignalSpy connected(&tracker, &AgentConnectivity::agentConnected);
+        tracker.recordEvent(agentEvent("thinking", "s1", "WorkBuddy AI"));
+        tracker.recordEvent(agentEvent("thinking", "s2", "WorkBuddy"));
+        QCOMPARE(tracker.snapshot().keys(), QStringList{"workbuddy"});
+        QCOMPARE(state(tracker, "workbuddy").value("sessionCount").toInt(), 2);
+        QCOMPARE(connected.count(), 1);
+        QCOMPARE(connected.first().first().toString(), QString("WorkBuddy"));
+    }
+
     void endingAnUnseenSessionDoesNotAnnounce() {
         AgentConnectivity tracker;
         QSignalSpy connected(&tracker, &AgentConnectivity::agentConnected);

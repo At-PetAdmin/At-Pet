@@ -658,8 +658,12 @@ Drag to throw · Right-click to exit</source>
         <translation>%1（%2）</translation>
     </message>
     <message>
-        <source>%1 (%2 editions)</source>
-        <translation>%1（%2 个版本）</translation>
+        <source>No Agents match your search.</source>
+        <translation>没有匹配的 Agent。</translation>
+    </message>
+    <message>
+        <source>Tokens usage…</source>
+        <translation>Tokens 用量…</translation>
     </message>
     <message>
         <source>International</source>
@@ -1764,6 +1768,113 @@ CLI hooks 使用：node scripts/install.mjs cli --repo &lt;项目路径&gt;
     <message>
         <source>The package for this architecture is not available yet.</source>
         <translation>此架构的安装包尚未上传。</translation>
+    </message>
+</context>
+<context>
+    <name>TokensDialog</name>
+    <message>
+        <source>Tokens usage</source>
+        <translation>Tokens 用量</translation>
+    </message>
+    <message>
+        <source>Preview usage from supported coding clients and upload it to Tokens. Usage from public profiles can appear on the leaderboard.</source>
+        <translation>预览受支持的编程客户端用量，并上传到 Tokens。公开账号的用量可能显示在排行榜上。</translation>
+    </message>
+    <message>
+        <source>Sign in with GitHub</source>
+        <translation>使用 GitHub 登录</translation>
+    </message>
+    <message>
+        <source>Preview usage</source>
+        <translation>预览用量</translation>
+    </message>
+    <message>
+        <source>Upload usage…</source>
+        <translation>上传用量…</translation>
+    </message>
+    <message>
+        <source>Tokens CLI output</source>
+        <translation>Tokens CLI 输出</translation>
+    </message>
+    <message>
+        <source>Command output will appear here.</source>
+        <translation>命令输出会显示在这里。</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Copy install command</source>
+        <translation>复制安装命令</translation>
+    </message>
+    <message>
+        <source>Detect CLI</source>
+        <translation>检测 CLI</translation>
+    </message>
+    <message>
+        <source>Tokens documentation</source>
+        <translation>Tokens 文档</translation>
+    </message>
+    <message>
+        <source>Stop command</source>
+        <translation>停止命令</translation>
+    </message>
+    <message>
+        <source>Install command copied. Run it in a terminal, then select Detect CLI.</source>
+        <translation>已复制安装命令。在终端运行后，点击「检测 CLI」。</translation>
+    </message>
+    <message>
+        <source>Could not open the browser.</source>
+        <translation>无法打开浏览器。</translation>
+    </message>
+    <message>
+        <source>Complete the GitHub sign-in in your browser.</source>
+        <translation>请在浏览器中完成 GitHub 登录。</translation>
+    </message>
+    <message>
+        <source>Preparing usage preview…</source>
+        <translation>正在生成用量预览…</translation>
+    </message>
+    <message>
+        <source>Upload Tokens usage</source>
+        <translation>上传 Tokens 用量</translation>
+    </message>
+    <message>
+        <source>Upload aggregated usage for supported clients to your configured Tokens service?</source>
+        <translation>要把受支持客户端的用量汇总上传到已配置的 Tokens 服务吗？</translation>
+    </message>
+    <message>
+        <source>Upload usage</source>
+        <translation>上传用量</translation>
+    </message>
+    <message>
+        <source>Uploading usage…</source>
+        <translation>正在上传用量…</translation>
+    </message>
+    <message>
+        <source>Could not start tokens-cli: %1</source>
+        <translation>无法启动 tokens-cli：%1</translation>
+    </message>
+    <message>
+        <source>Command stopped. If you were uploading, check your Tokens profile before retrying.</source>
+        <translation>命令已停止。如果刚才在上传，请先查看 Tokens 用量页面，再决定是否重试。</translation>
+    </message>
+    <message>
+        <source>Command completed.</source>
+        <translation>命令已完成。</translation>
+    </message>
+    <message>
+        <source>Command failed. See the output below.</source>
+        <translation>命令运行失败，请查看下方输出。</translation>
+    </message>
+    <message>
+        <source>tokens-cli was not found. Install it with npm, then detect it again.</source>
+        <translation>未找到 tokens-cli。请用 npm 安装后重新检测。</translation>
+    </message>
+    <message>
+        <source>tokens-cli is ready. Sign in if this is your first upload.</source>
+        <translation>已找到 tokens-cli。首次上传前请先登录。</translation>
     </message>
 </context>
 </TS>

@@ -2,9 +2,11 @@
 #include "agentsetup.h"
 #include "agentregistry.h"
 #include "settingsdialog.h"
+#include "tokensdialog.h"
 #include "updateswidget.h"
 #include "testsettings.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
@@ -12,7 +14,9 @@
 #include <QImageReader>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QLibraryInfo>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPlainTextEdit>
@@ -22,11 +26,12 @@
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTranslator>
 #include <QTimer>
-#include <QToolButton>
+#include <cstdio>
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -279,15 +284,21 @@ private slots:
         };
         const QString qoder = applications.filePath("Qoder Launcher.exe");
         const QString qoderCn = applications.filePath("Qoder CN Launcher.exe");
+        const QString workBuddy = applications.filePath("WorkBuddy.exe");
+        const QString workBuddyAi = applications.filePath("WorkBuddy AI.exe");
         const QString unknown = applications.filePath("Nebula AI Agent.exe");
         const QString stale = applications.filePath("opencode.exe");
         QVERIFY(write(qoder, {}));
         QVERIFY(write(qoderCn, {}));
+        QVERIFY(write(workBuddy, {}));
+        QVERIFY(write(workBuddyAi, {}));
         QVERIFY(write(unknown, {}));
         QVERIFY(write(stale, {}));
         QVERIFY(shortcut("Qoder", qoder));
         QVERIFY(shortcut("Claude Code", qoder)); // The target determines identity.
         QVERIFY(shortcut("Qoder CN", qoderCn));
+        QVERIFY(shortcut("WorkBuddy", workBuddy));
+        QVERIFY(shortcut("WorkBuddy AI", workBuddyAi));
         QVERIFY(shortcut("Nebula", unknown));
         QVERIFY(shortcut("OpenCode", stale));
         QVERIFY(QFile::remove(stale));
@@ -295,7 +306,8 @@ private slots:
 
         agentdiscovery::Result result;
         agentdiscovery::addDesktopShortcuts({desktop.path()}, result);
-        QCOMPARE(result.known, (QSet<QString>{"qoder", "qodercn"}));
+        QCOMPARE(result.known, (QSet<QString>{"qoder", "qodercn", "workbuddy"}));
+        QCOMPARE(result.workBuddyEditions, (QSet<QString>{"workbuddy", "workbuddyai"}));
         QCOMPARE(result.external.value("nebulaaiagent"), QString("Nebula AI Agent"));
         QCOMPARE(result.external.size(), 1);
     }
@@ -304,7 +316,7 @@ private slots:
     void searchKeepsSelectionAndUpdatesPageExists() {
         QTemporaryDir commands;
         QVERIFY(commands.isValid());
-        for (const QString &command : {"codex", "claude", "grok", "mimo", "mimoagent", "qoder", "qoder-cn", "trae-cn"}) {
+        for (const QString &command : {"codex", "claude", "grok", "mimo", "mimoagent", "qoder", "qoder-cn", "trae", "trae-cn", "workbuddy", "workbuddy-ai"}) {
 #ifdef Q_OS_WIN
             QVERIFY(write(commands.filePath(command + ".exe"), {}));
 #else
@@ -333,21 +345,33 @@ private slots:
         const auto scan = dialog.findChild<QPushButton *>("scanLocalAgents");
         const auto qoder = dialog.findChild<QCheckBox *>("agentEnabled_qoder");
         const auto qoderCn = dialog.findChild<QCheckBox *>("agentEnabled_qodercn");
-        const auto editions = dialog.findChild<QToolButton *>("agentEditions_qoder");
+        const auto trae = dialog.findChild<QCheckBox *>("agentEnabled_trae");
+        const auto workBuddy = dialog.findChild<QCheckBox *>("agentEnabled_workbuddy");
+        const auto empty = dialog.findChild<QLabel *>("agentSearchEmpty");
         const auto gateway = dialog.findChild<QCheckBox *>("agentGatewayCheck");
-        QVERIFY(search && codex && claude && scan && qoder && qoderCn && editions && gateway);
+        QVERIFY(search && codex && claude && scan && qoder && qoderCn && trae && workBuddy && empty && gateway);
         QVERIFY(codex->parentWidget()->isHidden());
         scan->click();
         QTRY_VERIFY(scan->isEnabled());
         QVERIFY(!codex->parentWidget()->isHidden());
-        QVERIFY(!editions->isHidden());
-        QVERIFY(qoder->parentWidget()->isHidden());
-        QVERIFY(qoderCn->parentWidget()->isHidden());
-        editions->click();
         QVERIFY(!qoder->parentWidget()->isHidden());
         QVERIFY(!qoderCn->parentWidget()->isHidden());
         QVERIFY(qoder->text().contains("International"));
         QVERIFY(qoderCn->text().contains("China"));
+        QVERIFY(!trae->parentWidget()->isHidden());
+        QVERIFY(trae->text().contains("International") && trae->text().contains("China"));
+        QCOMPARE(workBuddy->text(), QString("WorkBuddy / WorkBuddy AI"));
+        QVERIFY(!dialog.findChild<QWidget *>("externalAgent_workbuddyai"));
+        search->setText("WorkBuddy AI");
+        QVERIFY(!workBuddy->parentWidget()->isHidden());
+        QVERIFY(qoder->parentWidget()->isHidden());
+        search->setText("Qoder CN");
+        QVERIFY(qoder->parentWidget()->isHidden());
+        QVERIFY(!qoderCn->parentWidget()->isHidden());
+        search->setText("no-matching-agent");
+        QVERIFY(!empty->isHidden());
+        search->clear();
+        QVERIFY(empty->isHidden());
         for (const QString &key : {"grokbuild", "mimocode", "xiaomimimoagent"}) {
             const auto installed = dialog.findChild<QCheckBox *>("agentEnabled_" + key);
             QVERIFY(installed && !installed->parentWidget()->isHidden());
@@ -382,6 +406,64 @@ private slots:
         QVERIFY(dialog.findChild<QPushButton *>("checkUpdatesButton")->isEnabled());
     }
 
+    void tokensCommandsUseInstalledCliAndRequireUploadConfirmation() {
+        QTemporaryDir bin;
+        QVERIFY(bin.isValid());
+        const auto path = qgetenv("PATH");
+        const auto appData = qgetenv("APPDATA");
+        const auto restore = qScopeGuard([&] {
+            qputenv("PATH", path);
+            if (appData.isNull()) qunsetenv("APPDATA");
+            else qputenv("APPDATA", appData);
+        });
+        const QStringList testPath{bin.path(), QCoreApplication::applicationDirPath(),
+                                  QLibraryInfo::path(QLibraryInfo::BinariesPath)};
+        qputenv("PATH", testPath.join(QDir::listSeparator()).toLocal8Bit());
+        qputenv("APPDATA", bin.path().toLocal8Bit());
+        TokensDialog dialog;
+        auto *login = dialog.findChild<QPushButton *>("tokensLogin");
+        auto *preview = dialog.findChild<QPushButton *>("tokensPreview");
+        auto *upload = dialog.findChild<QPushButton *>("tokensUpload");
+        auto *output = dialog.findChild<QPlainTextEdit *>("tokensOutput");
+        auto *status = dialog.findChild<QLabel *>("tokensStatus");
+        auto *refresh = dialog.findChild<QPushButton *>("tokensDetect");
+        QVERIFY(login && preview && upload && output && status && refresh);
+        QVERIFY(!preview->isEnabled());
+#ifdef Q_OS_WIN
+        const QString architecture = QSysInfo::currentCpuArchitecture() == "arm64" ? "arm64" : "x64";
+        const auto cli = bin.filePath("npm/node_modules/tokens-cli/node_modules/tokens-cli-win32-" +
+                                      architecture + "-msvc/bin/tokens.exe");
+        QVERIFY(QDir().mkpath(QFileInfo(cli).absolutePath()));
+#else
+        const auto cli = bin.filePath("tokens");
+#endif
+        QVERIFY(QFile::copy(QCoreApplication::applicationFilePath(), cli));
+        refresh->click();
+        QVERIFY(preview->isEnabled());
+        login->click();
+        QTRY_VERIFY(login->isEnabled());
+        QCOMPARE(output->toPlainText().trimmed(), QString("login"));
+        preview->click();
+        QTRY_VERIFY(preview->isEnabled());
+        QCOMPARE(output->toPlainText().trimmed(), QString("submit --dry-run"));
+
+        QTimer::singleShot(0, &dialog, [] {
+            if (auto *confirm = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                confirm->button(QMessageBox::Cancel)->click();
+        });
+        upload->click();
+        QCOMPARE(output->toPlainText().trimmed(), QString("submit --dry-run"));
+        QTimer::singleShot(0, &dialog, [] {
+            if (auto *confirm = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                for (auto *button : confirm->buttons())
+                    if (confirm->buttonRole(button) == QMessageBox::AcceptRole) button->click();
+        });
+        upload->click();
+        QTRY_VERIFY(upload->isEnabled());
+        QCOMPARE(output->toPlainText().trimmed(), QString("submit"));
+        QCOMPARE(status->text(), QString("Command failed. See the output below."));
+    }
+
     void optionalVisualAndLiveUpdateCheck() {
         const QString folder = qEnvironmentVariable("AT_PET_UI_CAPTURE_DIR");
         if (folder.isEmpty()) QSKIP("Set AT_PET_UI_CAPTURE_DIR for manual visual and live-network verification.");
@@ -392,11 +474,19 @@ private slots:
         QVERIFY(translator.load(qEnvironmentVariable("AT_PET_TRANSLATION")));
         qApp->installTranslator(&translator);
         QSettings().setValue("ui/theme", "light");
-        SettingsDialog dialog;
+        const auto installedAgents = [] {
+            agentdiscovery::Result result;
+            result.known = {"qoder", "qodercn", "workbuddy"};
+            result.workBuddyEditions = {"workbuddy", "workbuddyai"};
+            return result;
+        };
+        SettingsDialog dialog(nullptr, installedAgents);
         auto *tabs = dialog.findChild<QTabWidget *>();
         tabs->setCurrentIndex(1);
         dialog.show();
-        QTest::qWait(300);
+        QTRY_VERIFY(dialog.findChild<QPushButton *>("scanLocalAgents")->isEnabled());
+        dialog.findChild<QLineEdit *>("agentSearch")->setText("Qoder");
+        QCoreApplication::processEvents();
         QVERIFY(dialog.grab().save(QDir(folder).filePath("agent-setup-light.png")));
         tabs->setCurrentIndex(4);
         dialog.findChild<QPushButton *>("checkUpdatesButton")->click();
@@ -405,11 +495,19 @@ private slots:
             << dialog.findChild<QLabel *>("updateStatus")->toolTip();
         QVERIFY(dialog.grab().save(QDir(folder).filePath("updates-light.png")));
         QSettings().setValue("ui/theme", "dark");
-        SettingsDialog dark;
+        SettingsDialog dark(nullptr, installedAgents);
         dark.findChild<QTabWidget *>()->setCurrentIndex(1);
         dark.show();
-        QTest::qWait(300);
+        QTRY_VERIFY(dark.findChild<QPushButton *>("scanLocalAgents")->isEnabled());
+        dark.findChild<QLineEdit *>("agentSearch")->setText("Qoder");
+        QCoreApplication::processEvents();
         QVERIFY(dark.grab().save(QDir(folder).filePath("agent-setup-dark.png")));
+        dark.findChild<QLineEdit *>("agentSearch")->setText("WorkBuddy AI");
+        QCoreApplication::processEvents();
+        QVERIFY(dark.grab().save(QDir(folder).filePath("workbuddy-dark.png")));
+        TokensDialog tokens(&dark);
+        tokens.show();
+        QVERIFY(tokens.grab().save(QDir(folder).filePath("tokens-usage-dark.png")));
         qApp->removeTranslator(&translator);
     }
 
@@ -450,5 +548,15 @@ private slots:
     }
 };
 
-QTEST_MAIN(AgentSetupTest)
+int main(int argc, char **argv) {
+    if (QFileInfo(QString::fromLocal8Bit(argv[0])).completeBaseName() == "tokens") {
+        QStringList arguments;
+        for (int i = 1; i < argc; ++i) arguments << QString::fromUtf8(argv[i]);
+        std::puts(qPrintable(arguments.join(' ')));
+        return arguments == QStringList{"submit"} ? 1 : 0;
+    }
+    QApplication app(argc, argv);
+    AgentSetupTest test;
+    return QTest::qExec(&test, argc, argv);
+}
 #include "tst_agentsetup.moc"
