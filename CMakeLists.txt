@@ -3,7 +3,7 @@ project(AtPet VERSION 1.4.0 LANGUAGES CXX)
 # Human-readable version string compiled into the binary (CMake's project VERSION
 # must stay numeric; pre-release suffixes live here). The Windows resource keeps
 # using PROJECT_VERSION_* for FILEVERSION/PRODUCTVERSION.
-set(AT_PET_VERSION_STRING "1.4.0-beta3" CACHE STRING "Human-readable At-Pet version string")
+set(AT_PET_VERSION_STRING "1.4.0-beta4" CACHE STRING "Human-readable At-Pet version string")
 set(AT_PET_FILE_FLAGS "0x0L")
 if(AT_PET_VERSION_STRING MATCHES "-")
     set(AT_PET_FILE_FLAGS "VS_FF_PRERELEASE")
@@ -65,7 +65,9 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
 target_link_libraries(at-pet PRIVATE Qt6::Widgets Qt6::Network at-pet-pets at-pet-api)
 target_include_directories(at-pet PRIVATE tests)
 if(WIN32)
-    target_link_libraries(at-pet PRIVATE advapi32)
+    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version)
+    target_sources(at-pet PRIVATE app/agentdesktop_win.cpp app/agentdesktop_win.h)
+    target_link_libraries(at-pet PRIVATE advapi32 ${AT_PET_DESKTOP_LIBS})
     configure_file(
         assets/branding/app-icon.rc.in
         "${CMAKE_CURRENT_BINARY_DIR}/app-icon.rc"
@@ -126,6 +128,10 @@ if(AT_PET_BUILD_TESTS)
     target_include_directories(at-pet-test-ui PRIVATE app)
     target_compile_definitions(at-pet-test-ui PRIVATE AT_PET_VERSION="${AT_PET_VERSION_STRING}")
     target_link_libraries(at-pet-test-ui PUBLIC Qt6::Widgets Qt6::Network)
+    if(WIN32)
+        target_sources(at-pet-test-ui PRIVATE app/agentdesktop_win.cpp app/agentdesktop_win.h)
+        target_link_libraries(at-pet-test-ui PUBLIC ${AT_PET_DESKTOP_LIBS})
+    endif()
 
     function(at_pet_add_test name source)
         qt_add_executable(${name} tests/${source})
@@ -192,7 +198,7 @@ if(AT_PET_BUILD_TESTS)
     target_compile_definitions(companion-flow PRIVATE AT_PET_COMPANION_TEST AT_PET_VERSION="${AT_PET_VERSION_STRING}")
     target_link_libraries(companion-flow PRIVATE Qt6::Widgets Qt6::Network Qt6::Test at-pet-pets at-pet-api)
     if(WIN32)
-        target_link_libraries(companion-flow PRIVATE advapi32)
+        target_link_libraries(companion-flow PRIVATE advapi32 ${AT_PET_DESKTOP_LIBS})
     endif()
     set_target_properties(companion-flow PROPERTIES WIN32_EXECUTABLE FALSE)
     add_test(NAME companion-flow COMMAND companion-flow)

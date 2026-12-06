@@ -19,6 +19,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTabWidget>
@@ -26,6 +27,11 @@
 #include <QTranslator>
 #include <QTimer>
 #include <QToolButton>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <shlobj.h>
+#endif
 
 namespace {
 QByteArray read(const QString &path) { QFile f(path); if (!f.open(QIODevice::ReadOnly)) return {}; return f.readAll(); }
@@ -202,6 +208,8 @@ private slots:
                         R"({"name":"@demo/aurora","description":"An IDE-independent AI coding agent","bin":{"aurora":"cli.js"}})"));
         QVERIFY(package("custom npm/node_modules/ssh-agent",
                         R"({"name":"ssh-agent","description":"An SSH credential agent","bin":"cli.js"})"));
+        QVERIFY(package("custom npm/node_modules/tokens-cli",
+                        R"({"name":"tokens-cli","description":"A CLI tool and visualization dashboard for tracking AI coding assistant token usage and costs","bin":{"tokens":"cli.js"}})"));
         QVERIFY(package("custom npm/node_modules/broken-ai-agent",
                         R"({"name":"broken-ai-agent","bin":"removed.js"})"));
         QVERIFY(package("custom pnpm/global/v11/group-a/node_modules/@demo/nebula",
@@ -248,6 +256,51 @@ private slots:
         QCOMPARE(result.external.value("lunarcodeagent"), QString("lunar-code-agent"));
     }
 
+#ifdef Q_OS_WIN
+    void followsValidDesktopTargetsAcrossDirectories() {
+        QTemporaryDir desktop;
+        QTemporaryDir applications;
+        QVERIFY(desktop.isValid() && applications.isValid());
+        const HRESULT initialization = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        QVERIFY(SUCCEEDED(initialization) || initialization == RPC_E_CHANGED_MODE);
+        const auto uninitialize = qScopeGuard([&] { if (SUCCEEDED(initialization)) CoUninitialize(); });
+        const auto shortcut = [&](const QString &name, const QString &target) {
+            IShellLinkW *link = nullptr;
+            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                        IID_IShellLinkW, reinterpret_cast<void **>(&link)))) return false;
+            const auto releaseLink = qScopeGuard([&] { link->Release(); });
+            const auto dst = QDir::toNativeSeparators(target).toStdWString();
+            if (FAILED(link->SetPath(dst.c_str()))) return false;
+            IPersistFile *persist = nullptr;
+            if (FAILED(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&persist)))) return false;
+            const auto releaseFile = qScopeGuard([&] { persist->Release(); });
+            const auto location = QDir::toNativeSeparators(desktop.filePath(name + ".lnk")).toStdWString();
+            return SUCCEEDED(persist->Save(location.c_str(), TRUE));
+        };
+        const QString qoder = applications.filePath("Qoder Launcher.exe");
+        const QString qoderCn = applications.filePath("Qoder CN Launcher.exe");
+        const QString unknown = applications.filePath("Nebula AI Agent.exe");
+        const QString stale = applications.filePath("opencode.exe");
+        QVERIFY(write(qoder, {}));
+        QVERIFY(write(qoderCn, {}));
+        QVERIFY(write(unknown, {}));
+        QVERIFY(write(stale, {}));
+        QVERIFY(shortcut("Qoder", qoder));
+        QVERIFY(shortcut("Claude Code", qoder)); // The target determines identity.
+        QVERIFY(shortcut("Qoder CN", qoderCn));
+        QVERIFY(shortcut("Nebula", unknown));
+        QVERIFY(shortcut("OpenCode", stale));
+        QVERIFY(QFile::remove(stale));
+        QVERIFY(write(desktop.filePath("Grok Build.url"), "[InternetShortcut]\nURL=https://example.invalid/\n"));
+
+        agentdiscovery::Result result;
+        agentdiscovery::addDesktopShortcuts({desktop.path()}, result);
+        QCOMPARE(result.known, (QSet<QString>{"qoder", "qodercn"}));
+        QCOMPARE(result.external.value("nebulaaiagent"), QString("Nebula AI Agent"));
+        QCOMPARE(result.external.size(), 1);
+    }
+#endif
+
     void searchKeepsSelectionAndUpdatesPageExists() {
         QTemporaryDir commands;
         QVERIFY(commands.isValid());
@@ -269,7 +322,10 @@ private slots:
         const QString installedAgentFile = QDir(externalAgent).filePath("cli.js");
         QVERIFY(write(installedAgentFile, {}));
         SettingsDialog dialog(nullptr, [home = commands.path(), environment] {
-            return agentdiscovery::scanUserInstallations(home, environment);
+            auto result = agentdiscovery::scanUserInstallations(home, environment);
+            result.external.insert("protectedagent", "Protected Agent");
+            result.inaccessibleDesktop.insert("protectedagent");
+            return result;
         });
         const auto search = dialog.findChild<QLineEdit *>("agentSearch");
         const auto codex = dialog.findChild<QCheckBox *>("agentEnabled_openaicodex");
@@ -299,6 +355,10 @@ private slots:
         QVERIFY(!dialog.findChild<QCheckBox *>("agentEnabled_cursor"));
         const auto atlas = dialog.findChild<QWidget *>("externalAgent_atlas");
         QVERIFY(atlas && !atlas->isHidden());
+        const auto restricted = dialog.findChild<QWidget *>("externalAgent_protectedagent");
+        QVERIFY(restricted && !restricted->isHidden());
+        QCOMPARE(restricted->findChild<QLabel *>("externalAgentDescription")->text(),
+                 QString("Desktop shortcut found · Cannot read target"));
         QVERIFY(gateway->isChecked());
         QSignalSpy gatewayChanges(&dialog, &SettingsDialog::agentGatewayToggled);
         gateway->click();

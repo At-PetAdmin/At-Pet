@@ -127,7 +127,8 @@ private:
     void updateAgentDescriptions();
     void updateAgentConnectionLabels();
     void scanLocalAgents();
-    void setExternalAgentCards(const QMap<QString, QString> &agents);
+    void setExternalAgentCards(const agentdiscovery::Result &agents);
+    QString externalAgentDescription(const QString &key) const;
     void updateAgentDiscoveryLabel();
     void configureAgents(const QStringList &keys);
     void showAgentGuide(const QString &key);
@@ -176,6 +177,7 @@ private:
     QLabel *agentDiscoveryLabel_ = nullptr;
     std::function<agentdiscovery::Result()> scanAgents_;
     QSet<QString> detectedAgents_;
+    QSet<QString> inaccessibleDesktopAgents_;
     QMap<QString, QString> externalAgentNames_;
     QHash<QString, QWidget *> externalAgentCards_;
     QHash<QString, QToolButton *> agentEditionButtons_;

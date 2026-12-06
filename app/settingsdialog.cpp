@@ -1416,7 +1416,7 @@ void SettingsDialog::scanLocalAgents() {
     auto *scan = QThread::create([detected, scanAgents = scanAgents_] { *detected = scanAgents(); });
     connect(scan, &QThread::finished, this, [this, detected] {
         detectedAgents_ = detected->known;
-        setExternalAgentCards(detected->external);
+        setExternalAgentCards(*detected);
         agentsScanned_ = true;
         btnScanAgents_->setEnabled(true);
         updateAgentDiscoveryLabel();
@@ -1427,15 +1427,16 @@ void SettingsDialog::scanLocalAgents() {
     scan->start();
 }
 
-void SettingsDialog::setExternalAgentCards(const QMap<QString, QString> &agents) {
+void SettingsDialog::setExternalAgentCards(const agentdiscovery::Result &agents) {
     for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
         agentConnectionLabels_.remove(it.key());
         delete it.value();
     }
     externalAgentCards_.clear();
-    externalAgentNames_ = agents;
+    externalAgentNames_ = agents.external;
+    inaccessibleDesktopAgents_ = agents.inaccessibleDesktop;
     auto *layout = static_cast<QVBoxLayout *>(agentGroupBox_->layout());
-    for (auto it = agents.cbegin(); it != agents.cend(); ++it) {
+    for (auto it = externalAgentNames_.cbegin(); it != externalAgentNames_.cend(); ++it) {
         auto *card = new QFrame(agentGroupBox_);
         card->setObjectName(QStringLiteral("externalAgent_") + it.key());
         card->setProperty("agentCard", true);
@@ -1450,7 +1451,7 @@ void SettingsDialog::setExternalAgentCards(const QMap<QString, QString> &agents)
         row->addWidget(name, 1);
         row->addWidget(status);
         body->addLayout(row);
-        auto *description = new QLabel(tr("External sender required"), card);
+        auto *description = new QLabel(externalAgentDescription(it.key()), card);
         description->setObjectName("externalAgentDescription");
         body->addWidget(description);
         agentConnectionLabels_.insert(it.key(), status);
@@ -1458,6 +1459,11 @@ void SettingsDialog::setExternalAgentCards(const QMap<QString, QString> &agents)
         layout->insertWidget(layout->count() - 1, card);
     }
     updateAgentConnectionLabels();
+}
+
+QString SettingsDialog::externalAgentDescription(const QString &key) const {
+    return inaccessibleDesktopAgents_.contains(key) ? tr("Desktop shortcut found · Cannot read target")
+                                                     : tr("External sender required");
 }
 
 void SettingsDialog::updateAgentDiscoveryLabel() {
@@ -1498,8 +1504,8 @@ void SettingsDialog::updateAgentConnectionLabels() {
 }
 
 void SettingsDialog::updateAgentDescriptions() {
-    for (auto *card : externalAgentCards_)
-        card->findChild<QLabel *>("externalAgentDescription")->setText(tr("External sender required"));
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it)
+        it.value()->findChild<QLabel *>("externalAgentDescription")->setText(externalAgentDescription(it.key()));
     for (const AgentDefinition &agent : agentDefinitions()) {
         QLabel *label = agentDescriptionLabels_.value(agent.key, nullptr);
         if (label) {

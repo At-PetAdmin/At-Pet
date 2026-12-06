@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 
 #ifdef Q_OS_WIN
+#include "agentdesktop_win.h"
 #include <QSettings>
 #endif
 
@@ -91,6 +92,8 @@ QString npmPrefix(const QString &home, const QProcessEnvironment &env, const Use
 
 QString knownKey(const QString &label) {
     const QString token = agentAppToken(label);
+    if (token == "qoderlauncher") return QStringLiteral("qoder");
+    if (token == "qodercnlauncher") return QStringLiteral("qodercn");
     if (token == "traecn" || token == "qodercli" || token == "dsh") {
         if (token == "qodercli") return QStringLiteral("qoder");
         if (token == "dsh") return QStringLiteral("deepseekharness");
@@ -109,6 +112,16 @@ bool identifiesAgent(QString text) {
     return description.match(text).hasMatch();
 }
 
+bool describesAgent(const QString &description) {
+    // The introductory description should describe the executable itself. Phrases
+    // such as "a dashboard for tracking AI coding assistant usage" are about a dependency.
+    static const QRegularExpression purpose(QStringLiteral(R"(\b(?:for|to|with|that)\b)"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    const auto clause = purpose.match(description);
+    const QString lead = clause.hasMatch() ? description.left(clause.capturedStart()) : description;
+    return identifiesAgent(lead);
+}
+
 void record(agentdiscovery::Result &result, const QString &command, const QString &name,
             const QString &description = {}) {
     QString key = knownKey(command);
@@ -117,7 +130,7 @@ void record(agentdiscovery::Result &result, const QString &command, const QStrin
         result.known.insert(key);
         return;
     }
-    if (!identifiesAgent(command) && !identifiesAgent(name) && !identifiesAgent(description)) return;
+    if (!identifiesAgent(command) && !identifiesAgent(name) && !describesAgent(description)) return;
     key = agentAppToken(command);
     if (key.isEmpty() || name.size() > 120 || result.external.values().contains(name)) return;
     if (!result.external.contains(key) || name != command)
@@ -149,8 +162,12 @@ void scanNodePackage(const QDir &package, const UserDirectory &profile, agentdis
     const QString name = manifest.value("name").toString();
     if (name.isEmpty()) return;
     QString description = manifest.value("description").toString();
-    for (const auto &keyword : manifest.value("keywords").toArray())
-        description += ' ' + keyword.toString();
+    for (const auto &keyword : manifest.value("keywords").toArray()) {
+        if (identifiesAgent(keyword.toString())) {
+            description.prepend(keyword.toString() + ' ');
+            break;
+        }
+    }
     const auto bin = manifest.value("bin");
     const QJsonObject launchers = bin.isString() ? QJsonObject{{name.section('/', -1), bin}} : bin.toObject();
     for (auto it = launchers.begin(); it != launchers.end(); ++it) {
@@ -373,6 +390,43 @@ agentdiscovery::Result agentdiscovery::scan() {
     auto result = scanUserInstallations(user.absolutePath(), env);
 #ifdef Q_OS_WIN
     scanWindowsRegistrations(UserDirectory(user), result);
+    addDesktopShortcuts(agentdesktop::folders(), result);
 #endif
     return result;
 }
+
+#ifdef Q_OS_WIN
+void agentdiscovery::addDesktopShortcuts(const QStringList &directories, Result &result) {
+    static const QMap<QString, QString> desktopNames{
+        {"doubao", "Doubao"}, {"workbuddyai", "WorkBuddy AI"}, {"xiaomimimo", "Xiaomi MiMo"},
+    };
+    QMap<QString, QString> inaccessible;
+    for (const auto &target : agentdesktop::targets(directories)) {
+        if (!target.package.isEmpty()) {
+            record(result, target.package, target.package);
+            continue;
+        }
+        const QString executable = QFileInfo(target.executable).completeBaseName();
+        const QString product = target.product.isEmpty() ? executable : target.product;
+        const QString token = agentAppToken(executable);
+        if (target.accessDenied) {
+            const auto *agent = agentDefinitionFor(knownKey(executable));
+            if (agent) inaccessible.insert(agent->key, agent->displayName);
+            else if (desktopNames.contains(token)) inaccessible.insert(token, desktopNames.value(token));
+            else if (identifiesAgent(executable)) inaccessible.insert(token, executable);
+            continue;
+        }
+        // These desktop apps are distinct from the similarly named CLI integrations.
+        if (desktopNames.contains(token)) {
+            result.external.insert(token, desktopNames.value(token));
+        } else {
+            record(result, executable, product);
+        }
+    }
+    for (auto it = inaccessible.cbegin(); it != inaccessible.cend(); ++it) {
+        if (result.known.contains(it.key()) || result.external.contains(it.key())) continue;
+        result.external.insert(it.key(), it.value());
+        result.inaccessibleDesktop.insert(it.key());
+    }
+}
+#endif
