@@ -53,7 +53,9 @@ bool save(const QString &path, const QByteArray &data, bool backup, agentsetup::
 }
 }
 
-bool agentsetup::canConfigure(const QString &key) { return targetFor(key) != nullptr || key == "opencode"; }
+bool agentsetup::canConfigure(const QString &key) {
+    return targetFor(key) != nullptr || key == "opencode" || key == "mimocode" || key == "xiaomimimoagent";
+}
 
 QString agentsetup::configPath(const QString &key, const QString &home) {
     if (const auto *target = targetFor(key)) {
@@ -62,9 +64,10 @@ QString agentsetup::configPath(const QString &key, const QString &home) {
             return QDir(qEnvironmentVariable("CODEX_HOME")).filePath("hooks.json");
         return QDir(home).filePath(QLatin1String(target->path));
     }
-    if (key == "opencode") {
+    if (key == "opencode" || key == "mimocode") {
         const QString configHome = home == QDir::homePath() ? qEnvironmentVariable("XDG_CONFIG_HOME") : QString();
-        return QDir(configHome.isEmpty() ? QDir(home).filePath(".config") : configHome).filePath("opencode/plugins/at-pet.ts");
+        return QDir(configHome.isEmpty() ? QDir(home).filePath(".config") : configHome)
+            .filePath(key == "opencode" ? "opencode/plugins/at-pet.ts" : "mimocode/plugins/at-pet.js");
     }
     return {};
 }
@@ -92,6 +95,10 @@ QString agentsetup::guideText(const QString &key) {
         text = tr("Clone At-PetAdmin/github-copilot_at-pet. From its root run:\nnode scripts/install.mjs app --repo <project>\nFor CLI hooks: node scripts/install.mjs cli --repo <project>\nReload the Copilot App extension or restart Copilot CLI.");
     else if (key == "opencode")
         text = tr("One-click setup installs at-pet.ts and client-auth.mjs into the global OpenCode plugins folder. Restart OpenCode V2 after setup. See the organization repository for manual installation.");
+    else if (key == "mimocode")
+        text = tr("One-click setup installs the MiMo Code plugin to report session and tool activity. Restart MiMo Code after setup. Tool approvals stay in MiMo Code.");
+    else if (key == "xiaomimimoagent")
+        text = tr("Install the At-Pet launcher, then run node <launcher path> followed by your usual mimoagent arguments. The launcher reports batch start and result. MiMoAgent keeps control of its own commands and permissions.");
     else if (key == "kimicode")
         text = tr("Merge the Kimi Code config.toml hook example from the organization repository and point it to agent-bridge/bridge.mjs with the kimi-code profile. TOML is not changed automatically.");
     else if (canConfigure(key))
@@ -99,20 +106,39 @@ QString agentsetup::guideText(const QString &key) {
     else if (agentDefinitionFor(key) && agentDefinitionFor(key)->integration != AgentIntegration::ExternalRequired)
         text = tr("Follow this Agent's installation instructions in the organization repository. Its plugin or hook format requires manual setup. Restart the Agent after installation.");
     else text = tr("No sender is bundled for this Agent. Follow the compatibility guide to connect an external integration to the local API.");
-    return text + "\n\n" + tr("At-Pet 1.3.4+ requires local API authentication. Update the sender too; Node integrations need client-auth.mjs beside the entry script. Older organization plugins may need an authentication update. A configured hook is only shown as Connected after a real event arrives.");
+    return text + "\n\n" + tr("The local API requires a key by default. You can change this under General Settings > Security Options. Keep client-auth.mjs beside the Node integration entry script. A configured hook is shown as Connected after a real event arrives.");
 }
 
 agentsetup::Result agentsetup::configure(const QString &key, const QString &home, const QString &runtimeRoot, quint16 port) {
     Result result;
     result.path = configPath(key, home);
     if (!canConfigure(key) || !port) { result.error = tr("This Agent requires manual setup."); return result; }
-    if (key == "opencode") {
-        QFile source(":/integrations/agent-plugins/opencode/at-pet.ts");
-        QFile auth(":/integrations/agent-plugins/opencode/client-auth.mjs");
+    if (key == "xiaomimimoagent") {
+        const QDir bin(QDir(runtimeRoot).filePath("mimoagent"));
+        result.path = bin.filePath("at-pet-mimoagent.mjs");
+        QFile source(":/integrations/agent-plugins/mimoagent/at-pet-mimoagent.mjs");
+        QFile auth(":/integrations/agent-bridge/client-auth.mjs");
+        if (!source.open(QIODevice::ReadOnly) || !auth.open(QIODevice::ReadOnly)) {
+            result.error = tr("Bundled integration files are missing.");
+            return result;
+        }
+        QByteArray launcher = source.readAll();
+        launcher.replace("http://127.0.0.1:8765", QString("http://127.0.0.1:%1").arg(port).toUtf8());
+        if (!save(bin.filePath("client-auth.mjs"), auth.readAll(), true, &result)) return result;
+        result.ok = save(result.path, launcher, true, &result);
+        return result;
+    }
+    if (key == "opencode" || key == "mimocode") {
+        const bool mimo = key == "mimocode";
+        QFile source(mimo ? ":/integrations/agent-plugins/mimo-code/at-pet.js"
+                          : ":/integrations/agent-plugins/opencode/at-pet.ts");
+        QFile auth(mimo ? ":/integrations/agent-bridge/client-auth.mjs"
+                        : ":/integrations/agent-plugins/opencode/client-auth.mjs");
         if (!source.open(QIODevice::ReadOnly) || !auth.open(QIODevice::ReadOnly)) { result.error = tr("Bundled integration files are missing."); return result; }
         QByteArray plugin = source.readAll();
         plugin.replace("http://127.0.0.1:8765", QString("http://127.0.0.1:%1").arg(port).toUtf8());
-        if (!save(QFileInfo(result.path).dir().filePath("client-auth.mjs"), auth.readAll(), true, &result)) return result;
+        const QString authName = mimo ? "at-pet-client-auth.mjs" : "client-auth.mjs";
+        if (!save(QFileInfo(result.path).dir().filePath(authName), auth.readAll(), true, &result)) return result;
         if (!save(result.path, plugin, true, &result)) return result;
         result.ok = true; return result;
     }

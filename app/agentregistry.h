@@ -14,7 +14,7 @@ enum class AgentMonitorType {
 // uses it so a listed agent is never mistaken for a working integration.
 enum class AgentIntegration {
     BuiltInAdapter,   // native C++ adapter, nothing to configure
-    ProfileShipped,   // bridge/profile included, the agent still needs its hook configured
+    ProfileShipped,   // sender included, the agent still needs setup
     ExternalRequired  // name only; this repository ships no sender yet
 };
 
@@ -67,14 +67,21 @@ inline const QVector<AgentDefinition> &agentDefinitions() {
          QStringLiteral("Google Gemini CLI hooks; no sender is bundled yet"),
          {QStringLiteral("gemini"), QStringLiteral("googlegemini")},
          AgentMonitorType::ExternalHttpApi, AgentIntegration::ExternalRequired},
-        {QStringLiteral("cursor"), QStringLiteral("Cursor"),
-         QStringLiteral("Cursor agent hooks; no sender is bundled yet"), {QStringLiteral("cursorai")},
+        {QStringLiteral("grokbuild"), QStringLiteral("Grok Build"),
+         QStringLiteral("Grok Build coding agent; no sender is bundled yet"), {QStringLiteral("grok")},
          AgentMonitorType::ExternalHttpApi, AgentIntegration::ExternalRequired},
+        {QStringLiteral("mimocode"), QStringLiteral("Xiaomi MiMo Code"),
+         QStringLiteral("Xiaomi MiMo Code session events via the bundled plugin"), {QStringLiteral("mimo")},
+         AgentMonitorType::ExternalHttpApi, AgentIntegration::ProfileShipped},
+        {QStringLiteral("xiaomimimoagent"), QStringLiteral("Xiaomi MiMoAgent"),
+         QStringLiteral("Xiaomi MiMoAgent batch activity via the bundled launcher"), {QStringLiteral("mimoagent")},
+         AgentMonitorType::ExternalHttpApi, AgentIntegration::ProfileShipped},
         {QStringLiteral("windsurf"), QStringLiteral("Windsurf"),
          QStringLiteral("Windsurf agent hooks; no sender is bundled yet"), {QStringLiteral("codeium")},
          AgentMonitorType::ExternalHttpApi, AgentIntegration::ExternalRequired},
         {QStringLiteral("workbuddy"), QStringLiteral("WorkBuddy"),
-         QStringLiteral("Tencent WorkBuddy with CodeBuddy-compatible hooks"), {QStringLiteral("codebuddy")},
+         QStringLiteral("Tencent WorkBuddy with CodeBuddy-compatible hooks"),
+         {QStringLiteral("codebuddy"), QStringLiteral("workbuddyai")},
          AgentMonitorType::ExternalHttpApi, AgentIntegration::ProfileShipped},
         {QStringLiteral("penguinharness"), QStringLiteral("PenguinHarness"),
          QStringLiteral("PenguinHarness plugin hooks"), {QStringLiteral("penguin")},

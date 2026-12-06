@@ -11,4 +11,6 @@
   <file>agent-bridge/profiles/qwen-code.json</file>
   <file>agent-plugins/opencode/at-pet.ts</file>
   <file>agent-plugins/opencode/client-auth.mjs</file>
+  <file>agent-plugins/mimo-code/at-pet.js</file>
+  <file>agent-plugins/mimoagent/at-pet-mimoagent.mjs</file>
 </qresource></RCC>

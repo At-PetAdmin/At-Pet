@@ -1,12 +1,17 @@
 #pragma once
 
+#include "agentdiscovery.h"
+
 #include <QColor>
 #include <QDialog>
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>
+#include <QMap>
+#include <QSet>
 #include <QTimer>
 #include <QVector>
+#include <functional>
 
 class QCheckBox;
 class QComboBox;
@@ -64,7 +69,8 @@ class SettingsDialog final : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsDialog(QWidget *parent = nullptr);
+    explicit SettingsDialog(QWidget *parent = nullptr,
+                            std::function<agentdiscovery::Result()> scanAgents = agentdiscovery::scan);
 
 signals:
     void companionSettingsChanged();
@@ -74,8 +80,9 @@ signals:
     void gravityToggled(bool enabled);
     void gravityScaleChanged(qreal scale);
     void completionSoundToggled(bool enabled);
-    void apiPortChanged(quint16 port);
+    void localApiSettingsChanged(quint16 port, bool authenticationRequired);
     void agentFilterChanged();
+    void agentGatewayToggled(bool enabled);
     void subagentPetSettingChanged(bool enabled);
     void animationFpsChanged(const QString &petId, const QString &animation, int fps);
     void quotePackImported(const QString &path);
@@ -118,9 +125,14 @@ private:
     void refreshPetQuotePackStatus();
     void updateAgentDescriptions();
     void updateAgentConnectionLabels();
+    void scanLocalAgents();
+    void setExternalAgentCards(const agentdiscovery::Result &agents);
+    QString externalAgentDescription(const QString &key) const;
+    void updateAgentDiscoveryLabel();
     void configureAgents(const QStringList &keys);
     void showAgentGuide(const QString &key);
     void filterAgents();
+    bool agentDetected(const QString &key) const;
     void updateAgentSetupUi();
     void updatePetInfoAnimationFps();
     QString currentSelectedPetId() const;
@@ -159,6 +171,18 @@ private:
 
     // Agent Monitoring Settings tab
     QLabel *agentHeaderLabel_ = nullptr;
+    QCheckBox *agentGatewayCheck_ = nullptr;
+    QPushButton *btnScanAgents_ = nullptr;
+    QPushButton *btnTokensUsage_ = nullptr;
+    QLabel *agentDiscoveryLabel_ = nullptr;
+    std::function<agentdiscovery::Result()> scanAgents_;
+    QSet<QString> detectedAgents_;
+    QSet<QString> workBuddyEditions_;
+    QSet<QString> inaccessibleDesktopAgents_;
+    QMap<QString, QString> externalAgentNames_;
+    QHash<QString, QWidget *> externalAgentCards_;
+    QLabel *agentSearchEmpty_ = nullptr;
+    bool agentsScanned_ = false;
     QGroupBox *agentGroupBox_ = nullptr;
     QHash<QString, QCheckBox *> agentCheckboxes_;
     QHash<QString, QLabel *> agentDescriptionLabels_;
@@ -187,6 +211,8 @@ private:
     QDoubleSpinBox *gravityScaleSpin_ = nullptr;
     QCheckBox *completionSoundCheck_ = nullptr;
     QSpinBox *apiPortSpin_ = nullptr;
+    QGroupBox *securityOptionsGroupBox_ = nullptr;
+    QCheckBox *apiAuthenticationCheck_ = nullptr;
     QGroupBox *quotePackGroupBox_ = nullptr;
     QLabel *quotePackDescriptionLabel_ = nullptr;
     QLabel *quotePackStatusLabel_ = nullptr;

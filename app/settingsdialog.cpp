@@ -5,6 +5,7 @@
 #include "quotepack.h"
 #include "theme.h"
 #include "agentsetup.h"
+#include "tokensdialog.h"
 #include "updateswidget.h"
 
 #include <QApplication>
@@ -40,6 +41,7 @@
 #include <QScrollArea>
 #include <QSettings>
 #include <QSet>
+#include <QSharedPointer>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
@@ -47,6 +49,7 @@
 #include <QTextBrowser>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QThread>
 #include <QScrollBar>
 #include <QDialogButtonBox>
 #include <QVBoxLayout>
@@ -326,7 +329,8 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
 
 // ---------------- SettingsDialog ----------------
 
-SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
+SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Result()> scanAgents)
+    : QDialog(parent), scanAgents_(std::move(scanAgents)) {
     setWindowFlag(Qt::WindowMinimizeButtonHint, true);
     setWindowTitle(tr("At-Pet Settings & Library"));
     resize(900, 720);
@@ -334,6 +338,8 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
     applyStyle();
     loadSettings();
     updateAgentSetupUi();
+    filterAgents();
+    updateAgentDiscoveryLabel();
     refreshPetsList();
     refreshQuotePackStatus();
 }
@@ -486,10 +492,34 @@ void SettingsDialog::setupUi() {
     agentHeaderLabel_->setWordWrap(true);
     agentsLayout->addWidget(agentHeaderLabel_);
 
+    auto *gatewayRow = new QHBoxLayout;
+    agentGatewayCheck_ = new QCheckBox(tr("Enable unified Agent gateway"), agentsTab);
+    agentGatewayCheck_->setObjectName("agentGatewayCheck");
+    agentGatewayCheck_->setToolTip(tr("Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered."));
+    connect(agentGatewayCheck_, &QCheckBox::clicked, this, [this](bool enabled) {
+        QSettings().setValue(QStringLiteral("agents/gatewayEnabled"), enabled);
+        emit agentGatewayToggled(enabled);
+    });
+    gatewayRow->addWidget(agentGatewayCheck_, 1);
+    btnScanAgents_ = new QPushButton(tr("Detect local Agents"), agentsTab);
+    btnScanAgents_->setObjectName("scanLocalAgents");
+    btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
+    connect(btnScanAgents_, &QPushButton::clicked, this, &SettingsDialog::scanLocalAgents);
+    gatewayRow->addWidget(btnScanAgents_);
+    btnTokensUsage_ = new QPushButton(tr("Tokens usage…"), agentsTab);
+    btnTokensUsage_->setObjectName("openTokensUsage");
+    connect(btnTokensUsage_, &QPushButton::clicked, this, [this] { TokensDialog(this).exec(); });
+    gatewayRow->addWidget(btnTokensUsage_);
+    agentsLayout->addLayout(gatewayRow);
+    agentDiscoveryLabel_ = new QLabel(agentsTab);
+    agentDiscoveryLabel_->setObjectName("agentDiscoveryStatus");
+    agentDiscoveryLabel_->setWordWrap(true);
+    agentsLayout->addWidget(agentDiscoveryLabel_);
+
     auto *agentToolbar = new QHBoxLayout;
     agentSearch_ = new QLineEdit(agentsTab);
     agentSearch_->setObjectName("agentSearch");
-    connect(agentSearch_, &QLineEdit::textChanged, this, &SettingsDialog::filterAgents);
+    agentSearch_->setClearButtonEnabled(true);
     agentToolbar->addWidget(agentSearch_, 1);
     agentSummary_ = new QLabel(agentsTab);
     agentToolbar->addWidget(agentSummary_);
@@ -498,7 +528,7 @@ void SettingsDialog::setupUi() {
     connect(btnConfigureAgents_, &QPushButton::clicked, this, [this] {
         QStringList keys;
         for (const auto &agent : agentDefinitions())
-            if (agentCheckboxes_.value(agent.key)->isChecked()) keys << agent.key;
+            if (agentDetected(agent.key) && agentCheckboxes_.value(agent.key)->isChecked()) keys << agent.key;
         configureAgents(keys);
     });
     agentToolbar->addWidget(btnConfigureAgents_);
@@ -509,6 +539,10 @@ void SettingsDialog::setupUi() {
     agentScrollArea->setFrameShape(QFrame::NoFrame);
     agentScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     agentScrollArea->viewport()->setAutoFillBackground(false);
+    connect(agentSearch_, &QLineEdit::textChanged, this, [this, agentScrollArea] {
+        filterAgents();
+        agentScrollArea->verticalScrollBar()->setValue(0);
+    });
     agentGroupBox_ = new QGroupBox(tr("Agent connections"), agentScrollArea);
     agentGroupBox_->setAutoFillBackground(false);
     auto *groupLayout = new QVBoxLayout(agentGroupBox_);
@@ -563,6 +597,10 @@ void SettingsDialog::setupUi() {
         itemLayout->addLayout(actions);
         groupLayout->addWidget(itemWidget);
     }
+    agentSearchEmpty_ = new QLabel(agentGroupBox_);
+    agentSearchEmpty_->setObjectName("agentSearchEmpty");
+    agentSearchEmpty_->setWordWrap(true);
+    groupLayout->addWidget(agentSearchEmpty_);
     updateAgentDescriptions();
     updateAgentConnectionLabels();
     groupLayout->addStretch(1);
@@ -590,6 +628,10 @@ void SettingsDialog::setupUi() {
     agentsLayout->addWidget(btnSaveAgents_, 0, Qt::AlignRight);
 
     tabWidget_->addTab(agentsTab, tr("Agent Monitoring"));
+    connect(tabWidget_, &QTabWidget::currentChanged, this, [this, agentsTab](int index) {
+        if (tabWidget_->widget(index) == agentsTab && !agentsScanned_)
+            scanLocalAgents();
+    });
 
     // ---------------- TAB 3: General Settings ----------------
     auto *generalTab = new QWidget;
@@ -646,6 +688,14 @@ void SettingsDialog::setupUi() {
     uiForm->addWidget(apiPortSpin_, 7, 1);
 
     generalLayout->addWidget(uiGroup);
+
+    securityOptionsGroupBox_ = new QGroupBox(tr("Security Options"), generalTab);
+    auto *securityOptionsLayout = new QVBoxLayout(securityOptionsGroupBox_);
+    apiAuthenticationCheck_ = new QCheckBox(tr("Require a key for the local API"), securityOptionsGroupBox_);
+    apiAuthenticationCheck_->setObjectName(QStringLiteral("apiAuthenticationCheck"));
+    apiAuthenticationCheck_->setToolTip(tr("When disabled, any local process can use the API without a key. Changes take effect after restarting At-Pet."));
+    securityOptionsLayout->addWidget(apiAuthenticationCheck_);
+    generalLayout->addWidget(securityOptionsGroupBox_);
 
     quotePackGroupBox_ = new QGroupBox(tr("Quote Pack"), generalTab);
     auto *quotePackLayout = new QVBoxLayout(quotePackGroupBox_);
@@ -733,6 +783,7 @@ void SettingsDialog::loadSettings() {
     }
 
     permissionForwardingCheck_->setChecked(settings.value("agents/allowPermissionForwarding", true).toBool());
+    agentGatewayCheck_->setChecked(settings.value(QStringLiteral("agents/gatewayEnabled"), true).toBool());
     // General settings
     const QString lang = settings.value("ui/language", "zh_CN").toString();
     const int langIdx = languageCombo_->findData(lang);
@@ -764,6 +815,7 @@ void SettingsDialog::loadSettings() {
     if (!portText.isEmpty()) defaultPort = quint16(portText.toUInt());
     const QSignalBlocker portBlocker(apiPortSpin_);
     apiPortSpin_->setValue(settings.value("api/port", defaultPort).toUInt());
+    apiAuthenticationCheck_->setChecked(settings.value("api/authenticationRequired", true).toBool());
 
     refreshQuotePackStatus();
 }
@@ -895,6 +947,7 @@ void SettingsDialog::onSaveGeneralSettings() {
     const qreal gravityScale = gravityScaleSpin_->value();
     const bool completionSound = completionSoundCheck_->isChecked();
     const quint16 apiPort = quint16(apiPortSpin_->value());
+    const bool authenticationRequired = apiAuthenticationCheck_->isChecked();
     settings.setValue("ui/theme", themeCombo_->currentData().toString());
     // ui/language, pet/gravity, pet/gravityScale and feedback/completionSound
     // are persisted by the controller (the single source of truth) when it handles the signals
@@ -902,13 +955,14 @@ void SettingsDialog::onSaveGeneralSettings() {
     // constructed.
     settings.setValue("pet/autoDoNotDisturb", autoDoNotDisturb);
     settings.setValue("api/port", apiPort);
+    settings.setValue("api/authenticationRequired", authenticationRequired);
 
     emit languageChanged(newLang);
     emit autoDoNotDisturbToggled(autoDoNotDisturb);
     emit gravityToggled(gravity);
     emit gravityScaleChanged(gravityScale);
     emit completionSoundToggled(completionSound);
-    emit apiPortChanged(apiPort);
+    emit localApiSettingsChanged(apiPort, authenticationRequired);
 
     applyStyle();
 
@@ -1356,6 +1410,76 @@ void SettingsDialog::setAgentConnections(const QJsonObject &connections) {
     updateAgentSetupUi();
 }
 
+void SettingsDialog::scanLocalAgents() {
+    if (!btnScanAgents_->isEnabled())
+        return;
+    btnScanAgents_->setEnabled(false);
+    updateAgentDiscoveryLabel();
+    const auto detected = QSharedPointer<agentdiscovery::Result>::create();
+    auto *scan = QThread::create([detected, scanAgents = scanAgents_] { *detected = scanAgents(); });
+    connect(scan, &QThread::finished, this, [this, detected] {
+        detectedAgents_ = detected->known;
+        workBuddyEditions_ = detected->workBuddyEditions;
+        setExternalAgentCards(*detected);
+        agentsScanned_ = true;
+        btnScanAgents_->setEnabled(true);
+        updateAgentDiscoveryLabel();
+        updateAgentSetupUi();
+        filterAgents();
+    });
+    connect(scan, &QThread::finished, scan, &QObject::deleteLater);
+    scan->start();
+}
+
+void SettingsDialog::setExternalAgentCards(const agentdiscovery::Result &agents) {
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
+        agentConnectionLabels_.remove(it.key());
+        delete it.value();
+    }
+    externalAgentCards_.clear();
+    externalAgentNames_ = agents.external;
+    inaccessibleDesktopAgents_ = agents.inaccessibleDesktop;
+    auto *layout = static_cast<QVBoxLayout *>(agentGroupBox_->layout());
+    for (auto it = externalAgentNames_.cbegin(); it != externalAgentNames_.cend(); ++it) {
+        auto *card = new QFrame(agentGroupBox_);
+        card->setObjectName(QStringLiteral("externalAgent_") + it.key());
+        card->setProperty("agentCard", true);
+        auto *body = new QVBoxLayout(card);
+        body->setContentsMargins(14, 12, 14, 12);
+        auto *row = new QHBoxLayout;
+        auto *name = new QLabel(it.value(), card);
+        name->setTextFormat(Qt::PlainText);
+        name->setWordWrap(true);
+        auto *status = new QLabel(card);
+        status->setTextFormat(Qt::PlainText);
+        row->addWidget(name, 1);
+        row->addWidget(status);
+        body->addLayout(row);
+        auto *description = new QLabel(externalAgentDescription(it.key()), card);
+        description->setObjectName("externalAgentDescription");
+        body->addWidget(description);
+        agentConnectionLabels_.insert(it.key(), status);
+        externalAgentCards_.insert(it.key(), card);
+        layout->insertWidget(layout->count() - 1, card);
+    }
+    updateAgentConnectionLabels();
+}
+
+QString SettingsDialog::externalAgentDescription(const QString &key) const {
+    return inaccessibleDesktopAgents_.contains(key) ? tr("Desktop shortcut found · Cannot read target")
+                                                     : tr("External sender required");
+}
+
+void SettingsDialog::updateAgentDiscoveryLabel() {
+    if (!btnScanAgents_->isEnabled()) {
+        agentDiscoveryLabel_->show();
+        agentDiscoveryLabel_->setText(tr("Detecting local Agents…"));
+        return;
+    }
+    agentDiscoveryLabel_->setVisible(agentsScanned_ && detectedAgents_.isEmpty() && externalAgentNames_.isEmpty());
+    agentDiscoveryLabel_->setText(tr("No globally installed Agents detected for this user."));
+}
+
 void SettingsDialog::updateAgentConnectionLabels() {
     const uitheme::Palette palette = uitheme::resolvePalette(uitheme::modeFromSettings());
     for (auto it = agentConnectionLabels_.cbegin(); it != agentConnectionLabels_.cend(); ++it) {
@@ -1384,10 +1508,14 @@ void SettingsDialog::updateAgentConnectionLabels() {
 }
 
 void SettingsDialog::updateAgentDescriptions() {
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it)
+        it.value()->findChild<QLabel *>("externalAgentDescription")->setText(externalAgentDescription(it.key()));
     for (const AgentDefinition &agent : agentDefinitions()) {
         QLabel *label = agentDescriptionLabels_.value(agent.key, nullptr);
         if (label) {
-            label->setText(agentsetup::canConfigure(agent.key)
+            label->setText(agent.key == "xiaomimimoagent"
+                ? tr("Launcher available · Reports batch start and result")
+                : agentsetup::canConfigure(agent.key)
                 ? tr("One-click setup available · Backups preserve existing configuration")
                 : agent.integration == AgentIntegration::ExternalRequired
                     ? tr("External integration required · See compatibility guide")
@@ -1400,15 +1528,19 @@ void SettingsDialog::updateAgentDescriptions() {
 void SettingsDialog::updateAgentSetupUi() {
     int selected = 0, connected = 0;
     for (auto it = agentCheckboxes_.cbegin(); it != agentCheckboxes_.cend(); ++it) {
+        if (!agentDetected(it.key())) continue;
         if (it.value()->isChecked()) ++selected;
         if (agentConnections_.value(it.key()).toObject().value("connected").toBool()) ++connected;
     }
+    for (auto it = externalAgentNames_.cbegin(); it != externalAgentNames_.cend(); ++it)
+        if (agentConnections_.value(it.key()).toObject().value("connected").toBool()) ++connected;
     agentSummary_->setText(tr("%1 selected · %2 connected").arg(selected).arg(connected));
     agentSearch_->setPlaceholderText(tr("Search Agents…"));
     btnConfigureAgents_->setText(tr("Set up selected Agents"));
     btnConfigureAgents_->setEnabled(selected > 0);
     btnConfigureAgents_->setToolTip(tr("Configure supported hooks for all checked Agents, including those hidden by search. Other Agents show installation guides."));
-    for (auto *button : agentSetupButtons_) button->setText(tr("Set up hooks"));
+    for (auto it = agentSetupButtons_.cbegin(); it != agentSetupButtons_.cend(); ++it)
+        it.value()->setText(it.key() == "xiaomimimoagent" ? tr("Install launcher") : tr("Set up hooks"));
     for (auto it = agentGuideButtons_.cbegin(); it != agentGuideButtons_.cend(); ++it) {
         const auto *agent = agentDefinitionFor(it.key());
         it.value()->setText(agent && agent->integration == AgentIntegration::ExternalRequired
@@ -1418,10 +1550,46 @@ void SettingsDialog::updateAgentSetupUi() {
 
 void SettingsDialog::filterAgents() {
     const QString query = agentSearch_->text().trimmed();
+    const QString token = agentAppToken(query);
+    const QString international = tr("International");
+    const QString china = tr("China");
+    QStringList traeEditions;
+    if (detectedAgents_.contains("trae")) traeEditions.append(international);
+    if (detectedAgents_.contains("traecn")) traeEditions.append(china);
+    bool hasMatch = false;
     for (const auto &agent : agentDefinitions()) {
-        const QString haystack = agent.displayName + ' ' + agent.key + ' ' + agent.aliases.join(' ');
-        agentCards_.value(agent.key)->setVisible(haystack.contains(query, Qt::CaseInsensitive));
+        QString edition;
+        QString name = agent.displayName;
+        if (agent.key == "trae") {
+            edition = traeEditions.join(tr(", "));
+        } else if (agent.key == "qoder" || agent.key == "qodercn") {
+            name = QStringLiteral("Qoder");
+            edition = agent.key == "qoder" ? international : china;
+        } else if (agent.key == "workbuddy" && workBuddyEditions_.contains("workbuddyai")) {
+            name = workBuddyEditions_.contains("workbuddy") ? QStringLiteral("WorkBuddy / WorkBuddy AI")
+                                                           : QStringLiteral("WorkBuddy AI");
+        }
+        if (!edition.isEmpty()) name = tr("%1 (%2)").arg(name, edition);
+        agentCheckboxes_.value(agent.key)->setText(name);
+        const QString haystack = name + ' ' + agent.displayName;
+        const bool matching = agentDetected(agent.key) &&
+            (haystack.contains(query, Qt::CaseInsensitive) ||
+             (!token.isEmpty() && (agent.key.contains(token) || agent.aliases.join(' ').contains(token))));
+        agentCards_.value(agent.key)->setVisible(matching);
+        hasMatch |= matching;
     }
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
+        const QString name = externalAgentNames_.value(it.key());
+        const bool matching = name.contains(query, Qt::CaseInsensitive) || it.key().contains(query, Qt::CaseInsensitive);
+        it.value()->setVisible(matching);
+        hasMatch |= matching;
+    }
+    agentSearchEmpty_->setText(tr("No Agents match your search."));
+    agentSearchEmpty_->setVisible(agentsScanned_ && !query.isEmpty() && !hasMatch);
+}
+
+bool SettingsDialog::agentDetected(const QString &key) const {
+    return detectedAgents_.contains(key) || (key == "trae" && detectedAgents_.contains("traecn"));
 }
 
 void SettingsDialog::showAgentGuide(const QString &key) {
@@ -1523,6 +1691,13 @@ void SettingsDialog::retranslateUi() {
         animCombo_->setItemText(i, translatedAnimationName(animCombo_->itemData(i).toString()));
 
     agentHeaderLabel_->setText(tr("Select the Agents whose events you want to show. Set up their hooks in one click, or follow the organization plugin guide. Connection status updates when real events arrive."));
+    agentGatewayCheck_->setText(tr("Enable unified Agent gateway"));
+    agentGatewayCheck_->setToolTip(tr("Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered."));
+    btnScanAgents_->setText(tr("Detect local Agents"));
+    btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
+    btnTokensUsage_->setText(tr("Tokens usage…"));
+    updateAgentDiscoveryLabel();
+    filterAgents();
     agentGroupBox_->setTitle(tr("Agent connections"));
     tabWidget_->setTabText(4, tr("Get updates"));
     updateAgentSetupUi();
@@ -1545,6 +1720,9 @@ void SettingsDialog::retranslateUi() {
     gravityScaleLabel_->setText(tr("Gravity strength:"));
     gravityScaleSpin_->setToolTip(tr("1.00 is the default. Higher values make pets fall faster."));
     apiPortLabel_->setText(tr("Local API Port:"));
+    securityOptionsGroupBox_->setTitle(tr("Security Options"));
+    apiAuthenticationCheck_->setText(tr("Require a key for the local API"));
+    apiAuthenticationCheck_->setToolTip(tr("When disabled, any local process can use the API without a key. Changes take effect after restarting At-Pet."));
     quotePackGroupBox_->setTitle(tr("Quote Pack"));
     quotePackDescriptionLabel_->setText(tr("Global quotes are used when a pet has no quotes for a category. Lines are picked by the interface language."));
     btnImportQuotePack_->setText(tr("Import quotes.json…"));

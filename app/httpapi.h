@@ -14,11 +14,16 @@ class HttpApi final : public QObject {
     Q_OBJECT
 
 public:
-    explicit HttpApi(std::function<QJsonObject()> stateProvider, QObject *parent = nullptr);
+    explicit HttpApi(std::function<QJsonObject()> stateProvider, bool authenticationRequired,
+                     QObject *parent = nullptr);
+    ~HttpApi() override;
     bool start(quint16 port = 8765);
     quint16 port() const;
+    bool authenticationRequired() const { return authenticationRequired_; }
     void setClients(const QList<ApiClient> &clients) { clients_ = clients; }
     void publishState();
+    bool agentGatewayEnabled() const { return agentGatewayEnabled_; }
+    void setAgentGatewayEnabled(bool enabled) { agentGatewayEnabled_ = enabled; }
     void setPermissionForwardingEnabled(bool enabled) { permissionForwardingEnabled_ = enabled; }
     void resolvePermission(const QString &requestId, bool allowOnce);
     void resolveQuestion(const QString &requestId, bool answered, const QString &answer);
@@ -40,7 +45,7 @@ private:
     void readRequest(QTcpSocket *socket);
     bool requestIsTrusted(QTcpSocket *socket, const QByteArray &method,
                           const QHash<QByteArray, QByteArray> &headers, bool ambiguousHeaders);
-    void routeRequest(QTcpSocket *socket, const QByteArray &method, const QByteArray &path,
+    void routeRequest(QTcpSocket *socket, const QByteArray &method, QByteArray path,
                       const QByteArray &body, const ApiClient &client);
     void sendJson(QTcpSocket *socket, int status, const QJsonObject &json);
     void broadcastState();
@@ -61,6 +66,8 @@ private:
 
     QTcpServer server_;
     QList<ApiClient> clients_;
+    const bool authenticationRequired_;
+    bool agentGatewayEnabled_ = true;
     bool permissionForwardingEnabled_ = true;
     std::function<QJsonObject()> stateProvider_;
     QList<QTcpSocket *> eventClients_;

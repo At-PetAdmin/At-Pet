@@ -163,8 +163,8 @@
     </message>
     <message>
         <location filename="../app/main.cpp" line="362"/>
-        <source>The API port change will take effect after restarting At-Pet.</source>
-        <translation>本地 API 端口将在重启 At-Pet 后生效。</translation>
+        <source>Local API settings will take effect after restarting At-Pet.</source>
+        <translation>本地 API 设置将在重启 At-Pet 后生效。</translation>
     </message>
     <message>
         <location filename="../app/main.cpp" line="495"/>
@@ -614,6 +614,70 @@ Drag to throw · Right-click to exit</source>
 <context>
     <name>SettingsDialog</name>
     <message>
+        <source>Enable unified Agent gateway</source>
+        <translation>启用 Agent 统一授权调度入口</translation>
+    </message>
+    <message>
+        <source>Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered.</source>
+        <translation>接收 Agent 事件、授权请求和提问。开关即时生效，已接收的请求仍可处理。</translation>
+    </message>
+    <message>
+        <source>Detect local Agents</source>
+        <translation>检测本机 Agent</translation>
+    </message>
+    <message>
+        <source>Find Agents in this user's global tool installations.</source>
+        <translation>在当前用户的全局工具安装中查找 Agent。</translation>
+    </message>
+    <message>
+        <source>Detecting local Agents…</source>
+        <translation>正在检测本机 Agent…</translation>
+    </message>
+    <message>
+        <source>No globally installed Agents detected for this user.</source>
+        <translation>未检测到当前用户全局安装的 Agent。</translation>
+    </message>
+    <message>
+        <source>External sender required</source>
+        <translation>需要外部发送端</translation>
+    </message>
+    <message>
+        <source>Desktop shortcut found · Cannot read target</source>
+        <translation>已找到桌面快捷方式 · 无法读取目标</translation>
+    </message>
+    <message>
+        <source>Install launcher</source>
+        <translation>安装启动器</translation>
+    </message>
+    <message>
+        <source>Launcher available · Reports batch start and result</source>
+        <translation>提供启动器 · 上报批次启动和结果</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1（%2）</translation>
+    </message>
+    <message>
+        <source>No Agents match your search.</source>
+        <translation>没有匹配的 Agent。</translation>
+    </message>
+    <message>
+        <source>Tokens usage…</source>
+        <translation>Tokens 用量…</translation>
+    </message>
+    <message>
+        <source>International</source>
+        <translation>国际版</translation>
+    </message>
+    <message>
+        <source>China</source>
+        <translation>中国版</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>、</translation>
+    </message>
+    <message>
         <source>Select the Agents whose events you want to show. Set up their hooks in one click, or follow the organization plugin guide. Connection status updates when real events arrive.</source>
         <translation>勾选需要展示事件的 Agent，一键配置 hook 或按组织仓库指引安装插件。收到真实事件后会更新连接状态。</translation>
     </message>
@@ -971,6 +1035,18 @@ Drag to throw · Right-click to exit</source>
         <location filename="../app/settingsdialog.cpp" line="1134"/>
         <source>Local API Port:</source>
         <translation>本地 API 端口：</translation>
+    </message>
+    <message>
+        <source>Security Options</source>
+        <translation>安全选项</translation>
+    </message>
+    <message>
+        <source>Require a key for the local API</source>
+        <translation>密钥鉴权</translation>
+    </message>
+    <message>
+        <source>When disabled, any local process can use the API without a key. Changes take effect after restarting At-Pet.</source>
+        <translation>关闭后，任何本机进程都可以免密使用本地 API。更改将在重启 At-Pet 后生效。</translation>
     </message>
     <message>
         <location filename="../app/settingsdialog.cpp" line="574"/>
@@ -1509,6 +1585,14 @@ Local log: %1</source>
 <context>
     <name>AgentSetup</name>
     <message>
+        <source>One-click setup installs the MiMo Code plugin to report session and tool activity. Restart MiMo Code after setup. Tool approvals stay in MiMo Code.</source>
+        <translation>一键安装 MiMo Code 插件后可上报会话和工具活动。配置后重启 MiMo Code，工具权限继续由 MiMo Code 处理。</translation>
+    </message>
+    <message>
+        <source>Install the At-Pet launcher, then run node &lt;launcher path&gt; followed by your usual mimoagent arguments. The launcher reports batch start and result. MiMoAgent keeps control of its own commands and permissions.</source>
+        <translation>安装 At-Pet 启动器后，运行 node &lt;启动器路径&gt;，后面加上平时传给 mimoagent 的参数。启动器会上报批次启动和结果。命令和权限仍由 MiMoAgent 处理。</translation>
+    </message>
+    <message>
         <source>Could not read %1.</source>
         <translation>无法读取 %1。</translation>
     </message>
@@ -1575,8 +1659,8 @@ CLI hooks 使用：node scripts/install.mjs cli --repo &lt;项目路径&gt;
         <translation>此 Agent 暂未附带发送端。请按兼容性指引通过外部集成接入本地 API。</translation>
     </message>
     <message>
-        <source>At-Pet 1.3.4+ requires local API authentication. Update the sender too; Node integrations need client-auth.mjs beside the entry script. Older organization plugins may need an authentication update. A configured hook is only shown as Connected after a real event arrives.</source>
-        <translation>At-Pet 1.3.4 及后续版本要求本地 API 认证，请同步更新发送端。Node 集成需将 client-auth.mjs 放在入口脚本旁。组织仓库中的旧插件可能需要补充认证支持。配置完成后，收到真实事件才会显示已连接。</translation>
+        <source>The local API requires a key by default. You can change this under General Settings &gt; Security Options. Keep client-auth.mjs beside the Node integration entry script. A configured hook is shown as Connected after a real event arrives.</source>
+        <translation>本地 API 默认启用密钥鉴权，可在「常规设置 → 安全选项」中切换。Node 集成需将 client-auth.mjs 放在入口脚本旁。配置完成后，收到真实事件才会显示已连接。</translation>
     </message>
     <message>
         <source>This Agent requires manual setup.</source>
@@ -1684,6 +1768,113 @@ CLI hooks 使用：node scripts/install.mjs cli --repo &lt;项目路径&gt;
     <message>
         <source>The package for this architecture is not available yet.</source>
         <translation>此架构的安装包尚未上传。</translation>
+    </message>
+</context>
+<context>
+    <name>TokensDialog</name>
+    <message>
+        <source>Tokens usage</source>
+        <translation>Tokens 用量</translation>
+    </message>
+    <message>
+        <source>Preview usage from supported coding clients and upload it to Tokens. Usage from public profiles can appear on the leaderboard.</source>
+        <translation>预览受支持的编程客户端用量，并上传到 Tokens。公开账号的用量可能显示在排行榜上。</translation>
+    </message>
+    <message>
+        <source>Sign in with GitHub</source>
+        <translation>使用 GitHub 登录</translation>
+    </message>
+    <message>
+        <source>Preview usage</source>
+        <translation>预览用量</translation>
+    </message>
+    <message>
+        <source>Upload usage…</source>
+        <translation>上传用量…</translation>
+    </message>
+    <message>
+        <source>Tokens CLI output</source>
+        <translation>Tokens CLI 输出</translation>
+    </message>
+    <message>
+        <source>Command output will appear here.</source>
+        <translation>命令输出会显示在这里。</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Copy install command</source>
+        <translation>复制安装命令</translation>
+    </message>
+    <message>
+        <source>Detect CLI</source>
+        <translation>检测 CLI</translation>
+    </message>
+    <message>
+        <source>Tokens documentation</source>
+        <translation>Tokens 文档</translation>
+    </message>
+    <message>
+        <source>Stop command</source>
+        <translation>停止命令</translation>
+    </message>
+    <message>
+        <source>Install command copied. Run it in a terminal, then select Detect CLI.</source>
+        <translation>已复制安装命令。在终端运行后，点击「检测 CLI」。</translation>
+    </message>
+    <message>
+        <source>Could not open the browser.</source>
+        <translation>无法打开浏览器。</translation>
+    </message>
+    <message>
+        <source>Complete the GitHub sign-in in your browser.</source>
+        <translation>请在浏览器中完成 GitHub 登录。</translation>
+    </message>
+    <message>
+        <source>Preparing usage preview…</source>
+        <translation>正在生成用量预览…</translation>
+    </message>
+    <message>
+        <source>Upload Tokens usage</source>
+        <translation>上传 Tokens 用量</translation>
+    </message>
+    <message>
+        <source>Upload aggregated usage for supported clients to your configured Tokens service?</source>
+        <translation>要把受支持客户端的用量汇总上传到已配置的 Tokens 服务吗？</translation>
+    </message>
+    <message>
+        <source>Upload usage</source>
+        <translation>上传用量</translation>
+    </message>
+    <message>
+        <source>Uploading usage…</source>
+        <translation>正在上传用量…</translation>
+    </message>
+    <message>
+        <source>Could not start tokens-cli: %1</source>
+        <translation>无法启动 tokens-cli：%1</translation>
+    </message>
+    <message>
+        <source>Command stopped. If you were uploading, check your Tokens profile before retrying.</source>
+        <translation>命令已停止。如果刚才在上传，请先查看 Tokens 用量页面，再决定是否重试。</translation>
+    </message>
+    <message>
+        <source>Command completed.</source>
+        <translation>命令已完成。</translation>
+    </message>
+    <message>
+        <source>Command failed. See the output below.</source>
+        <translation>命令运行失败，请查看下方输出。</translation>
+    </message>
+    <message>
+        <source>tokens-cli was not found. Install it with npm, then detect it again.</source>
+        <translation>未找到 tokens-cli。请用 npm 安装后重新检测。</translation>
+    </message>
+    <message>
+        <source>tokens-cli is ready. Sign in if this is your first upload.</source>
+        <translation>已找到 tokens-cli。首次上传前请先登录。</translation>
     </message>
 </context>
 </TS>

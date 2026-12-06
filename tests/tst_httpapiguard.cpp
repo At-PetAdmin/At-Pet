@@ -31,9 +31,8 @@ namespace {
 
 constexpr int kConnectTimeoutMs = 3000;
 
-// Reads until the server closes the connection or nothing arrives for settleMs. The SSE
-// endpoint keeps the socket open, so it passes a short settle window of its own.
-QByteArray exchange(quint16 port, const QByteArray &request, int settleMs = 2000) {
+// Reads until the server closes the connection or the response times out.
+QByteArray exchange(quint16 port, const QByteArray &request) {
     QTcpSocket socket;
     socket.connectToHost(QHostAddress::LocalHost, port);
     if (!socket.waitForConnected(kConnectTimeoutMs))
@@ -48,7 +47,7 @@ QByteArray exchange(quint16 port, const QByteArray &request, int settleMs = 2000
     QByteArray response;
     QElapsedTimer timer;
     timer.start();
-    while (timer.elapsed() < settleMs) {
+    while (timer.elapsed() < 2000) {
         QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
         response += socket.readAll();
         if (socket.state() == QAbstractSocket::UnconnectedState)
@@ -116,11 +115,14 @@ private slots:
     void init();
     void cleanup();
     void requiresAuthentication();
+    void allowsLocalRequestsWithoutCredentialsWhenDisabled();
     void bindsAgentIdentityAndRequestOwnership();
     void boundsPendingRequests();
     void persistsCredentialsAndRejectsCorruption();
+    void addsNewAgentCredentialsOnce();
 
     void permissionForwardingSwitch();
+    void unifiedAgentGatewaySwitch();
     void acceptsLoopbackHosts();
     void rejectsForeignHost();
     void rejectsBrowserOrigins();
@@ -131,8 +133,8 @@ private slots:
     void hidesQuestionAnswersFromBrowsers();
 
 private:
-    QByteArray send(const QByteArray &request, int settleMs = 2000) {
-        return exchange(port_, request, settleMs);
+    QByteArray send(const QByteArray &request) {
+        return exchange(port_, request);
     }
 
     HttpApi *api_ = nullptr;
@@ -142,7 +144,7 @@ private:
 void HttpApiGuardTest::init() {
     api_ = new HttpApi([] {
         return QJsonObject{{"app", "At-Pet"}, {"pets", QJsonArray{}}};
-    });
+    }, true);
     api_->setClients({{"admin", {}, "test-admin", true},
                       {"a", "claudecode", "test-a", false},
                       {"b", "claudecode", "test-b", false},
@@ -158,6 +160,63 @@ void HttpApiGuardTest::cleanup() {
     port_ = 0;
 }
 
+void HttpApiGuardTest::unifiedAgentGatewaySwitch() {
+    const auto host = hostFor(port_);
+    const auto post = [&](const QByteArray &path, const QByteArray &body, const QByteArray &token = "test-a") {
+        return send(asClient(postRequest(path, host, body), token));
+    };
+    const auto get = [&](const QByteArray &path, const QByteArray &token = "test-a") {
+        return send(asClient(getRequest(path, host), token));
+    };
+    const QByteArray event = R"({"sessionId":"s","agentApp":"Claude Code","event":"thinking"})";
+    const QByteArray permission = R"({"sessionId":"s","agentApp":"Claude Code","toolName":"Read"})";
+    const QByteArray question = R"({"sessionId":"s","agentApp":"Claude Code","question":"Continue?"})";
+    const QByteArray native = R"({"session_id":"s","hook_event_name":"SessionStart"})";
+    QSignalSpy events(api_, &HttpApi::eventReceived);
+    QSignalSpy permissions(api_, &HttpApi::permissionRequestReceived);
+    QSignalSpy questions(api_, &HttpApi::questionRequestReceived);
+
+    QCOMPARE(statusOf(get("/agent", {})), 401);
+    QVERIFY(get("/agent").contains("\"enabled\":true"));
+    QCOMPARE(statusOf(get("/agent/state", "test-admin")), 404);
+    QCOMPARE(statusOf(post("/agent/event", event, "test-other")), 403);
+    QCOMPARE(statusOf(post("/agent/event", event)), 202);
+    QCOMPARE(statusOf(post("/agent/native/claudecode", native)), 200);
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(statusOf(post("/agent/permission", permission)), 202);
+    QCOMPARE(statusOf(post("/agent/question", question)), 202);
+    QCOMPARE(permissions.size(), 1);
+    QCOMPARE(questions.size(), 1);
+
+    api_->setAgentGatewayEnabled(false);
+    QVERIFY(get("/agent").contains("\"enabled\":false"));
+    QVERIFY(get("/agent").contains("\"permissionForwardingEnabled\":false"));
+    for (const QByteArray &prefix : {QByteArray(), QByteArray("/agent")}) {
+        QCOMPARE(statusOf(post(prefix + "/event", event)), 409);
+        QCOMPARE(statusOf(post(prefix + "/permission", permission)), 409);
+        QCOMPARE(statusOf(post(prefix + "/question", question)), 409);
+    }
+    QCOMPARE(bodyOf(post("/agent/native/claudecode", native)), QByteArray("{}"));
+    QCOMPARE(statusOf(post("/agent/native/opencode", native, "test-other")), 409);
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(permissions.size(), 1);
+    QCOMPARE(questions.size(), 1);
+    QCOMPARE(statusOf(get("/state", "test-admin")), 200);
+
+    const QString permissionId = permissions.first().first().toString();
+    const QString questionId = questions.first().first().toString();
+    api_->resolvePermission(permissionId, true);
+    api_->resolveQuestion(questionId, true, "yes");
+    const QByteArray permissionPath = "/agent/permission/" + permissionId.toUtf8();
+    QCOMPARE(statusOf(get(permissionPath, "test-b")), 404);
+    QVERIFY(get(permissionPath).contains("allowed_once"));
+    QVERIFY(get("/question/" + questionId.toUtf8()).contains("\"answer\":\"yes\""));
+    api_->setAgentGatewayEnabled(true);
+    api_->setPermissionForwardingEnabled(false);
+    QCOMPARE(statusOf(post("/agent/event", event)), 202);
+    QVERIFY(post("/agent/permission", permission).contains("permission_forwarding_disabled"));
+}
+
 void HttpApiGuardTest::requiresAuthentication() {
     const auto host = hostFor(port_);
     QCOMPARE(statusOf(send(asClient(getRequest("/health", host), {}))), 200);
@@ -169,6 +228,44 @@ void HttpApiGuardTest::requiresAuthentication() {
     QCOMPARE(statusOf(send(asClient(getRequest("/state", host), "test-a"))), 403);
     QCOMPARE(statusOf(send(asClient(getRequest("/events", host), "test-a"))), 403);
     QCOMPARE(statusOf(send(asClient(postRequest("/say", host, R"({"text":"fake"})"), "test-a"))), 403);
+}
+
+void HttpApiGuardTest::allowsLocalRequestsWithoutCredentialsWhenDisabled() {
+    HttpApi api([] { return QJsonObject{{"app", "At-Pet"}}; }, false);
+    QVERIFY(api.start(0));
+    const auto host = hostFor(api.port());
+    const auto send = [&](const QByteArray &request) {
+        return exchange(api.port(), asClient(request, {}));
+    };
+
+    const auto health = send(getRequest("/health", host));
+    QCOMPARE(statusOf(health), 200);
+    QCOMPARE(QJsonDocument::fromJson(bodyOf(health)).object().value("authenticationRequired"), QJsonValue(false));
+    QCOMPARE(statusOf(send(getRequest("/state", host))), 200);
+
+    QSignalSpy events(&api, &HttpApi::eventReceived);
+    const auto event = postRequest("/event", host,
+        R"({"sessionId":"bridge","agentApp":"opencode","event":"thinking","clientId":"claimed"})");
+    QCOMPARE(statusOf(send(event)), 202);
+    QCOMPARE(statusOf(exchange(api.port(), asClient(event, "outdated-token"))), 202);
+    QCOMPARE(statusOf(send(postRequest("/agent-event/claudecode", host,
+        R"({"session_id":"native-hook","hook_event_name":"SessionStart"})"))), 200);
+    QCOMPARE(events.size(), 3);
+    QCOMPARE(events.first().first().toJsonObject().value("clientId").toString(), QString("local"));
+
+    const auto permission = send(postRequest("/permission", host,
+        R"({"sessionId":"bridge","agentApp":"opencode","toolName":"Read"})"));
+    QCOMPARE(statusOf(permission), 202);
+    const auto id = QJsonDocument::fromJson(bodyOf(permission)).object().value("requestId").toString();
+    QVERIFY(!id.isEmpty());
+    api.resolvePermission(id, true);
+    QVERIFY(send(getRequest("/permission/" + id.toUtf8(), host)).contains("allowed_once"));
+
+    const auto blocked = send(getRequest("/state", host, "Origin: http://example.test\r\n"));
+    QCOMPARE(statusOf(blocked), 403);
+    QVERIFY(!hasCorsHeader(blocked));
+    QCOMPARE(statusOf(send(getRequest("/state", "example.test"))), 403);
+    QCOMPARE(statusOf(send(postRequest("/say", host, R"({"text":"blocked"})", "text/plain"))), 415);
 }
 
 void HttpApiGuardTest::bindsAgentIdentityAndRequestOwnership() {
@@ -248,6 +345,40 @@ void HttpApiGuardTest::persistsCredentialsAndRejectsCorruption() {
     QVERIFY(second.isEmpty());
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), QByteArray("invalid synthetic store"));
+}
+
+void HttpApiGuardTest::addsNewAgentCredentialsOnce() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString path = temporary.filePath("clients.json");
+    const QString legacyToken(32, QLatin1Char('a'));
+    const auto write = [&](const QJsonObject &root) {
+        QFile file(path);
+        const QByteArray data = QJsonDocument(root).toJson();
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(data) == data.size();
+    };
+    QVERIFY(write({{"version", 1}, {"clients", QJsonArray{
+        QJsonObject{{"id", "admin"}, {"administrator", true}, {"token", legacyToken}}}}}));
+    QList<ApiClient> clients;
+    QString error;
+    QVERIFY2(apicredentials::loadOrCreate(&clients, &error, path), qPrintable(error));
+    QCOMPARE(clients.size(), 4);
+    QVERIFY(clients.first().token == legacyToken.toLatin1());
+    for (const ApiClient &agent : clients.sliced(1)) {
+        QVERIFY(!agent.administrator);
+        QCOMPARE(agent.id, agent.agentKey);
+    }
+
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    auto root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    auto entries = root.value("clients").toArray();
+    entries.removeLast();
+    root.insert("clients", entries);
+    QVERIFY(write(root));
+    QVERIFY2(apicredentials::loadOrCreate(&clients, &error, path), qPrintable(error));
+    QCOMPARE(clients.size(), 3);
 }
 
 // The documented clients (hooks, bridges, curl, PowerShell) talk to 127.0.0.1 or localhost.
@@ -348,11 +479,20 @@ void HttpApiGuardTest::neverAdvertisesCors() {
     QCOMPARE(statusOf(options), 204);
     QVERIFY(!hasCorsHeader(options));
 
-    const QByteArray stream = send(getRequest("/events", hostFor(port_)), 500);
+    QTcpSocket eventStream;
+    eventStream.connectToHost(QHostAddress::LocalHost, port_);
+    QVERIFY(eventStream.waitForConnected(kConnectTimeoutMs));
+    eventStream.write(getRequest("/events", hostFor(port_)));
+    QTRY_VERIFY(eventStream.peek(1024).endsWith("\n\n"));
+    const QByteArray stream = eventStream.readAll();
     QCOMPARE(statusOf(stream), 200);
     QVERIFY(stream.contains("text/event-stream"));
     QVERIFY(stream.contains("data:"));
     QVERIFY(!hasCorsHeader(stream));
+
+    delete api_;
+    api_ = nullptr;
+    QTRY_COMPARE(eventStream.state(), QAbstractSocket::UnconnectedState);
 }
 
 void HttpApiGuardTest::rejectsSummonPathTraversal() {
