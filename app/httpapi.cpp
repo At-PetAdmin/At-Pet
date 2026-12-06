@@ -261,8 +261,23 @@ bool HttpApi::requestIsTrusted(QTcpSocket *socket, const QByteArray &method,
     return true;
 }
 
-void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const QByteArray &path,
+void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, QByteArray path,
                            const QByteArray &body, const ApiClient &client) {
+    if (method == "GET" && path == "/agent") {
+        sendJson(socket, 200, {{"enabled", agentGatewayEnabled_},
+                              {"permissionForwardingEnabled", agentGatewayEnabled_ && permissionForwardingEnabled_}});
+        return;
+    }
+    if (path.startsWith("/agent/")) {
+        path.remove(0, 6);
+        if (path.startsWith("/native/")) {
+            path.replace(0, 8, "/agent-event/");
+        } else if (path != "/event" && path != "/permission" && path != "/question" &&
+                   !path.startsWith("/permission/") && !path.startsWith("/question/")) {
+            sendJson(socket, 404, {{"error", "unknown agent endpoint"}});
+            return;
+        }
+    }
     if (!client.administrator && (path == "/state" || path == "/events" ||
         path == "/animation" || path == "/say" || path == "/summon")) {
         sendJson(socket, 403, {{"error", "administrator credential required"}});
@@ -362,6 +377,11 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
         return;
     }
 
+    if (!agentGatewayEnabled_ && (path == "/event" || path == "/permission" || path == "/question")) {
+        sendJson(socket, 409, {{"error", "agent_gateway_disabled"}, {"accepted", false}});
+        return;
+    }
+
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
@@ -393,15 +413,16 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
             }
         });
     };
-    if (path == "/permission" || path == "/question" || path.startsWith("/agent-event/")) {
+    const auto requestLimitReached = [&] {
         int owned = 0;
         for (const auto &request : permissionRequests_) owned += request.clientId == client.id;
         for (const auto &request : questionRequests_) owned += request.clientId == client.id;
         if (owned >= 16 || permissionRequests_.size() + questionRequests_.size() >= 128) {
             sendJson(socket, 429, {{"error", "too many pending requests"}});
-            return;
+            return true;
         }
-    }
+        return false;
+    };
     const QByteArray nativeAgentPrefix = "/agent-event/";
     if (path.startsWith(nativeAgentPrefix)) {
         const QString agentKey = QString::fromUtf8(path.mid(nativeAgentPrefix.size()));
@@ -416,6 +437,13 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
             sendJson(socket, 404, {{"error", "agent has no native event adapter"}});
             return;
         }
+        if (!agentGatewayEnabled_) {
+            // A successful empty Claude response keeps the decision in Claude Code.
+            sendJson(socket, strategy->usesNativeHookResponse() ? 200 : 409,
+                     strategy->usesNativeHookResponse() ? QJsonObject{} :
+                     QJsonObject{{"error", "agent_gateway_disabled"}, {"accepted", false}});
+            return;
+        }
         if (strategy->isPermissionRequest(object)) {
             if (!permissionForwardingEnabled_) {
                 sendJson(socket, strategy->usesNativeHookResponse() ? 200 : 409,
@@ -423,6 +451,7 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
                          QJsonObject{{"error", "permission_forwarding_disabled"}, {"accepted", false}});
                 return;
             }
+            if (requestLimitReached()) return;
             QJsonObject request;
             QString error;
             if (!strategy->normalizePermissionRequest(object, &request, &error)) {
@@ -469,6 +498,7 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
             sendJson(socket, 400, {{"error", "agentApp and question are required"}});
             return;
         }
+        if (requestLimitReached()) return;
         const QString requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         QJsonObject request{{"requestId", requestId}, {"agentApp", agentApp.left(64)},
                             {"question", question.left(2000)}, {"clientId", client.id}};
@@ -506,6 +536,7 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, const Q
             sendJson(socket, 400, {{"error", "sessionId, agentApp, and toolName are required"}});
             return;
         }
+        if (requestLimitReached()) return;
         const QString requestId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         QJsonObject request = object;
         request.insert("requestId", requestId);

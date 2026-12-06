@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>
+#include <QSet>
 #include <QTimer>
 #include <QVector>
 
@@ -17,6 +18,7 @@ class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
+class QToolButton;
 class QSpinBox;
 class QTabWidget;
 class QTableWidget;
@@ -76,6 +78,7 @@ signals:
     void completionSoundToggled(bool enabled);
     void localApiSettingsChanged(quint16 port, bool authenticationRequired);
     void agentFilterChanged();
+    void agentGatewayToggled(bool enabled);
     void subagentPetSettingChanged(bool enabled);
     void animationFpsChanged(const QString &petId, const QString &animation, int fps);
     void quotePackImported(const QString &path);
@@ -118,9 +121,12 @@ private:
     void refreshPetQuotePackStatus();
     void updateAgentDescriptions();
     void updateAgentConnectionLabels();
+    void scanLocalAgents();
+    void updateAgentDiscoveryLabel();
     void configureAgents(const QStringList &keys);
     void showAgentGuide(const QString &key);
     void filterAgents();
+    bool agentDetected(const QString &key) const;
     void updateAgentSetupUi();
     void updatePetInfoAnimationFps();
     QString currentSelectedPetId() const;
@@ -159,6 +165,12 @@ private:
 
     // Agent Monitoring Settings tab
     QLabel *agentHeaderLabel_ = nullptr;
+    QCheckBox *agentGatewayCheck_ = nullptr;
+    QPushButton *btnScanAgents_ = nullptr;
+    QLabel *agentDiscoveryLabel_ = nullptr;
+    QSet<QString> detectedAgents_;
+    QHash<QString, QToolButton *> agentEditionButtons_;
+    bool agentsScanned_ = false;
     QGroupBox *agentGroupBox_ = nullptr;
     QHash<QString, QCheckBox *> agentCheckboxes_;
     QHash<QString, QLabel *> agentDescriptionLabels_;

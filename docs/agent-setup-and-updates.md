@@ -3,6 +3,10 @@
 在设置的 **Agent 事件接入** 中勾选需要展示事件的来源，点击 **一键配置已选 Agent**。
 搜索只筛选卡片，不改变勾选状态；批量配置包含搜索隐藏的已选来源。卡片内也可单独配置。
 
+**启用 Agent 统一授权调度入口** 默认开启，切换后立即生效。入口使用现有本地 API 的密钥和 Agent 身份规则，授权请求与提问按到达顺序逐个弹出。关闭后停止接收新事件、新授权请求和新提问，已经接收的请求仍可完成。只想让授权留在 Agent 端时，关闭页面下方的权限转发即可。
+
+打开此页会自动检测并只显示本机找到的 Agent，也可以点击 **检测本机 Agent** 刷新。检测查找已知命令、常见桌面安装位置，以及 Windows 上当前会话的运行进程与部分应用注册信息。检测过程不会启动 Agent 或改写设置。Trae 和 Qoder 会显示找到的版别，同时找到多个版本时可点击展开。自定义位置中的便携版可能需要先把命令加入 PATH。Grok Build 可以通过 `grok` 命令检测，事件接入需要外部发送端。
+
 | Agent | 一键配置位置（用户主目录下） |
 | --- | --- |
 | Claude Code | `.claude/settings.json` |
@@ -11,6 +15,11 @@
 | Command Code | `.commandcode/settings.json` |
 | Qwen Code | `.qwen/settings.json` |
 | OpenCode V2 | `.config/opencode/plugins/at-pet.ts` 与 `client-auth.mjs`（尊重 `XDG_CONFIG_HOME`） |
+| Xiaomi MiMo Code | `.config/mimocode/plugins/at-pet.js` 与 `at-pet-client-auth.mjs`（尊重 `XDG_CONFIG_HOME`） |
+
+MiMo Code 的插件上报会话和工具活动，工具授权由 MiMo Code 管理。[MiMo Code 官方项目](https://github.com/XiaomiMiMo/MiMo-Code)
+
+Xiaomi MiMoAgent 使用独立的 **安装启动器** 按钮。将 `node "<安装结果中的启动器路径>"` 放在原有 `mimoagent` 参数前，由启动器上报批次开始和结果。启动器需要在 PATH 中找到 `mimoagent`。MiMoAgent 继续处理批次内容和权限。[Xiaomi MiMoAgent 官方项目](https://github.com/XiaomiMiMo/mimoagent)
 
 Node hooks 需要 Node.js 20+，并且 Agent 进程能在 PATH 中找到 `node`。
 桥接程序、profile 和认证助手内置在程序资源中，配置时释放到 At-Pet 的本地应用数据目录，

@@ -47,6 +47,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/agentregistry.h
     app/agentconnectivity.cpp
     app/agentconnectivity.h
+    app/agentdiscovery.cpp app/agentdiscovery.h
     app/petid.h
     app/petcatalog.h
     app/quotepack.cpp
@@ -106,6 +107,7 @@ if(AT_PET_BUILD_TESTS)
         app/settingsdialog.cpp
         app/settingsdialog.h
         app/agentsetup.cpp app/agentsetup.h
+        app/agentdiscovery.cpp app/agentdiscovery.h
         app/updateswidget.cpp app/updateswidget.h
         integrations/setup.qrc
         app/petwindow.cpp

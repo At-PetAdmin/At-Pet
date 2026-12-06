@@ -21,6 +21,8 @@
 #endif
 
 namespace {
+constexpr int bundledAgentsRevision = 1;
+
 bool protectDirectory(const QString &path) {
 #ifdef Q_OS_WIN
     HANDLE token = nullptr;
@@ -60,6 +62,30 @@ QByteArray newToken() {
     }
     return bytes.toHex();
 }
+
+QJsonObject agentClient(const QString &key) {
+    return {{"id", key}, {"agentKey", key}, {"token", QString::fromLatin1(newToken())}};
+}
+
+bool saveClients(const QString &path, const QJsonObject &root, QString *error) {
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly)) {
+        *error = QStringLiteral("Could not save local API credentials");
+        return false;
+    }
+#ifndef Q_OS_WIN
+    if (!output.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        *error = QStringLiteral("Could not protect local API credentials");
+        return false;
+    }
+#endif
+    const QByteArray data = QJsonDocument(root).toJson();
+    if (output.write(data) != data.size() || !output.commit()) {
+        *error = QStringLiteral("Could not save local API credentials");
+        return false;
+    }
+    return true;
+}
 }
 
 QString apicredentials::defaultPath() {
@@ -88,20 +114,10 @@ bool apicredentials::loadOrCreate(QList<ApiClient> *clients, QString *error, con
         QSet<QString> keys{QStringLiteral("external")};
         for (const auto &agent : agentDefinitions()) keys.insert(agent.key);
         for (const auto &key : keys)
-            entries.append(QJsonObject{{"id", key}, {"agentKey", key},
-                                       {"token", QString::fromLatin1(newToken())}});
-        QSaveFile output(path);
-        const QByteArray data = QJsonDocument(QJsonObject{{"version", 1}, {"clients", entries}}).toJson();
-        if (!output.open(QIODevice::WriteOnly) || output.write(data) != data.size() || !output.commit()) {
-            *error = QStringLiteral("Could not save local API credentials");
+            entries.append(agentClient(key));
+        if (!saveClients(path, {{"version", 1}, {"bundledAgentsRevision", bundledAgentsRevision},
+                                {"clients", entries}}, error))
             return false;
-        }
-#ifndef Q_OS_WIN
-        if (!QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-            *error = QStringLiteral("Could not protect local API credentials");
-            return false;
-        }
-#endif
     }
     QFile input(path);
     if (!input.open(QIODevice::ReadOnly) || input.size() > 1024 * 1024) {
@@ -110,7 +126,7 @@ bool apicredentials::loadOrCreate(QList<ApiClient> *clients, QString *error, con
     }
     QJsonParseError parse;
     const auto document = QJsonDocument::fromJson(input.readAll(), &parse);
-    const auto root = document.object();
+    auto root = document.object();
     QSet<QString> ids;
     QSet<QByteArray> tokens;
     QList<ApiClient> parsed;
@@ -135,6 +151,22 @@ bool apicredentials::loadOrCreate(QList<ApiClient> *clients, QString *error, con
     if (!valid || parsed.isEmpty()) {
         *error = QStringLiteral("Invalid local API credential store; API remains disabled");
         return false;
+    }
+    if (root.value("bundledAgentsRevision").toInt() < bundledAgentsRevision) {
+        // One upgrade only. In particular, a key revoked by editing the upgraded
+        // store must stay revoked on subsequent launches.
+        auto entries = root.value("clients").toArray();
+        for (const QString &key : {QStringLiteral("grokbuild"), QStringLiteral("mimocode"),
+                                   QStringLiteral("xiaomimimoagent")}) {
+            if (ids.contains(key) || entries.size() >= 256) continue;
+            const auto entry = agentClient(key);
+            entries.append(entry);
+            parsed.append({key, key, entry.value("token").toString().toLatin1(), false});
+        }
+        root.insert("clients", entries);
+        root.insert("bundledAgentsRevision", bundledAgentsRevision);
+        input.close();
+        if (!saveClients(path, root, error)) return false;
     }
     *clients = parsed;
     error->clear();

@@ -17,11 +17,14 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QScopeGuard>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTranslator>
 #include <QTimer>
+#include <QToolButton>
 
 namespace {
 QByteArray read(const QString &path) { QFile f(path); if (!f.open(QIODevice::ReadOnly)) return {}; return f.readAll(); }
@@ -139,9 +142,10 @@ private slots:
             QVERIFY2(first.ok, qPrintable(agent.key + ": " + first.error));
             const auto second = agentsetup::configure(agent.key, dir.path(), dir.filePath("runtime"), 9123);
             QVERIFY(second.ok);
-            if (agent.key == "opencode") {
+            if (agent.key == "opencode" || agent.key == "mimocode" || agent.key == "xiaomimimoagent") {
                 QVERIFY(read(first.path).contains("9123"));
-                QVERIFY(QFile::exists(QFileInfo(first.path).dir().filePath("client-auth.mjs")));
+                const QString auth = agent.key == "mimocode" ? "at-pet-client-auth.mjs" : "client-auth.mjs";
+                QVERIFY(QFile::exists(QFileInfo(first.path).dir().filePath(auth)));
             } else {
                 const auto hooks = QJsonDocument::fromJson(read(first.path)).object().value("hooks").toObject();
                 QCOMPARE(hooks.value("Stop").toArray().size(), 1);
@@ -180,11 +184,54 @@ private slots:
     }
 
     void searchKeepsSelectionAndUpdatesPageExists() {
+        QTemporaryDir commands;
+        QVERIFY(commands.isValid());
+        for (const QString &command : {"codex", "claude", "grok", "mimo", "mimoagent", "qoder", "qoder-cn", "trae-cn"}) {
+#ifdef Q_OS_WIN
+            QVERIFY(write(commands.filePath(command + ".exe"), {}));
+#else
+            const QString path = commands.filePath(command);
+            QVERIFY(write(path, {}));
+            QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+#endif
+        }
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        QVERIFY(qputenv("PATH", QDir::toNativeSeparators(commands.path()).toLocal8Bit() +
+                        QDir::listSeparator().toLatin1() + path));
         SettingsDialog dialog;
         const auto search = dialog.findChild<QLineEdit *>("agentSearch");
         const auto codex = dialog.findChild<QCheckBox *>("agentEnabled_openaicodex");
         const auto claude = dialog.findChild<QCheckBox *>("agentEnabled_claudecode");
-        QVERIFY(search && codex && claude);
+        const auto scan = dialog.findChild<QPushButton *>("scanLocalAgents");
+        const auto qoder = dialog.findChild<QCheckBox *>("agentEnabled_qoder");
+        const auto qoderCn = dialog.findChild<QCheckBox *>("agentEnabled_qodercn");
+        const auto editions = dialog.findChild<QToolButton *>("agentEditions_qoder");
+        const auto gateway = dialog.findChild<QCheckBox *>("agentGatewayCheck");
+        QVERIFY(search && codex && claude && scan && qoder && qoderCn && editions && gateway);
+        QVERIFY(codex->parentWidget()->isHidden());
+        scan->click();
+        QTRY_VERIFY(scan->isEnabled());
+        QVERIFY(!codex->parentWidget()->isHidden());
+        QVERIFY(!editions->isHidden());
+        QVERIFY(qoder->parentWidget()->isHidden());
+        QVERIFY(qoderCn->parentWidget()->isHidden());
+        editions->click();
+        QVERIFY(!qoder->parentWidget()->isHidden());
+        QVERIFY(!qoderCn->parentWidget()->isHidden());
+        QVERIFY(qoder->text().contains("International"));
+        QVERIFY(qoderCn->text().contains("China"));
+        for (const QString &key : {"grokbuild", "mimocode", "xiaomimimoagent"}) {
+            const auto installed = dialog.findChild<QCheckBox *>("agentEnabled_" + key);
+            QVERIFY(installed && !installed->parentWidget()->isHidden());
+        }
+        QVERIFY(!dialog.findChild<QCheckBox *>("agentEnabled_cursor"));
+        QVERIFY(gateway->isChecked());
+        QSignalSpy gatewayChanges(&dialog, &SettingsDialog::agentGatewayToggled);
+        gateway->click();
+        QCOMPARE(gatewayChanges.size(), 1);
+        SettingsDialog reopened;
+        QVERIFY(!reopened.findChild<QCheckBox *>("agentGatewayCheck")->isChecked());
         const bool selected = claude->isChecked();
         search->setText("codex");
         QVERIFY(!codex->parentWidget()->isHidden());

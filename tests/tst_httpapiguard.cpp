@@ -119,8 +119,10 @@ private slots:
     void bindsAgentIdentityAndRequestOwnership();
     void boundsPendingRequests();
     void persistsCredentialsAndRejectsCorruption();
+    void addsNewAgentCredentialsOnce();
 
     void permissionForwardingSwitch();
+    void unifiedAgentGatewaySwitch();
     void acceptsLoopbackHosts();
     void rejectsForeignHost();
     void rejectsBrowserOrigins();
@@ -156,6 +158,63 @@ void HttpApiGuardTest::cleanup() {
     delete api_;
     api_ = nullptr;
     port_ = 0;
+}
+
+void HttpApiGuardTest::unifiedAgentGatewaySwitch() {
+    const auto host = hostFor(port_);
+    const auto post = [&](const QByteArray &path, const QByteArray &body, const QByteArray &token = "test-a") {
+        return send(asClient(postRequest(path, host, body), token));
+    };
+    const auto get = [&](const QByteArray &path, const QByteArray &token = "test-a") {
+        return send(asClient(getRequest(path, host), token));
+    };
+    const QByteArray event = R"({"sessionId":"s","agentApp":"Claude Code","event":"thinking"})";
+    const QByteArray permission = R"({"sessionId":"s","agentApp":"Claude Code","toolName":"Read"})";
+    const QByteArray question = R"({"sessionId":"s","agentApp":"Claude Code","question":"Continue?"})";
+    const QByteArray native = R"({"session_id":"s","hook_event_name":"SessionStart"})";
+    QSignalSpy events(api_, &HttpApi::eventReceived);
+    QSignalSpy permissions(api_, &HttpApi::permissionRequestReceived);
+    QSignalSpy questions(api_, &HttpApi::questionRequestReceived);
+
+    QCOMPARE(statusOf(get("/agent", {})), 401);
+    QVERIFY(get("/agent").contains("\"enabled\":true"));
+    QCOMPARE(statusOf(get("/agent/state", "test-admin")), 404);
+    QCOMPARE(statusOf(post("/agent/event", event, "test-other")), 403);
+    QCOMPARE(statusOf(post("/agent/event", event)), 202);
+    QCOMPARE(statusOf(post("/agent/native/claudecode", native)), 200);
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(statusOf(post("/agent/permission", permission)), 202);
+    QCOMPARE(statusOf(post("/agent/question", question)), 202);
+    QCOMPARE(permissions.size(), 1);
+    QCOMPARE(questions.size(), 1);
+
+    api_->setAgentGatewayEnabled(false);
+    QVERIFY(get("/agent").contains("\"enabled\":false"));
+    QVERIFY(get("/agent").contains("\"permissionForwardingEnabled\":false"));
+    for (const QByteArray &prefix : {QByteArray(), QByteArray("/agent")}) {
+        QCOMPARE(statusOf(post(prefix + "/event", event)), 409);
+        QCOMPARE(statusOf(post(prefix + "/permission", permission)), 409);
+        QCOMPARE(statusOf(post(prefix + "/question", question)), 409);
+    }
+    QCOMPARE(bodyOf(post("/agent/native/claudecode", native)), QByteArray("{}"));
+    QCOMPARE(statusOf(post("/agent/native/opencode", native, "test-other")), 409);
+    QCOMPARE(events.size(), 2);
+    QCOMPARE(permissions.size(), 1);
+    QCOMPARE(questions.size(), 1);
+    QCOMPARE(statusOf(get("/state", "test-admin")), 200);
+
+    const QString permissionId = permissions.first().first().toString();
+    const QString questionId = questions.first().first().toString();
+    api_->resolvePermission(permissionId, true);
+    api_->resolveQuestion(questionId, true, "yes");
+    const QByteArray permissionPath = "/agent/permission/" + permissionId.toUtf8();
+    QCOMPARE(statusOf(get(permissionPath, "test-b")), 404);
+    QVERIFY(get(permissionPath).contains("allowed_once"));
+    QVERIFY(get("/question/" + questionId.toUtf8()).contains("\"answer\":\"yes\""));
+    api_->setAgentGatewayEnabled(true);
+    api_->setPermissionForwardingEnabled(false);
+    QCOMPARE(statusOf(post("/agent/event", event)), 202);
+    QVERIFY(post("/agent/permission", permission).contains("permission_forwarding_disabled"));
 }
 
 void HttpApiGuardTest::requiresAuthentication() {
@@ -286,6 +345,40 @@ void HttpApiGuardTest::persistsCredentialsAndRejectsCorruption() {
     QVERIFY(second.isEmpty());
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), QByteArray("invalid synthetic store"));
+}
+
+void HttpApiGuardTest::addsNewAgentCredentialsOnce() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const QString path = temporary.filePath("clients.json");
+    const QString legacyToken(32, QLatin1Char('a'));
+    const auto write = [&](const QJsonObject &root) {
+        QFile file(path);
+        const QByteArray data = QJsonDocument(root).toJson();
+        return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(data) == data.size();
+    };
+    QVERIFY(write({{"version", 1}, {"clients", QJsonArray{
+        QJsonObject{{"id", "admin"}, {"administrator", true}, {"token", legacyToken}}}}}));
+    QList<ApiClient> clients;
+    QString error;
+    QVERIFY2(apicredentials::loadOrCreate(&clients, &error, path), qPrintable(error));
+    QCOMPARE(clients.size(), 4);
+    QVERIFY(clients.first().token == legacyToken.toLatin1());
+    for (const ApiClient &agent : clients.sliced(1)) {
+        QVERIFY(!agent.administrator);
+        QCOMPARE(agent.id, agent.agentKey);
+    }
+
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    auto root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    auto entries = root.value("clients").toArray();
+    entries.removeLast();
+    root.insert("clients", entries);
+    QVERIFY(write(root));
+    QVERIFY2(apicredentials::loadOrCreate(&clients, &error, path), qPrintable(error));
+    QCOMPARE(clients.size(), 3);
 }
 
 // The documented clients (hooks, bridges, curl, PowerShell) talk to 127.0.0.1 or localhost.
