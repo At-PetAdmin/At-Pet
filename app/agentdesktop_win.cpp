@@ -7,12 +7,16 @@
 
 #include <qt_windows.h>
 #include <appmodel.h>
-#include <propkey.h>
 #include <shlobj.h>
 #include <winver.h>
 #include <memory>
 
 namespace {
+// System.Link.TargetParsingPath is unavailable in some MinGW SDK headers.
+constexpr PROPERTYKEY shortcutTargetParsingPath{
+    {0xb9b4b3fc, 0x2b51, 0x4a42, {0xb5, 0xd8, 0x32, 0x41, 0x46, 0xaf, 0xcf, 0x25}}, 2,
+};
+
 template<class T> struct ComRelease {
     void operator()(T *value) const { value->Release(); }
 };
@@ -131,7 +135,7 @@ agentdesktop::ShortcutTarget readTarget(const QFileInfo &shortcut) {
     if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_IShellItem2, reinterpret_cast<void **>(&item)))) {
         const ComPtr<IShellItem2> ownedItem(item);
         PWSTR parsingPath = nullptr;
-        if (SUCCEEDED(item->GetString(PKEY_Link_TargetParsingPath, &parsingPath))) {
+        if (SUCCEEDED(item->GetString(shortcutTargetParsingPath, &parsingPath))) {
             const QString target = takeString(parsingPath);
             auto executable = localExecutable(target, shortcut.dir());
             if (!executable.executable.isEmpty()) {
