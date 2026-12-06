@@ -642,6 +642,10 @@ Drag to throw · Right-click to exit</source>
         <translation>需要外部发送端</translation>
     </message>
     <message>
+        <source>Desktop shortcut found · Cannot read target</source>
+        <translation>已找到桌面快捷方式 · 无法读取目标</translation>
+    </message>
+    <message>
         <source>Install launcher</source>
         <translation>安装启动器</translation>
     </message>
