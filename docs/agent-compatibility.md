@@ -62,15 +62,17 @@ app/agentregistry.h 注册了 18 个 agent 标识，只有 3 种监控器类型�
 | qoder | Qoder | agent-bridge profile（settings.json） | 已附带 | 有 |
 | qodercn | Qoder CN | agent-bridge profile（原通义灵码） | 已附带 | 有 |
 | qwencode | Qwen Code | agent-bridge profile（.qwen/settings.json） | 已附带 | 有 |
-| cursor | Cursor | 无 | 无发送端 | 无 |
+| grokbuild | Grok Build | 本机检测、外部 HTTP API | 无发送端 | 取决于外部发送端 |
+| mimocode | Xiaomi MiMo Code | 用户级插件 | 已附带 | 无（会话和工具活动） |
+| xiaomimimoagent | Xiaomi MiMoAgent | 批次状态启动器 | 已附带 | 无（批次观察） |
 | windsurf | Windsurf | 无 | 无发送端 | 无 |
 | geminicli | Gemini CLI | 无 | 无发送端 | 无 |
 | antigravity | Antigravity | 无 | 无发送端 | 无 |
 
 三个结论：
 
-- **18 个标识里 14 个已有发送端**，接入物是 `integrations/agent-plugins/` 下 10 个目录加 `agent-bridge` 的 14 份 profile；C++ 原生适配器仍然只有 2 个。新增 agent 的成本已经被压到「写一份 JSON」。
-- **四个无发送端项现在会自己说出来**。设置界面里 Cursor / Windsurf / Gemini CLI / Antigravity 的条目会显示「尚未内置发送端，配置发送端前不会有事件」，不再让人误以为已经接上。
+- **20 个标识里 16 个已有发送端**，接入物位于 `integrations/agent-plugins/` 和 `integrations/agent-bridge/`。C++ 原生适配器有 2 个。
+- **四个无内置发送端的条目**。设置界面的 Grok Build、Windsurf、Gemini CLI 和 Antigravity 需要外部发送端才会显示事件。
 - **权限回传要按实际订阅算，不能按能力算**。WorkBuddy 和 ZCode 的 bridge 里写着 `askPermission()`，但随附的 hooks.json 没订阅 `PermissionRequest`，所以现状是「能，但没接上」。这一格必须改配置才会变成「有」。
 
 ## 三、优先级清单
@@ -81,7 +83,7 @@ app/agentregistry.h 注册了 18 个 agent 标识，只有 3 种监控器类型�
 
 | 目标 | 理由 | 做法 | 改动面 |
 | --- | --- | --- | --- |
-| Cursor | registry 里已有 key，官方有 agent hooks（shell / MCP 执行前后、回合结束等），且 hook 可返回 allow / deny，四问可全中 | 新增 integrations/agent-plugins/cursor/bridge.mjs，复用现有 bridge 模板 | 一个新目录 + README |
+| Cursor（调研项） | 官方有 agent hooks（shell / MCP 执行前后、回合结束等），且 hook 可返回 allow / deny | 可复用现有 bridge 模板 | 一个新目录 + README |
 | Gemini CLI | registry 里已有 key，官方有 hooks 与 extensions 两层扩展面 | 同上；若 payload 结构差异大，可在 C++ 侧加策略 | 一个 bridge，或加一个 AgentMonitorType |
 | VS Code Copilot agent | 复用现有 githubcopilot key，补齐 IDE 侧缺口；现有实现只覆盖 CLI | 新增一个 hook 发送器，与 CLI 共存 | 一个 hook 脚本 + 文档 |
 
@@ -106,9 +108,9 @@ app/agentregistry.h 注册了 18 个 agent 标识，只有 3 种监控器类型�
 | 有发送端（bridge / 适配器 / profile） | 真能产生事件 | 14 |
 | 有权限回传 | 事件能落到 /permission 且裁决能回传 | 2 家随附配置已订阅，9 家需自己在 agent 侧加 hook，3 家只能观察 |
 
-14 个有发送端的是：Claude Code、OpenCode、OpenAI Codex、GitHub Copilot、WorkBuddy、Command Code、ZCode、DeepSeek Harness、PenguinHarness、Kimi Code、Trae、Qoder、Qoder CN、Qwen Code。开箱就能弹权限并回传的是 Claude Code、Codex、Qoder、Qoder CN、Qwen Code；GitHub Copilot、WorkBuddy、Command Code、ZCode、DeepSeek Harness、PenguinHarness 的 bridge 具备能力，但随附配置没订阅对应 hook。
+上表列出了已附带发送端的 16 个 Agent。Claude Code、Codex、Qoder、Qoder CN 和 Qwen Code 的配置支持权限转发。GitHub Copilot、WorkBuddy、Command Code、ZCode、DeepSeek Harness 和 PenguinHarness 的 bridge 支持权限转发，需在 Agent 侧订阅对应 hook。
 
-剩余四个（Cursor、Windsurf、Gemini CLI、Antigravity）有 key、无发送端。它们不是「漏了」，是**还没拿到真实 payload**：写 profile 需要观察一次实际 hook 输出，否则字段路径一错就是静默失效。
+剩余四个（Grok Build、Windsurf、Gemini CLI、Antigravity）有 key，接入需要外部发送端。写 profile 需要验证实际 hook 输出及字段路径。
 
 再往外一圈是市场全景里点名、但我们完全没接的：Factory Droid、Cline、Roo Code、Kilo Code、Amp、Goose、OpenHands、Devin、Jules、Trae、Qoder、通义灵码、Comate、CodeGeeX、CodeArts、Qwen Code、GLM、MiniMax、iFlow 等。
 
@@ -167,7 +169,7 @@ MITM：能拿到模型调用级信息，但证书链在各运行时表现不一�
 
 这是这轮调研最值得单独拎出来的发现。
 
-Zed 维护的 ACP 生态页（2026-10-25 抓取）列出的实现者里，有 Cursor、Gemini CLI、GitHub Copilot、Google Antigravity、Codex CLI、Claude Agent、Cline、Goose、Factory Droid、OpenHands、Qoder CLI、Qwen Code、Kimi CLI、GLM Agent、MiniMax Code、Kilo、JetBrains Junie、Kiro CLI、Augment Code、Mistral Vibe、Amp、Devin、Poolside、CodeBuddy、OpenCode（V1 / V2）等约 50 个。注意：第二节里那四个「占了名字但静默」的项，**Cursor、Gemini CLI、Antigravity 三个都在这份名单里**。
+Zed 维护的 ACP 生态页（2026-10-25 抓取）列出的实现者里，有 Cursor、Gemini CLI、GitHub Copilot、Google Antigravity、Codex CLI、Claude Agent、Cline、Goose、Factory Droid、OpenHands、Qoder CLI、Qwen Code、Kimi CLI、GLM Agent、MiniMax Code、Kilo、JetBrains Junie、Kiro CLI、Augment Code、Mistral Vibe、Amp、Devin、Poolside、CodeBuddy、OpenCode（V1 / V2）等约 50 个。
 
 ACP 是 JSON-RPC 2.0 over newline-delimited stdio，有三处直接对上我们的需求：
 

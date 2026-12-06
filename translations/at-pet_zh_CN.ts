@@ -614,6 +614,58 @@ Drag to throw · Right-click to exit</source>
 <context>
     <name>SettingsDialog</name>
     <message>
+        <source>Enable unified Agent gateway</source>
+        <translation>启用 Agent 统一授权调度入口</translation>
+    </message>
+    <message>
+        <source>Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered.</source>
+        <translation>接收 Agent 事件、授权请求和提问。开关即时生效，已接收的请求仍可处理。</translation>
+    </message>
+    <message>
+        <source>Detect local Agents</source>
+        <translation>检测本机 Agent</translation>
+    </message>
+    <message>
+        <source>Look for known Agent executables and apps on this computer.</source>
+        <translation>在本机查找已知的 Agent 命令和应用。</translation>
+    </message>
+    <message>
+        <source>Detecting local Agents…</source>
+        <translation>正在检测本机 Agent…</translation>
+    </message>
+    <message>
+        <source>No known Agents detected on this computer.</source>
+        <translation>本机未检测到已知的 Agent。</translation>
+    </message>
+    <message>
+        <source>Install launcher</source>
+        <translation>安装启动器</translation>
+    </message>
+    <message>
+        <source>Launcher available · Reports batch start and result</source>
+        <translation>提供启动器 · 上报批次启动和结果</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1（%2）</translation>
+    </message>
+    <message>
+        <source>%1 (%2 editions)</source>
+        <translation>%1（%2 个版本）</translation>
+    </message>
+    <message>
+        <source>International</source>
+        <translation>国际版</translation>
+    </message>
+    <message>
+        <source>China</source>
+        <translation>中国版</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>、</translation>
+    </message>
+    <message>
         <source>Select the Agents whose events you want to show. Set up their hooks in one click, or follow the organization plugin guide. Connection status updates when real events arrive.</source>
         <translation>勾选需要展示事件的 Agent，一键配置 hook 或按组织仓库指引安装插件。收到真实事件后会更新连接状态。</translation>
     </message>
@@ -1520,6 +1572,14 @@ Local log: %1</source>
 </context>
 <context>
     <name>AgentSetup</name>
+    <message>
+        <source>One-click setup installs the MiMo Code plugin to report session and tool activity. Restart MiMo Code after setup. Tool approvals stay in MiMo Code.</source>
+        <translation>一键安装 MiMo Code 插件后可上报会话和工具活动。配置后重启 MiMo Code，工具权限继续由 MiMo Code 处理。</translation>
+    </message>
+    <message>
+        <source>Install the At-Pet launcher, then run node &lt;launcher path&gt; followed by your usual mimoagent arguments. The launcher reports batch start and result. MiMoAgent keeps control of its own commands and permissions.</source>
+        <translation>安装 At-Pet 启动器后，运行 node &lt;启动器路径&gt;，后面加上平时传给 mimoagent 的参数。启动器会上报批次启动和结果。命令和权限仍由 MiMoAgent 处理。</translation>
+    </message>
     <message>
         <source>Could not read %1.</source>
         <translation>无法读取 %1。</translation>

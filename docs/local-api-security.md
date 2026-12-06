@@ -54,6 +54,9 @@ ownership and session state. Never put this file or tokens in a repository.
 To revoke/rotate a client, replace/remove its entry and restart At-Pet; explicit
 environment overrides must also be updated. Deleting the store while At-Pet is
 stopped regenerates all tokens at the next startup and revokes all old clients.
+The first startup with the unified gateway adds missing scoped entries for Grok
+Build, MiMo Code, and Xiaomi MiMoAgent to an existing store. Existing tokens
+keep their values. Later edits to these entries are respected on restart.
 
 ## Authorization and limits
 
@@ -64,6 +67,16 @@ stopped regenerates all tokens at the next startup and revokes all old clients.
 | Poll/delete `/permission/<id>`, `/question/<id>` | Creating client, or admin; others receive 404 |
 | `/state`, `/events`, `/animation`, `/say`, `/summon` | Admin only |
 | `/health` | Public, reports whether authentication is required |
+| `GET /agent` | Any authenticated client; reports gateway and effective permission-forwarding status |
+
+Send new integrations to `/agent/event`, `/agent/native/<agent>`,
+`/agent/permission`, or `/agent/question`. Poll and delete requests under
+`/agent/permission/<id>` and `/agent/question/<id>`. The original paths remain
+aliases with the same authorization rules and request IDs. Turning off the Agent
+gateway stops new submissions through both sets of paths. Those endpoints return
+`409 agent_gateway_disabled`, except for native Claude hooks, where an empty
+successful response keeps handling in Claude Code. Pending requests can still be
+polled or cancelled and answered locally.
 
 The server stamps `clientId`. With authentication enabled, non-admin credentials
 cannot read another client's tasks through the global state or SSE endpoints.

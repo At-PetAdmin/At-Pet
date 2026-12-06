@@ -204,6 +204,7 @@ public:
         autoDoNotDisturbEnabled_ = QSettings().value("pet/autoDoNotDisturb", true).toBool();
         api_ = new HttpApi([this] { return stateJson(); },
                            QSettings().value("api/authenticationRequired", true).toBool(), this);
+        api_->setAgentGatewayEnabled(QSettings().value(QStringLiteral("agents/gatewayEnabled"), true).toBool());
         api_->setPermissionForwardingEnabled(QSettings().value("agents/allowPermissionForwarding", true).toBool());
         completionTimer_.setSingleShot(true);
         completionTimer_.setInterval(1200);
@@ -223,9 +224,9 @@ public:
         });
         connect(api_, &HttpApi::eventReceived, this, &PetController::onAgentEvent);
         connect(api_, &HttpApi::permissionRequestReceived, this, &PetController::onPermissionRequest);
-        connect(api_, &HttpApi::permissionRequestCancelled, this, &PetController::onPermissionRequestCancelled);
+        connect(api_, &HttpApi::permissionRequestCancelled, this, &PetController::cancelAgentRequest);
         connect(api_, &HttpApi::questionRequestReceived, this, &PetController::onQuestionRequest);
-        connect(api_, &HttpApi::questionRequestCancelled, this, &PetController::onQuestionRequestCancelled);
+        connect(api_, &HttpApi::questionRequestCancelled, this, &PetController::cancelAgentRequest);
         connect(api_, &HttpApi::animationRequested, this, [this](const QString &name) {
             setAllAnimations(name);
         });
@@ -450,6 +451,10 @@ private:
             connect(settingsDialog_, &SettingsDialog::agentFilterChanged, this, [this] {
                 QSettings().sync();
                 refreshAgentSessions();
+            });
+            connect(settingsDialog_, &SettingsDialog::agentGatewayToggled, this, [this](bool enabled) {
+                api_->setAgentGatewayEnabled(enabled);
+                publishState();
             });
             connect(settingsDialog_, &SettingsDialog::subagentPetSettingChanged,
                     this, &PetController::setSubagentPetsEnabled);
@@ -809,6 +814,7 @@ private:
         row.insert("message", kind == "question" ? request.value("question") : request.value("description"));
         row.insert("updatedAt", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
         pendingRequests_.insert(requestId, row);
+        requestQueue_.enqueue(requestId);
         publishState();
     }
 
@@ -817,36 +823,44 @@ private:
         agentConnectivity_.recordContact(request.value("agentApp").toString(),
                                          request.value("sessionId").toString(), QDateTime::currentDateTimeUtc(),
                                          request.value("clientId").toString());
-        questionQueue_.enqueue(qMakePair(requestId, request));
-        showNextQuestionDialog();
+        showNextAgentRequest();
     }
 
-    void onQuestionRequestCancelled(const QString &requestId) {
+    void cancelAgentRequest(const QString &requestId) {
+        if (activeRequestId_ == requestId) {
+            if (questionDialog_)
+                questionDialog_->dismiss();
+            if (permissionDialog_)
+                permissionDialog_->dismiss();
+        } else {
+            requestQueue_.removeOne(requestId);
+        }
+        finishAgentRequest(requestId);
+    }
+
+    void finishAgentRequest(const QString &requestId) {
         pendingRequests_.remove(requestId);
-        publishState();
-        QQueue<QPair<QString, QJsonObject>> remaining;
-        while (!questionQueue_.isEmpty()) {
-            const auto queued = questionQueue_.dequeue();
-            if (queued.first != requestId)
-                remaining.enqueue(queued);
-        }
-        questionQueue_ = remaining;
-        if (currentQuestionRequestId_ == requestId) {
-            QuestionDialog *dialog = questionDialog_.data();
+        if (activeRequestId_ == requestId) {
+            activeRequestId_.clear();
             questionDialog_ = nullptr;
-            currentQuestionRequestId_.clear();
-            if (dialog)
-                dialog->dismiss();
-            QTimer::singleShot(0, this, &PetController::showNextQuestionDialog);
+            permissionDialog_ = nullptr;
+            QTimer::singleShot(0, this, &PetController::showNextAgentRequest);
         }
+        publishState();
     }
 
-    void showNextQuestionDialog() {
-        if (questionDialog_ || questionQueue_.isEmpty())
+    void showNextAgentRequest() {
+        if (!activeRequestId_.isEmpty() || requestQueue_.isEmpty())
             return;
-        const auto queued = questionQueue_.dequeue();
-        const QString requestId = queued.first;
-        const QJsonObject request = queued.second;
+        activeRequestId_ = requestQueue_.dequeue();
+        const QJsonObject request = pendingRequests_.value(activeRequestId_);
+        if (request.value("animation") == "question")
+            showQuestionDialog(activeRequestId_, request);
+        else
+            showPermissionDialog(activeRequestId_, request);
+    }
+
+    void showQuestionDialog(const QString &requestId, const QJsonObject &request) {
         QStringList choices;
         for (const QJsonValue &choice : request.value("choices").toArray())
             choices.append(choice.toString());
@@ -855,24 +869,15 @@ private:
             normalizeAgentApp(request.value("agentApp").toString()),
             request.value("header").toString(), request.value("question").toString(), choices, anchor);
         questionDialog_ = dialog;
-        currentQuestionRequestId_ = requestId;
         connect(dialog, &QuestionDialog::answered, this, [this](const QString &id, const QString &answer) {
             if (api_)
                 api_->resolveQuestion(id, true, answer);
-            pendingRequests_.remove(id);
-            publishState();
-            questionDialog_ = nullptr;
-            currentQuestionRequestId_.clear();
-            QTimer::singleShot(0, this, &PetController::showNextQuestionDialog);
+            finishAgentRequest(id);
         });
         connect(dialog, &QuestionDialog::cancelled, this, [this](const QString &id) {
             if (api_)
                 api_->resolveQuestion(id, false, {});
-            pendingRequests_.remove(id);
-            publishState();
-            questionDialog_ = nullptr;
-            currentQuestionRequestId_.clear();
-            QTimer::singleShot(0, this, &PetController::showNextQuestionDialog);
+            finishAgentRequest(id);
         });
         dialog->show();
         dialog->raise();
@@ -1020,38 +1025,10 @@ private:
         QJsonObject event = request;
         event.insert("event", "permission_requested");
         updateAgentEvent(event, true);
-        permissionQueue_.enqueue(qMakePair(requestId, request));
-        showNextPermissionDialog();
+        showNextAgentRequest();
     }
 
-    void onPermissionRequestCancelled(const QString &requestId) {
-        pendingRequests_.remove(requestId);
-        publishState();
-        QQueue<QPair<QString, QJsonObject>> remaining;
-        while (!permissionQueue_.isEmpty()) {
-            const auto queued = permissionQueue_.dequeue();
-            if (queued.first != requestId)
-                remaining.enqueue(queued);
-        }
-        permissionQueue_ = remaining;
-
-        if (currentPermissionRequestId_ == requestId) {
-            PermissionDialog *dialog = permissionDialog_.data();
-            permissionDialog_ = nullptr;
-            currentPermissionRequestId_.clear();
-            if (dialog)
-                dialog->dismiss();
-            QTimer::singleShot(0, this, &PetController::showNextPermissionDialog);
-        }
-    }
-
-    void showNextPermissionDialog() {
-        if (permissionDialog_ || permissionQueue_.isEmpty())
-            return;
-
-        const auto queued = permissionQueue_.dequeue();
-        const QString requestId = queued.first;
-        const QJsonObject request = queued.second;
+    void showPermissionDialog(const QString &requestId, const QJsonObject &request) {
         const QString toolName = request.value("toolName").toString();
         const QString description = request.value("description").toString();
         PetWindow *anchor = visiblePets().isEmpty() ? nullptr : visiblePets().first();
@@ -1059,19 +1036,14 @@ private:
             normalizeAgentApp(request.value("agentApp").toString()), toolName, description,
             isPotentiallyDangerous(request), anchor);
         permissionDialog_ = dialog;
-        currentPermissionRequestId_ = requestId;
         connect(dialog, &PermissionDialog::decided, this,
                 [this, request](const QString &id, bool allowOnce) {
             if (api_)
                 api_->resolvePermission(id, allowOnce);
-            pendingRequests_.remove(id);
-            publishState();
+            finishAgentRequest(id);
             QJsonObject event = request;
             event.insert("event", allowOnce ? "permission_approved" : "permission_denied");
             updateAgentEvent(event, true);
-            permissionDialog_ = nullptr;
-            currentPermissionRequestId_.clear();
-            QTimer::singleShot(0, this, &PetController::showNextPermissionDialog);
         });
         dialog->show();
         dialog->raise();
@@ -1205,7 +1177,9 @@ private:
         QJsonArray pending;
         for (const auto &row : pendingRequests_) pending.append(row);
         return {{"recentResults", recentResults_}, {"pendingRequests", pending},
-                {"permissionForwardingEnabled", QSettings().value("agents/allowPermissionForwarding", true).toBool()},
+                {"agentGatewayEnabled", api_->agentGatewayEnabled()},
+                {"permissionForwardingEnabled", api_->agentGatewayEnabled() &&
+                    QSettings().value("agents/allowPermissionForwarding", true).toBool()},
                 {"app", "At-Pet"}, {"version", AT_PET_VERSION}, {"pets", pets},
                 {"sessions", sessions}, {"supportedAgentApps", supportedAgentApps},
                 {"agentSources", agentSources}};
@@ -1411,12 +1385,10 @@ private:
     QHash<QString, QPointer<PetWindow>> subagentPetWindows_;
     QHash<QString, SessionState> sessions_;
     quint64 sessionSequence_ = 0;
-    QQueue<QPair<QString, QJsonObject>> permissionQueue_;
+    QQueue<QString> requestQueue_;
+    QString activeRequestId_;
     QPointer<PermissionDialog> permissionDialog_;
-    QString currentPermissionRequestId_;
-    QQueue<QPair<QString, QJsonObject>> questionQueue_;
     QPointer<QuestionDialog> questionDialog_;
-    QString currentQuestionRequestId_;
     AgentEventScheduler eventScheduler_;
     AgentEventGuard eventGuard_;
     QTimer eventPresentationTimer_;

@@ -83,8 +83,19 @@ private slots:
         controller.trackRequest("request", {{"agentApp", "Claude Code"}, {"question", "Choose?"}}, "question");
         QVERIFY(controller.urgentNotification());
         QCOMPARE(controller.stateJson().value("pendingRequests").toArray().size(), 1);
-        controller.onQuestionRequestCancelled("request");
+        controller.cancelAgentRequest("request");
         QVERIFY(!controller.urgentNotification());
+        controller.onQuestionRequest("first", {{"agentApp", "Claude Code"}, {"question", "First?"}});
+        controller.onPermissionRequest("second", {{"agentApp", "OpenCode"}, {"sessionId", "ordered"},
+                                                   {"toolName", "Read"}});
+        QCOMPARE(controller.activeRequestId_, QString("first"));
+        QVERIFY(controller.questionDialog_ && !controller.permissionDialog_);
+        controller.cancelAgentRequest("first");
+        QTRY_COMPARE(controller.activeRequestId_, QString("second"));
+        QVERIFY(controller.permissionDialog_ && !controller.questionDialog_);
+        controller.cancelAgentRequest("second");
+        QVERIFY(controller.pendingRequests_.isEmpty());
+        controller.sessions_.clear();
         send("failure", "error");
         QVERIFY(controller.urgentNotification());
         const QString errorSpeech = controller.visiblePets().first()->speech();
