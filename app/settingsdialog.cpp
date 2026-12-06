@@ -5,7 +5,6 @@
 #include "quotepack.h"
 #include "theme.h"
 #include "agentsetup.h"
-#include "agentdiscovery.h"
 #include "updateswidget.h"
 
 #include <QApplication>
@@ -330,7 +329,8 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
 
 // ---------------- SettingsDialog ----------------
 
-SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent) {
+SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Result()> scanAgents)
+    : QDialog(parent), scanAgents_(std::move(scanAgents)) {
     setWindowFlag(Qt::WindowMinimizeButtonHint, true);
     setWindowTitle(tr("At-Pet Settings & Library"));
     resize(900, 720);
@@ -503,7 +503,7 @@ void SettingsDialog::setupUi() {
     gatewayRow->addWidget(agentGatewayCheck_, 1);
     btnScanAgents_ = new QPushButton(tr("Detect local Agents"), agentsTab);
     btnScanAgents_->setObjectName("scanLocalAgents");
-    btnScanAgents_->setToolTip(tr("Look for known Agent executables and apps on this computer."));
+    btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
     connect(btnScanAgents_, &QPushButton::clicked, this, &SettingsDialog::scanLocalAgents);
     gatewayRow->addWidget(btnScanAgents_);
     agentsLayout->addLayout(gatewayRow);
@@ -1412,10 +1412,11 @@ void SettingsDialog::scanLocalAgents() {
         return;
     btnScanAgents_->setEnabled(false);
     updateAgentDiscoveryLabel();
-    const auto detected = QSharedPointer<QSet<QString>>::create();
-    auto *scan = QThread::create([detected] { *detected = agentdiscovery::scan(); });
+    const auto detected = QSharedPointer<agentdiscovery::Result>::create();
+    auto *scan = QThread::create([detected, scanAgents = scanAgents_] { *detected = scanAgents(); });
     connect(scan, &QThread::finished, this, [this, detected] {
-        detectedAgents_ = *detected;
+        detectedAgents_ = detected->known;
+        setExternalAgentCards(detected->external);
         agentsScanned_ = true;
         btnScanAgents_->setEnabled(true);
         updateAgentDiscoveryLabel();
@@ -1426,14 +1427,47 @@ void SettingsDialog::scanLocalAgents() {
     scan->start();
 }
 
+void SettingsDialog::setExternalAgentCards(const QMap<QString, QString> &agents) {
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
+        agentConnectionLabels_.remove(it.key());
+        delete it.value();
+    }
+    externalAgentCards_.clear();
+    externalAgentNames_ = agents;
+    auto *layout = static_cast<QVBoxLayout *>(agentGroupBox_->layout());
+    for (auto it = agents.cbegin(); it != agents.cend(); ++it) {
+        auto *card = new QFrame(agentGroupBox_);
+        card->setObjectName(QStringLiteral("externalAgent_") + it.key());
+        card->setProperty("agentCard", true);
+        auto *body = new QVBoxLayout(card);
+        body->setContentsMargins(14, 12, 14, 12);
+        auto *row = new QHBoxLayout;
+        auto *name = new QLabel(it.value(), card);
+        name->setTextFormat(Qt::PlainText);
+        name->setWordWrap(true);
+        auto *status = new QLabel(card);
+        status->setTextFormat(Qt::PlainText);
+        row->addWidget(name, 1);
+        row->addWidget(status);
+        body->addLayout(row);
+        auto *description = new QLabel(tr("External sender required"), card);
+        description->setObjectName("externalAgentDescription");
+        body->addWidget(description);
+        agentConnectionLabels_.insert(it.key(), status);
+        externalAgentCards_.insert(it.key(), card);
+        layout->insertWidget(layout->count() - 1, card);
+    }
+    updateAgentConnectionLabels();
+}
+
 void SettingsDialog::updateAgentDiscoveryLabel() {
     if (!btnScanAgents_->isEnabled()) {
         agentDiscoveryLabel_->show();
         agentDiscoveryLabel_->setText(tr("Detecting local Agents…"));
         return;
     }
-    agentDiscoveryLabel_->setVisible(agentsScanned_ && detectedAgents_.isEmpty());
-    agentDiscoveryLabel_->setText(tr("No known Agents detected on this computer."));
+    agentDiscoveryLabel_->setVisible(agentsScanned_ && detectedAgents_.isEmpty() && externalAgentNames_.isEmpty());
+    agentDiscoveryLabel_->setText(tr("No globally installed Agents detected for this user."));
 }
 
 void SettingsDialog::updateAgentConnectionLabels() {
@@ -1464,6 +1498,8 @@ void SettingsDialog::updateAgentConnectionLabels() {
 }
 
 void SettingsDialog::updateAgentDescriptions() {
+    for (auto *card : externalAgentCards_)
+        card->findChild<QLabel *>("externalAgentDescription")->setText(tr("External sender required"));
     for (const AgentDefinition &agent : agentDefinitions()) {
         QLabel *label = agentDescriptionLabels_.value(agent.key, nullptr);
         if (label) {
@@ -1486,6 +1522,8 @@ void SettingsDialog::updateAgentSetupUi() {
         if (it.value()->isChecked()) ++selected;
         if (agentConnections_.value(it.key()).toObject().value("connected").toBool()) ++connected;
     }
+    for (auto it = externalAgentNames_.cbegin(); it != externalAgentNames_.cend(); ++it)
+        if (agentConnections_.value(it.key()).toObject().value("connected").toBool()) ++connected;
     agentSummary_->setText(tr("%1 selected · %2 connected").arg(selected).arg(connected));
     agentSearch_->setPlaceholderText(tr("Search Agents…"));
     btnConfigureAgents_->setText(tr("Set up selected Agents"));
@@ -1534,6 +1572,10 @@ void SettingsDialog::filterAgents() {
         it.value()->setText(tr("%1 (%2 editions)").arg(agent->displayName).arg(2));
         it.value()->setArrowType(it.value()->isChecked() ? Qt::DownArrow : Qt::RightArrow);
         it.value()->setVisible(matchingGroups.contains(it.key()));
+    }
+    for (auto it = externalAgentCards_.cbegin(); it != externalAgentCards_.cend(); ++it) {
+        const QString name = externalAgentNames_.value(it.key());
+        it.value()->setVisible(name.contains(query, Qt::CaseInsensitive) || it.key().contains(query, Qt::CaseInsensitive));
     }
 }
 
@@ -1643,7 +1685,7 @@ void SettingsDialog::retranslateUi() {
     agentGatewayCheck_->setText(tr("Enable unified Agent gateway"));
     agentGatewayCheck_->setToolTip(tr("Receive Agent events, permission requests, and questions. Changes take effect immediately. Requests already received can still be answered."));
     btnScanAgents_->setText(tr("Detect local Agents"));
-    btnScanAgents_->setToolTip(tr("Look for known Agent executables and apps on this computer."));
+    btnScanAgents_->setToolTip(tr("Find Agents in this user's global tool installations."));
     updateAgentDiscoveryLabel();
     filterAgents();
     agentGroupBox_->setTitle(tr("Agent connections"));

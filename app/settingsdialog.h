@@ -1,13 +1,17 @@
 #pragma once
 
+#include "agentdiscovery.h"
+
 #include <QColor>
 #include <QDialog>
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>
+#include <QMap>
 #include <QSet>
 #include <QTimer>
 #include <QVector>
+#include <functional>
 
 class QCheckBox;
 class QComboBox;
@@ -66,7 +70,8 @@ class SettingsDialog final : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsDialog(QWidget *parent = nullptr);
+    explicit SettingsDialog(QWidget *parent = nullptr,
+                            std::function<agentdiscovery::Result()> scanAgents = agentdiscovery::scan);
 
 signals:
     void companionSettingsChanged();
@@ -122,6 +127,7 @@ private:
     void updateAgentDescriptions();
     void updateAgentConnectionLabels();
     void scanLocalAgents();
+    void setExternalAgentCards(const QMap<QString, QString> &agents);
     void updateAgentDiscoveryLabel();
     void configureAgents(const QStringList &keys);
     void showAgentGuide(const QString &key);
@@ -168,7 +174,10 @@ private:
     QCheckBox *agentGatewayCheck_ = nullptr;
     QPushButton *btnScanAgents_ = nullptr;
     QLabel *agentDiscoveryLabel_ = nullptr;
+    std::function<agentdiscovery::Result()> scanAgents_;
     QSet<QString> detectedAgents_;
+    QMap<QString, QString> externalAgentNames_;
+    QHash<QString, QWidget *> externalAgentCards_;
     QHash<QString, QToolButton *> agentEditionButtons_;
     bool agentsScanned_ = false;
     QGroupBox *agentGroupBox_ = nullptr;

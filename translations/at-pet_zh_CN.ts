@@ -626,16 +626,20 @@ Drag to throw · Right-click to exit</source>
         <translation>检测本机 Agent</translation>
     </message>
     <message>
-        <source>Look for known Agent executables and apps on this computer.</source>
-        <translation>在本机查找已知的 Agent 命令和应用。</translation>
+        <source>Find Agents in this user's global tool installations.</source>
+        <translation>在当前用户的全局工具安装中查找 Agent。</translation>
     </message>
     <message>
         <source>Detecting local Agents…</source>
         <translation>正在检测本机 Agent…</translation>
     </message>
     <message>
-        <source>No known Agents detected on this computer.</source>
-        <translation>本机未检测到已知的 Agent。</translation>
+        <source>No globally installed Agents detected for this user.</source>
+        <translation>未检测到当前用户全局安装的 Agent。</translation>
+    </message>
+    <message>
+        <source>External sender required</source>
+        <translation>需要外部发送端</translation>
     </message>
     <message>
         <source>Install launcher</source>

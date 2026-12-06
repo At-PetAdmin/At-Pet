@@ -1,3 +1,4 @@
+#include "agentdiscovery.h"
 #include "agentsetup.h"
 #include "agentregistry.h"
 #include "settingsdialog.h"
@@ -16,8 +17,8 @@
 #include <QNetworkReply>
 #include <QPlainTextEdit>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QPushButton>
-#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTabWidget>
@@ -183,6 +184,70 @@ private slots:
         QVERIFY(updates::assetUrl(item, "arm").isEmpty());
     }
 
+    void discoversUserGlobalInstallationsWithoutAProductList() {
+        QTemporaryDir home;
+        QTemporaryDir outside;
+        QVERIFY(home.isValid() && outside.isValid());
+        QProcessEnvironment environment;
+        environment.insert("PNPM_HOME", home.filePath("custom pnpm"));
+        environment.insert("UV_TOOL_DIR", home.filePath("python tools"));
+        environment.insert("PATH", outside.path());
+        environment.insert("BUN_INSTALL", outside.path());
+        QVERIFY(write(home.filePath(".npmrc"), "prefix=\"${HOME}/custom npm\"\n"));
+        const auto package = [&](const QString &directory, const QByteArray &manifest) {
+            return write(home.filePath(directory + "/package.json"), manifest) &&
+                write(home.filePath(directory + "/cli.js"), "throw new Error('scan must not execute this entry point');\n");
+        };
+        QVERIFY(package("custom npm/node_modules/@demo/aurora",
+                        R"({"name":"@demo/aurora","description":"An IDE-independent AI coding agent","bin":{"aurora":"cli.js"}})"));
+        QVERIFY(package("custom npm/node_modules/ssh-agent",
+                        R"({"name":"ssh-agent","description":"An SSH credential agent","bin":"cli.js"})"));
+        QVERIFY(package("custom npm/node_modules/broken-ai-agent",
+                        R"({"name":"broken-ai-agent","bin":"removed.js"})"));
+        QVERIFY(package("custom pnpm/global/v11/group-a/node_modules/@demo/nebula",
+                        R"({"name":"@demo/nebula","keywords":["coding-agent"],"bin":"cli.js"})"));
+        QVERIFY(package("project/node_modules/project-only-ai-agent",
+                        R"({"name":"project-only-ai-agent","bin":"cli.js"})"));
+        QVERIFY(write(home.filePath(".claude/settings.json"), "{}"));
+
+#ifdef Q_OS_WIN
+        const QString known = home.filePath(".local/bin/qoder-cn.exe");
+        const QString python = home.filePath("python tools/fixture-chat/Scripts/fixture.exe");
+        const QString external = outside.filePath("opencode.exe");
+        const QString ownHome = home.filePath(".lunar/bin/lunar-code-agent.exe");
+#else
+        const QString known = home.filePath(".local/bin/qoder-cn");
+        const QString python = home.filePath("python tools/fixture-chat/bin/fixture");
+        const QString external = outside.filePath("opencode");
+        const QString ownHome = home.filePath(".lunar/bin/lunar-code-agent");
+#endif
+        QVERIFY(write(known, {}));
+        QVERIFY(write(python, {}));
+        QVERIFY(write(external, {}));
+        QVERIFY(write(ownHome, {}));
+        const auto outsidePackage = outside.filePath("install/global/node_modules/outside-ai-agent");
+        QVERIFY(write(QDir(outsidePackage).filePath("package.json"), R"({"name":"outside-ai-agent","bin":"cli.js"})"));
+        QVERIFY(write(QDir(outsidePackage).filePath("cli.js"), {}));
+#ifndef Q_OS_WIN
+        QVERIFY(QFile::setPermissions(known, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QVERIFY(QFile::setPermissions(python, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QVERIFY(QFile::setPermissions(external, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QVERIFY(QFile::setPermissions(ownHome, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QVERIFY(QFile::link(external, home.filePath(".local/bin/opencode")));
+#endif
+        QVERIFY(write(home.filePath("python tools/fixture-chat/uv-receipt.toml"), "[tool]\n"));
+        QVERIFY(write(home.filePath("python tools/fixture-chat/Lib/site-packages/fixture_chat-1.0.dist-info/METADATA"),
+                      "Name: fixture-chat\nSummary: An AI coding assistant\n"));
+
+        const auto result = agentdiscovery::scanUserInstallations(home.path(), environment);
+        QVERIFY(result.known == QSet<QString>{QStringLiteral("qodercn")});
+        QCOMPARE(result.external.size(), 4);
+        QCOMPARE(result.external.value("aurora"), QString("@demo/aurora"));
+        QCOMPARE(result.external.value("nebula"), QString("@demo/nebula"));
+        QCOMPARE(result.external.value("fixture"), QString("fixture-chat"));
+        QCOMPARE(result.external.value("lunarcodeagent"), QString("lunar-code-agent"));
+    }
+
     void searchKeepsSelectionAndUpdatesPageExists() {
         QTemporaryDir commands;
         QVERIFY(commands.isValid());
@@ -195,11 +260,17 @@ private slots:
             QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
 #endif
         }
-        const QByteArray path = qgetenv("PATH");
-        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
-        QVERIFY(qputenv("PATH", QDir::toNativeSeparators(commands.path()).toLocal8Bit() +
-                        QDir::listSeparator().toLatin1() + path));
-        SettingsDialog dialog;
+        QProcessEnvironment environment;
+        environment.insert("PATH", commands.path());
+        environment.insert("npm_config_prefix", commands.path());
+        const auto externalAgent = commands.filePath("node_modules/@demo/atlas");
+        QVERIFY(write(QDir(externalAgent).filePath("package.json"),
+                      R"({"name":"@demo/atlas","description":"AI coding agent","bin":{"atlas":"cli.js"}})"));
+        const QString installedAgentFile = QDir(externalAgent).filePath("cli.js");
+        QVERIFY(write(installedAgentFile, {}));
+        SettingsDialog dialog(nullptr, [home = commands.path(), environment] {
+            return agentdiscovery::scanUserInstallations(home, environment);
+        });
         const auto search = dialog.findChild<QLineEdit *>("agentSearch");
         const auto codex = dialog.findChild<QCheckBox *>("agentEnabled_openaicodex");
         const auto claude = dialog.findChild<QCheckBox *>("agentEnabled_claudecode");
@@ -226,6 +297,8 @@ private slots:
             QVERIFY(installed && !installed->parentWidget()->isHidden());
         }
         QVERIFY(!dialog.findChild<QCheckBox *>("agentEnabled_cursor"));
+        const auto atlas = dialog.findChild<QWidget *>("externalAgent_atlas");
+        QVERIFY(atlas && !atlas->isHidden());
         QVERIFY(gateway->isChecked());
         QSignalSpy gatewayChanges(&dialog, &SettingsDialog::agentGatewayToggled);
         gateway->click();
@@ -236,9 +309,15 @@ private slots:
         search->setText("codex");
         QVERIFY(!codex->parentWidget()->isHidden());
         QVERIFY(claude->parentWidget()->isHidden());
+        QVERIFY(atlas->isHidden());
         QCOMPARE(claude->isChecked(), selected);
         search->clear();
         QVERIFY(!claude->parentWidget()->isHidden());
+        QVERIFY(!atlas->isHidden());
+        QVERIFY(QFile::remove(installedAgentFile));
+        scan->click();
+        QTRY_VERIFY(scan->isEnabled());
+        QVERIFY(!dialog.findChild<QWidget *>("externalAgent_atlas"));
         QVERIFY(dialog.findChild<UpdatesWidget *>());
         QVERIFY(dialog.findChild<QPushButton *>("checkUpdatesButton")->isEnabled());
     }
