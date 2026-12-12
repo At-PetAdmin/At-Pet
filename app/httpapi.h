@@ -51,14 +51,12 @@ private:
     void broadcastState();
 
     struct PermissionRequest {
-        QJsonObject details;
         QString decision = QStringLiteral("pending");
         bool isClaudeHttpHook = false;
         QPointer<QTcpSocket> hookSocket;
         QString clientId;
     };
     struct QuestionRequest {
-        QJsonObject details;
         QString status = QStringLiteral("pending");
         QString answer;
         QString clientId;

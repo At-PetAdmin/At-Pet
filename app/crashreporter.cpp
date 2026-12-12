@@ -219,7 +219,6 @@ void stop() {
     if (QFileInfo(marker).size() == 0) QFile::remove(marker);
 }
 
-QString logDirectory() { return directoryPath; }
 
 QStringList pendingReports() {
     QStringList reports;

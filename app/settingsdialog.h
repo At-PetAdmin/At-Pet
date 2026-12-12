@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agentdiscovery.h"
+#include "petlibrary.h"
 
 #include <QColor>
 #include <QDialog>
@@ -49,14 +50,12 @@ private:
     void updateFrames();
 
     QJsonObject definition_;
-    QString spriteSheetPath_;
     QImage spriteSheet_;
     QString currentAnimation_ = QStringLiteral("idle");
     QTimer timer_;
     int frame_ = 0;
     int frameWidth_ = 128;
     int frameHeight_ = 128;
-    int fps_ = 8;
     qreal scale_ = 1.0;
     QVector<int> frames_;
     QColor cardColor_ = QColor(0xff, 0xff, 0xff);
@@ -73,7 +72,7 @@ public:
                             std::function<agentdiscovery::Result()> scanAgents = agentdiscovery::scan);
 
 signals:
-    void companionSettingsChanged();
+    void personalityChanged();
     void petSwitched(const QString &petId);
     void languageChanged(const QString &language);
     void autoDoNotDisturbToggled(bool enabled);
@@ -83,7 +82,6 @@ signals:
     void localApiSettingsChanged(quint16 port, bool authenticationRequired);
     void agentFilterChanged();
     void agentGatewayToggled(bool enabled);
-    void subagentPetSettingChanged(bool enabled);
     void animationFpsChanged(const QString &petId, const QString &animation, int fps);
     void quotePackImported(const QString &path);
 
@@ -102,20 +100,18 @@ protected:
 
 private slots:
     void onPetSelected(QListWidgetItem *current, QListWidgetItem *previous);
-    void onImportConfigAndSheet();
-    void onImportFolder();
     void onDeletePet();
     void onEditPetJson();
     void onApplyAsActivePet();
     void onAnimationSelectionChanged(const QString &animName);
     void onAnimationFpsChanged(int fps);
     void onSaveGeneralSettings();
-    void onLanguageComboChanged(int index);
     void onImportQuotePack();
     void onImportPetQuotePack();
     void onResetPetQuotePack();
 
 private:
+    void importPet(petlibrary::Source source);
     void setupUi();
     void loadSettings();
     void saveSettings();

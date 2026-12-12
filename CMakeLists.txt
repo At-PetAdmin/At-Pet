@@ -49,7 +49,8 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/agentconnectivity.h
     app/agentdiscovery.cpp app/agentdiscovery.h
     app/petid.h
-    app/petcatalog.h
+    app/petcatalog.h app/petconfig.h
+    app/petlibrary.cpp app/petlibrary.h
     app/quotepack.cpp
     app/quotepack.h
     app/settingsdialog.cpp
@@ -107,6 +108,7 @@ if(AT_PET_BUILD_TESTS)
     # Production sources the SettingsDialog suites need. PetController lives in app/main.cpp
     # and is not linkable on its own, so each suite drives a fake controller instead.
     set(AT_PET_TEST_SOURCES
+        app/petlibrary.cpp app/petlibrary.h app/petconfig.h
         app/settingsdialog.cpp
         app/settingsdialog.h
         app/agentsetup.cpp app/agentsetup.h
@@ -168,6 +170,7 @@ if(AT_PET_BUILD_TESTS)
     at_pet_add_test(animation-fallback tst_animationfallback.cpp)
     at_pet_add_test(walk-mirror tst_walkmirror.cpp)
     at_pet_add_test(builtin-pets tst_builtinpets.cpp)
+    at_pet_add_test(pet-library tst_petlibrary.cpp)
     at_pet_add_test(agent-connectivity tst_agentconnectivity.cpp)
     at_pet_add_test(agent-setup tst_agentsetup.cpp)
     target_sources(agent-connectivity PRIVATE

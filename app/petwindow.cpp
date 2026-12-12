@@ -1,5 +1,6 @@
 #include "petwindow.h"
 #include "petcatalog.h"
+#include "petconfig.h"
 
 #include <QAction>
 #include <QContextMenuEvent>
@@ -19,9 +20,7 @@
 #include <QSettings>
 #include <QShowEvent>
 #include <QHideEvent>
-#include <QStandardPaths>
 #include <QTimer>
-#include <QUrl>
 #include <QtMath>
 
 #ifdef Q_OS_WIN
@@ -195,8 +194,9 @@ PetWindow::PetWindow(const QString &petDirectory, QWidget *parent)
         reloadDefinition();
     });
 
+    animationTimer_.setInterval(125); // 8 fps when no definition is available
     reloadDefinition();
-    animationTimer_.start(qMax(30, 1000 / framesPerSecond_));
+    animationTimer_.start();
 }
 
 QJsonObject PetWindow::withInferredAnimations(const QJsonObject &definition) {
@@ -237,12 +237,9 @@ QString PetWindow::animation() const { return animation_; }
 QString PetWindow::speech() const { return speech_; }
 QString PetWindow::petDirectory() const { return directory_; }
 
-namespace {
-QString animationFpsKey(const QString &petId, const QString &animation) {
-    return QStringLiteral("animationFps/%1/%2")
-        .arg(QString::fromLatin1(QUrl::toPercentEncoding(petId)),
-             QString::fromLatin1(QUrl::toPercentEncoding(animation)));
-}
+void PetWindow::refreshAnimationFps() {
+    const int fallback = petconfig::defaultFps(definition_, animation_);
+    setAnimationFps(animation_, petconfig::savedFps(petId(), animation_, fallback));
 }
 
 void PetWindow::setAnimationFps(const QString &name, int fps) {
@@ -283,10 +280,7 @@ void PetWindow::setAnimation(const QString &name) {
     if (animation_ != name) {
         animation_ = name;
         frame_ = 0;
-        const QJsonObject animation = definition_.value("animations").toObject().value(name).toObject();
-        const int defaultFps = qBound(1, animation.value("fps").toInt(framesPerSecond_), 30);
-        const int fps = QSettings().value(animationFpsKey(petId(), name), defaultFps).toInt();
-        animationTimer_.setInterval(qMax(30, 1000 / qBound(1, fps, 30)));
+        refreshAnimationFps();
         emit animationChanged(animation_);
         update();
     }
@@ -1228,35 +1222,18 @@ void PetWindow::reloadDefinition() {
 
     definition_ = withInferredAnimations(document.object());
     name_ = definition_.value("name").toString(QFileInfo(directory_).fileName());
-    const QJsonValue cell = definition_.value("cell");
-    int configuredWidth = definition_.value("frameWidth").toInt();
-    int configuredHeight = definition_.value("frameHeight").toInt();
-    if (cell.isArray() && cell.toArray().size() >= 2) {
-        if (configuredWidth <= 0) configuredWidth = cell.toArray().at(0).toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cell.toArray().at(1).toInt(128);
-    } else if (cell.isObject()) {
-        const QJsonObject cellObject = cell.toObject();
-        if (configuredWidth <= 0) configuredWidth = cellObject.value("width").toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cellObject.value("height").toInt(128);
-    }
-    frameWidth_ = qBound(1, configuredWidth > 0 ? configuredWidth : 128, 4096);
-    frameHeight_ = qBound(1, configuredHeight > 0 ? configuredHeight : 128, 4096);
-    framesPerSecond_ = qBound(1, definition_.value("fps").toInt(8), 30);
-    const double defaultScale = cell.isUndefined() ? 4.0 : 1.0;
-    scale_ = qBound(0.25, definition_.value("scale").toDouble(defaultScale), 8.0);
-    QString sheetName = definition_.value("sprite").toString();
-    if (sheetName.isEmpty()) sheetName = definition_.value("spriteSheet").toString();
+    const QSize frame = petconfig::frameSize(definition_).boundedTo({4096, 4096});
+    frameWidth_ = frame.width();
+    frameHeight_ = frame.height();
+    scale_ = petconfig::scale(definition_);
+    QString sheetName = petconfig::spriteName(definition_);
     if (!sheetName.isEmpty() && QFileInfo(sheetName).fileName() != sheetName) {
         setSpeech(tr("Sprite path must be a file name"));
         sheetName.clear();
     }
-    const QString nextPath = sheetName.isEmpty() ? QString() : QDir(sourceDirectory).filePath(sheetName);
-    if (spriteSheetPath_ != nextPath) {
-        spriteSheetPath_ = nextPath;
-        loadSheet();
-    } else if (!spriteSheetPath_.isEmpty()) {
-        loadSheet();
-    }
+    // A hot reload may replace the image without changing its name.
+    spriteSheetPath_ = sheetName.isEmpty() ? QString() : QDir(sourceDirectory).filePath(sheetName);
+    spriteSheet_ = spriteSheetPath_.isEmpty() ? QImage() : QImage(spriteSheetPath_);
     const int displayWidth = qBound(80, qRound(frameWidth_ * scale_), 480);
     const int displayHeight = qBound(80, qRound(frameHeight_ * scale_), 480);
     baseSize_ = QSize(displayWidth + 16, displayHeight + 56);
@@ -1274,19 +1251,12 @@ void PetWindow::reloadDefinition() {
             ? QStringLiteral("idle")
             : configured.value(0, QStringLiteral("idle"));
     }
-    const QJsonObject currentAnimation = definition_.value("animations").toObject().value(animation_).toObject();
-    const int defaultFps = qBound(1, currentAnimation.value("fps").toInt(framesPerSecond_), 30);
-    const int fps = QSettings().value(animationFpsKey(petId(), animation_), defaultFps).toInt();
-    animationTimer_.setInterval(qMax(30, 1000 / qBound(1, fps, 30)));
+    refreshAnimationFps();
     watchConfiguration();
     cancelRest();
     if (animation_ == QStringLiteral("idle"))
         scheduleRest();
     update();
-}
-
-void PetWindow::loadSheet() {
-    spriteSheet_ = QImage(spriteSheetPath_);
 }
 
 void PetWindow::tick() {

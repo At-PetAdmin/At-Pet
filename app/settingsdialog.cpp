@@ -1,6 +1,7 @@
 #include "agentregistry.h"
 #include "settingsdialog.h"
 #include "petcatalog.h"
+#include "petconfig.h"
 #include "petwindow.h"
 #include "quotepack.h"
 #include "theme.h"
@@ -36,7 +37,6 @@
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QScrollArea>
 #include <QSettings>
@@ -53,21 +53,9 @@
 #include <QScrollBar>
 #include <QDialogButtonBox>
 #include <QVBoxLayout>
-#include <QUrl>
 #include <QtMath>
 
 namespace {
-QString petLibraryPath() {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("pets");
-}
-
-
-QString animationFpsKey(const QString &petId, const QString &animation) {
-    return QStringLiteral("animationFps/%1/%2")
-        .arg(QString::fromLatin1(QUrl::toPercentEncoding(petId)),
-             QString::fromLatin1(QUrl::toPercentEncoding(animation)));
-}
-
 const QStringList builtinAnimations = {
     QStringLiteral("idle"), QStringLiteral("walk"), QStringLiteral("sleep"),
     QStringLiteral("thinking"), QStringLiteral("work"), QStringLiteral("review"),
@@ -96,25 +84,6 @@ QString translatedAnimationName(const QString &name) {
     return name;
 }
 
-bool copyDirRecursive(const QString &sourcePath, const QString &destinationPath) {
-    QDir source(sourcePath);
-    if (!source.exists() || !QDir().mkpath(destinationPath))
-        return false;
-    const QFileInfoList entries = source.entryInfoList(
-        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
-        QDir::Name | QDir::DirsFirst);
-    for (const QFileInfo &entry : entries) {
-        if (entry.isSymLink()) continue;
-        const QString destination = QDir(destinationPath).filePath(entry.fileName());
-        if (entry.isDir()) {
-            if (!copyDirRecursive(entry.absoluteFilePath(), destination))
-                return false;
-        } else if (!QFile::copy(entry.absoluteFilePath(), destination)) {
-            return false;
-        }
-    }
-    return true;
-}
 }
 
 // ---------------- PetPreviewWidget ----------------
@@ -130,40 +99,21 @@ PetPreviewWidget::PetPreviewWidget(QWidget *parent) : QWidget(parent) {
 
 void PetPreviewWidget::setPetDefinition(const QJsonObject &definition, const QString &spriteSheetPath) {
     definition_ = definition;
-    spriteSheetPath_ = spriteSheetPath;
-    if (!spriteSheetPath_.isEmpty() && QFile::exists(spriteSheetPath_)) {
-        spriteSheet_ = QImage(spriteSheetPath_);
-    } else {
-        spriteSheet_ = QImage();
-    }
-
-    const QJsonValue cell = definition_.value("cell");
-    int configuredWidth = definition_.value("frameWidth").toInt();
-    int configuredHeight = definition_.value("frameHeight").toInt();
-    if (cell.isArray() && cell.toArray().size() >= 2) {
-        if (configuredWidth <= 0) configuredWidth = cell.toArray().at(0).toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cell.toArray().at(1).toInt(128);
-    } else if (cell.isObject()) {
-        const QJsonObject cellObject = cell.toObject();
-        if (configuredWidth <= 0) configuredWidth = cellObject.value("width").toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cellObject.value("height").toInt(128);
-    }
-    frameWidth_ = qBound(1, configuredWidth > 0 ? configuredWidth : 128, 4096);
-    frameHeight_ = qBound(1, configuredHeight > 0 ? configuredHeight : 128, 4096);
-    fps_ = qBound(1, definition_.value("fps").toInt(8), 30);
-    const double defaultScale = cell.isUndefined() ? 4.0 : 1.0;
-    scale_ = qBound(0.25, definition_.value("scale").toDouble(defaultScale), 8.0);
+    spriteSheet_ = spriteSheetPath.isEmpty() ? QImage() : QImage(spriteSheetPath);
+    const QSize frame = petconfig::frameSize(definition_).boundedTo({4096, 4096});
+    frameWidth_ = frame.width();
+    frameHeight_ = frame.height();
+    scale_ = petconfig::scale(definition_);
 
     const QString defAnim = definition_.value("defaultAnimation").toString();
-    if (!defAnim.isEmpty() && availableAnimations().contains(defAnim)) {
+    const auto animations = availableAnimations();
+    if (!defAnim.isEmpty() && animations.contains(defAnim)) {
         currentAnimation_ = defAnim;
-    } else if (!availableAnimations().contains(currentAnimation_)) {
+    } else if (!animations.contains(currentAnimation_)) {
         currentAnimation_ = QStringLiteral("idle");
     }
 
-    const QJsonObject animation = definition_.value("animations").toObject().value(currentAnimation_).toObject();
-    const int animationFps = qBound(1, animation.value("fps").toInt(fps_), 30);
-    timer_.setInterval(qMax(30, 1000 / animationFps));
+    setAnimationFps(animationFps());
     frame_ = 0;
     updateFrames();
     update();
@@ -181,9 +131,7 @@ void PetPreviewWidget::setAnimation(const QString &animName) {
     if (currentAnimation_ == animName) return;
     currentAnimation_ = animName;
     frame_ = 0;
-    const QJsonObject animation = definition_.value("animations").toObject().value(animName).toObject();
-    const int fps = qBound(1, animation.value("fps").toInt(definition_.value("fps").toInt(8)), 30);
-    timer_.setInterval(qMax(30, 1000 / fps));
+    setAnimationFps(animationFps());
     updateFrames();
     update();
 }
@@ -202,8 +150,7 @@ void PetPreviewWidget::setChrome(const QColor &cardBackground, const QColor &car
 }
 
 int PetPreviewWidget::animationFps() const {
-    const QJsonObject animation = definition_.value("animations").toObject().value(currentAnimation_).toObject();
-    return qBound(1, animation.value("fps").toInt(definition_.value("fps").toInt(8)), 30);
+    return petconfig::defaultFps(definition_, currentAnimation_);
 }
 
 void PetPreviewWidget::updateFrames() {
@@ -478,7 +425,7 @@ void SettingsDialog::setupUi() {
         const QString id = currentSelectedPetId();
         if (id.isEmpty()) return;
         QSettings().setValue("pets/personality/" + id, personalityCombo_->currentData());
-        emit companionSettingsChanged();
+        emit personalityChanged();
     });
     tabWidget_->addTab(petLibraryTab, tr("Pet Library & Preview"));
 
@@ -752,8 +699,8 @@ void SettingsDialog::setupUi() {
 
     // Connections
     connect(petList_, &QListWidget::currentItemChanged, this, &SettingsDialog::onPetSelected);
-    connect(btnImportFiles_, &QPushButton::clicked, this, &SettingsDialog::onImportConfigAndSheet);
-    connect(btnImportFolder_, &QPushButton::clicked, this, &SettingsDialog::onImportFolder);
+    connect(btnImportFiles_, &QPushButton::clicked, this, [this] { importPet(petlibrary::Source::Files); });
+    connect(btnImportFolder_, &QPushButton::clicked, this, [this] { importPet(petlibrary::Source::Folder); });
     connect(btnDeletePet_, &QPushButton::clicked, this, &SettingsDialog::onDeletePet);
     connect(btnEditPetJson_, &QPushButton::clicked, this, &SettingsDialog::onEditPetJson);
     connect(btnApplyPet_, &QPushButton::clicked, this, &SettingsDialog::onApplyAsActivePet);
@@ -762,7 +709,7 @@ void SettingsDialog::setupUi() {
             onAnimationSelectionChanged(animCombo_->itemData(index).toString());
     });
     connect(animFpsSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, &SettingsDialog::onAnimationFpsChanged);
-    connect(languageCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::onLanguageComboChanged);
+
 }
 
 void SettingsDialog::loadSettings() {
@@ -933,9 +880,8 @@ void SettingsDialog::saveSettings() {
     settings.setValue("agents/allowPermissionForwarding", permissionForwardingCheck_->isChecked());
     for (auto it = agentPetCombos_.cbegin(); it != agentPetCombos_.cend(); ++it)
         settings.setValue("agents/pet/" + it.key(), it.value()->currentData());
-    emit companionSettingsChanged();
+    settings.sync();
     emit agentFilterChanged();
-    emit subagentPetSettingChanged(subagentPetCheck_->isChecked());
     QMessageBox::information(this, tr("Settings Saved"), tr("Agent monitoring preferences have been updated."));
 }
 
@@ -969,49 +915,30 @@ void SettingsDialog::onSaveGeneralSettings() {
     QMessageBox::information(this, tr("Settings Applied"), tr("General settings have been applied."));
 }
 
-void SettingsDialog::onLanguageComboChanged(int) {
-    // Will be applied when clicking Apply General Settings or immediately
-}
-
 void SettingsDialog::refreshPetsList() {
     petList_->clear();
     refreshPetQuotePackStatus();
 
-    // Built-in default pet
-    auto *defaultItem = new QListWidgetItem(tr("At-Pet (Built-in Default)"), petList_);
-    defaultItem->setData(Qt::UserRole, QStringLiteral("default"));
-
-    // Library pets
-    QDir library(petLibraryPath());
-    const QFileInfoList pets = library.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     QSettings settings;
     const QString currentSelected = settings.value("pet/selected").toString();
-
-    QListWidgetItem *selectedItem = defaultItem;
-    for (const QString &id : petcatalog::bundledIds()) {
-        auto *item = new QListWidgetItem(tr("%1 (Built-in)").arg(petcatalog::name(id)), petList_);
-        item->setData(Qt::UserRole, id);
-        if (id == currentSelected) selectedItem = item;
-    }
-    for (const QFileInfo &pet : pets) {
-        const QString id = pet.fileName();
-        if (petcatalog::isBuiltin(id)) continue;
-        const QString configPath = QDir(pet.absoluteFilePath()).filePath("pet.json");
-        if (QFileInfo::exists(configPath)) {
-            QString name = id;
-            QFile f(configPath);
-            if (f.open(QIODevice::ReadOnly)) {
-                QJsonDocument d = QJsonDocument::fromJson(f.readAll());
-                if (d.isObject() && !d.object().value("name").toString().isEmpty()) {
-                    name = d.object().value("name").toString();
-                }
-            }
-            auto *item = new QListWidgetItem(QStringLiteral("%1 (%2)").arg(name, id), petList_);
-            item->setData(Qt::UserRole, id);
-            if (id == currentSelected) selectedItem = item;
+    QListWidgetItem *selectedItem = nullptr;
+    for (const QString &id : petcatalog::ids()) {
+        QString label;
+        if (id == "default") {
+            label = tr("At-Pet (Built-in Default)");
+        } else if (petcatalog::isBuiltin(id)) {
+            label = tr("%1 (Built-in)").arg(petcatalog::name(id));
+        } else {
+            QFile file(QDir(petcatalog::directory(id)).filePath("pet.json"));
+            QString name;
+            if (file.open(QIODevice::ReadOnly))
+                name = QJsonDocument::fromJson(file.readAll()).object().value("name").toString();
+            label = QStringLiteral("%1 (%2)").arg(name.isEmpty() ? id : name, id);
         }
+        auto *item = new QListWidgetItem(label, petList_);
+        item->setData(Qt::UserRole, id);
+        if (id == currentSelected || !selectedItem) selectedItem = item;
     }
-
     petList_->setCurrentItem(selectedItem);
     for (auto it = agentPetCombos_.begin(); it != agentPetCombos_.end(); ++it) {
         QComboBox *combo = it.value();
@@ -1042,92 +969,30 @@ void SettingsDialog::onPetSelected(QListWidgetItem *current, QListWidgetItem *) 
         QSettings().value("pets/personality/" + id, "balanced").toString())));
     btnDeletePet_->setEnabled(!petcatalog::isBuiltin(id));
     btnEditPetJson_->setEnabled(!petcatalog::isBuiltin(id));
-    petInfoBaseText_ = tr("Pet details are unavailable.");
-
-    if (id == "default" || id.isEmpty()) {
-        const QString dir = PetWindow::builtinPetDirectory();
-        QFile f(QDir(dir).filePath("pet.json"));
-        QJsonObject def;
-        QString sprite;
-        QString spritePath;
-        if (f.open(QIODevice::ReadOnly)) {
-            QByteArray data = f.readAll();
-            if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
-            const QJsonDocument d = QJsonDocument::fromJson(data);
-            if (d.isObject()) {
-                def = PetWindow::withInferredAnimations(d.object());
-                sprite = def.value("sprite").toString();
-                if (sprite.isEmpty()) sprite = def.value("spriteSheet").toString();
-                if (!sprite.isEmpty() && QFileInfo(sprite).fileName() == sprite)
-                    spritePath = QDir(dir).filePath(sprite);
-            }
-        }
-        previewWidget_->setPetDefinition(def, spritePath);
-        if (def.isEmpty()) {
-            QStringList localizedAnimations;
-            for (const QString &animation : previewWidget_->availableAnimations())
-                localizedAnimations.append(translatedAnimationName(animation));
-            petInfoBaseText_ = tr("Name: Built-in At-Pet\nType: Dynamic vector rendering\nAnimations: %1")
-                                   .arg(localizedAnimations.join(QStringLiteral(", ")));
-        } else {
-            int frameWidth = def.value("frameWidth").toInt();
-            int frameHeight = def.value("frameHeight").toInt();
-            const QJsonValue cell = def.value("cell");
-            if (cell.isArray() && cell.toArray().size() >= 2) {
-                if (frameWidth <= 0) frameWidth = cell.toArray().at(0).toInt(128);
-                if (frameHeight <= 0) frameHeight = cell.toArray().at(1).toInt(128);
-            } else if (cell.isObject()) {
-                if (frameWidth <= 0) frameWidth = cell.toObject().value("width").toInt(128);
-                if (frameHeight <= 0) frameHeight = cell.toObject().value("height").toInt(128);
-            }
-            if (frameWidth <= 0) frameWidth = 128;
-            if (frameHeight <= 0) frameHeight = 128;
-            petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
-                                   .arg(def.value("name").toString(QStringLiteral("At-Pet")))
-                                   .arg(QStringLiteral("default"))
-                                   .arg(sprite)
-                                   .arg(frameWidth)
-                                   .arg(frameHeight)
-                                   .arg(def.value("fps").toInt(8));
-        }
+    const bool isDefault = id == "default" || id.isEmpty();
+    const QString dir = isDefault ? PetWindow::builtinPetDirectory() : petcatalog::directory(id);
+    QFile config(QDir(dir).filePath("pet.json"));
+    QJsonDocument document;
+    if (config.open(QIODevice::ReadOnly))
+        document = QJsonDocument::fromJson(config.readAll());
+    const auto def = PetWindow::withInferredAnimations(document.object());
+    const QString sprite = petconfig::spriteName(def);
+    const bool validSprite = !sprite.isEmpty() && (!isDefault || QFileInfo(sprite).fileName() == sprite);
+    previewWidget_->setPetDefinition(def, validSprite ? QDir(dir).filePath(sprite) : QString());
+    if (isDefault && def.isEmpty()) {
+        QStringList localizedAnimations;
+        for (const QString &animation : previewWidget_->availableAnimations())
+            localizedAnimations.append(translatedAnimationName(animation));
+        petInfoBaseText_ = tr("Name: Built-in At-Pet\nType: Dynamic vector rendering\nAnimations: %1")
+                               .arg(localizedAnimations.join(QStringLiteral(", ")));
+    } else if (document.isObject()) {
+        const QSize frame = petconfig::frameSize(def);
+        petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
+                               .arg(def.value("name").toString(isDefault ? QStringLiteral("At-Pet") : id))
+                               .arg(id).arg(sprite).arg(frame.width()).arg(frame.height())
+                               .arg(def.value("fps").toInt(8));
     } else {
-        const QString dir = petcatalog::directory(id);
-        const QString configPath = QDir(dir).filePath("pet.json");
-        QFile f(configPath);
-        if (f.open(QIODevice::ReadOnly)) {
-            QByteArray data = f.readAll();
-            if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
-            QJsonDocument d = QJsonDocument::fromJson(data);
-            if (d.isObject()) {
-                QJsonObject def = PetWindow::withInferredAnimations(d.object());
-                QString sprite = def.value("sprite").toString();
-                if (sprite.isEmpty()) sprite = def.value("spriteSheet").toString();
-                const QString fullSpritePath = QDir(dir).filePath(sprite);
-                previewWidget_->setPetDefinition(def, fullSpritePath);
-
-                int frameWidth = def.value("frameWidth").toInt();
-                int frameHeight = def.value("frameHeight").toInt();
-                const QJsonValue cell = def.value("cell");
-                if (cell.isArray() && cell.toArray().size() >= 2) {
-                    if (frameWidth <= 0) frameWidth = cell.toArray().at(0).toInt(128);
-                    if (frameHeight <= 0) frameHeight = cell.toArray().at(1).toInt(128);
-                } else if (cell.isObject()) {
-                    const QJsonObject cellObj = cell.toObject();
-                    if (frameWidth <= 0) frameWidth = cellObj.value("width").toInt(128);
-                    if (frameHeight <= 0) frameHeight = cellObj.value("height").toInt(128);
-                }
-                if (frameWidth <= 0) frameWidth = 128;
-                if (frameHeight <= 0) frameHeight = 128;
-
-                petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
-                                       .arg(def.value("name").toString(id))
-                                       .arg(id)
-                                       .arg(sprite)
-                                       .arg(frameWidth)
-                                       .arg(frameHeight)
-                                       .arg(def.value("fps").toInt(8));
-            }
-        }
+        petInfoBaseText_ = tr("Pet details are unavailable.");
     }
 
     // Populate animation combo
@@ -1140,24 +1005,15 @@ void SettingsDialog::onPetSelected(QListWidgetItem *current, QListWidgetItem *) 
     if (selectedIndex >= 0)
         animCombo_->setCurrentIndex(selectedIndex);
     animCombo_->blockSignals(false);
-    const QString selectedAnimation = animCombo_->currentData().toString();
-    const int defaultFps = previewWidget_->animationFps();
-    const int fps = QSettings().value(animationFpsKey(id, selectedAnimation), defaultFps).toInt();
-    animFpsSpin_->blockSignals(true);
-    animFpsSpin_->setValue(qBound(1, fps, 30));
-    animFpsSpin_->blockSignals(false);
-    previewWidget_->setAnimationFps(fps);
-    updatePetInfoAnimationFps();
+    onAnimationSelectionChanged(animCombo_->currentData().toString());
 }
 
 void SettingsDialog::onAnimationSelectionChanged(const QString &animName) {
     if (animName.isEmpty()) return;
     previewWidget_->setAnimation(animName);
-    const int defaultFps = previewWidget_->animationFps();
-    const int fps = QSettings().value(animationFpsKey(currentSelectedPetId(), animName), defaultFps).toInt();
-    animFpsSpin_->blockSignals(true);
-    animFpsSpin_->setValue(qBound(1, fps, 30));
-    animFpsSpin_->blockSignals(false);
+    const int fps = petconfig::savedFps(currentSelectedPetId(), animName, previewWidget_->animationFps());
+    const QSignalBlocker blocker(animFpsSpin_);
+    animFpsSpin_->setValue(fps);
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
 }
@@ -1167,7 +1023,7 @@ void SettingsDialog::onAnimationFpsChanged(int fps) {
     const QString animName = animCombo_->currentData().toString();
     if (petId.isEmpty() || animName.isEmpty()) return;
     QSettings settings;
-    settings.setValue(animationFpsKey(petId, animName), fps);
+    settings.setValue(petconfig::fpsKey(petId, animName), fps);
     settings.sync();
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
@@ -1194,163 +1050,39 @@ void SettingsDialog::updatePetInfoAnimationFps() {
 void SettingsDialog::onApplyAsActivePet() {
     const QString id = currentSelectedPetId();
     if (id.isEmpty()) return;
-    QSettings().setValue("pet/selected", id == "default" ? QString() : id);
     emit petSwitched(id);
     QMessageBox::information(this, tr("Pet Switched"), tr("Successfully switched to %1!").arg(petList_->currentItem()->text()));
 }
 
-void SettingsDialog::onImportConfigAndSheet() {
-    const QString configPath = QFileDialog::getOpenFileName(this, tr("Select pet.json"), {},
-                                                             tr("Pet configuration (pet.json *.json);;JSON files (*.json)"));
-    if (configPath.isEmpty()) return;
-    const QString spritePath = QFileDialog::getOpenFileName(this, tr("Select spritesheet"),
-                                                             QFileInfo(configPath).absolutePath(),
-                                                             tr("Images (*.png *.webp *.jpg *.jpeg *.bmp)"));
-    if (spritePath.isEmpty()) return;
-
-    QFile configFile(configPath);
-    if (!configFile.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("Could not read the selected configuration."));
-        return;
-    }
-    QByteArray configBytes = configFile.readAll();
-    if (configBytes.startsWith("\xEF\xBB\xBF")) configBytes.remove(0, 3);
-    QJsonParseError parseError;
-    QJsonDocument document = QJsonDocument::fromJson(configBytes, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("The configuration is not valid JSON."));
-        return;
-    }
-    QJsonObject definition = document.object();
-    QImage spriteImage(spritePath);
-    if (spriteImage.isNull()) {
-        QMessageBox::warning(this, tr("Invalid spritesheet"), tr("The selected image could not be loaded."));
-        return;
-    }
-
-    int frameWidth = definition.value("frameWidth").toInt();
-    int frameHeight = definition.value("frameHeight").toInt();
-    const QJsonValue cellValue = definition.value("cell");
-    if (cellValue.isObject()) {
-        const QJsonObject cell = cellValue.toObject();
-        frameWidth = cell.value("width").toInt(frameWidth);
-        frameHeight = cell.value("height").toInt(frameHeight);
-    } else if (cellValue.isArray() && cellValue.toArray().size() >= 2) {
-        const QJsonArray cell = cellValue.toArray();
-        frameWidth = cell.at(0).toInt(frameWidth);
-        frameHeight = cell.at(1).toInt(frameHeight);
-    }
-    if (frameWidth <= 0 || frameHeight <= 0 || frameWidth > spriteImage.width() || frameHeight > spriteImage.height()) {
-        QMessageBox::warning(this, tr("Invalid pet"),
-                             tr("frameWidth/frameHeight (or cell.width/cell.height) must fit the selected spritesheet."));
-        return;
-    }
-
-    QString baseName = definition.value("name").toString(QFileInfo(configPath).completeBaseName());
-    baseName = baseName.trimmed().replace(QRegularExpression("[^A-Za-z0-9._-]"), "-");
-    if (baseName.isEmpty()) baseName = QStringLiteral("pet");
-    QString id = baseName;
-    QString destination = QDir(petLibraryPath()).filePath(id);
-    int suffix = 2;
-    while (petcatalog::isBuiltin(id) || QFileInfo::exists(destination)) {
-        id = baseName + QStringLiteral("-%1").arg(suffix++);
-        destination = QDir(petLibraryPath()).filePath(id);
-    }
-    if (!QDir().mkpath(destination)) {
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not create the pet library entry."));
-        return;
-    }
-
-    const QString spriteName = QStringLiteral("spritesheet.") + QFileInfo(spritePath).suffix().toLower();
-    if (!QFile::copy(spritePath, QDir(destination).filePath(spriteName))) {
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not copy the spritesheet."));
-        return;
-    }
-    definition.insert("sprite", spriteName);
-    definition.remove("spriteSheet");
-    if (!definition.contains("name")) definition.insert("name", baseName);
-    QSaveFile output(QDir(destination).filePath("pet.json"));
-    const QByteArray normalized = QJsonDocument(definition).toJson(QJsonDocument::Indented);
-    if (!output.open(QIODevice::WriteOnly) || output.write(normalized) != normalized.size() || !output.commit()) {
-        output.cancelWriting();
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not save pet.json."));
-        return;
-    }
-
+void SettingsDialog::importPet(petlibrary::Source source) {
+    const auto result = petlibrary::chooseAndImport(this, source);
+    if (result.id.isEmpty()) return;
+    emit petSwitched(result.id);
     refreshPetsList();
-    for (int i = 0; i < petList_->count(); ++i) {
-        if (petList_->item(i)->data(Qt::UserRole).toString() == id) {
-            petList_->setCurrentRow(i);
-            break;
-        }
-    }
-    QSettings().setValue("pet/selected", id);
-    emit petSwitched(id);
-    importStatusLabel_->setText(tr("Imported and activated: %1").arg(baseName));
+    importStatusLabel_->setText(tr("Imported and activated: %1").arg(result.name));
     importStatusLabel_->show();
-    QMessageBox::information(this, tr("Import Successful"), tr("Pet '%1' was imported and is now the active desktop pet.").arg(baseName));
-}
-
-void SettingsDialog::onImportFolder() {
-    const QString source = QFileDialog::getExistingDirectory(this, tr("Import a pet folder"));
-    if (source.isEmpty()) return;
-    if (!QFileInfo::exists(QDir(source).filePath("pet.json"))) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("The selected folder must contain pet.json."));
-        return;
-    }
-
-    const QString baseName = QFileInfo(source).fileName().replace(QRegularExpression("[^A-Za-z0-9._-]"), "-");
-    QString id = baseName.isEmpty() ? QStringLiteral("pet") : baseName;
-    QString destination = QDir(petLibraryPath()).filePath(id);
-    int suffix = 2;
-    while (petcatalog::isBuiltin(id) || QFileInfo::exists(destination)) {
-        id = baseName + QStringLiteral("-%1").arg(suffix++);
-        destination = QDir(petLibraryPath()).filePath(id);
-    }
-    if (!copyDirRecursive(source, destination)) {
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not copy the pet folder."));
-        return;
-    }
-
-    refreshPetsList();
-    for (int i = 0; i < petList_->count(); ++i) {
-        if (petList_->item(i)->data(Qt::UserRole).toString() == id) {
-            petList_->setCurrentRow(i);
-            break;
-        }
-    }
-    QSettings().setValue("pet/selected", id);
-    emit petSwitched(id);
-    importStatusLabel_->setText(tr("Imported and activated: %1").arg(baseName));
-    importStatusLabel_->show();
-    QMessageBox::information(this, tr("Import Successful"), tr("Pet folder '%1' was imported and is now the active desktop pet.").arg(baseName));
+    const QString message = source == petlibrary::Source::Folder
+        ? tr("Pet folder '%1' was imported and is now the active desktop pet.")
+        : tr("Pet '%1' was imported and is now the active desktop pet.");
+    QMessageBox::information(this, tr("Import Successful"), message.arg(result.name));
 }
 
 void SettingsDialog::onDeletePet() {
     const QString id = currentSelectedPetId();
-    if (petcatalog::isBuiltin(id) || !petid::isSafe(id)) return;
-
-    const auto answer = QMessageBox::question(this, tr("Delete pet"),
-        tr("Remove %1 from your pet library? This cannot be undone.").arg(id));
-    if (answer != QMessageBox::Yes) return;
+    if (!petlibrary::confirmDelete(this, id)) return;
 
     QSettings settings;
     if (settings.value("pet/selected").toString() == id) {
-        settings.setValue("pet/selected", QString());
         emit petSwitched(QStringLiteral("default"));
     }
-    QDir(QDir(petLibraryPath()).filePath(id)).removeRecursively();
-    QuotePack::removeForPet(id);
+    petlibrary::removePet(id);
     refreshPetsList();
 }
 
 void SettingsDialog::onEditPetJson() {
     const QString id = currentSelectedPetId();
     if (petcatalog::isBuiltin(id) || !petid::isSafe(id)) return;
-    const QString path = QDir(QDir(petLibraryPath()).filePath(id)).filePath("pet.json");
+    const QString path = QDir(petcatalog::directory(id)).filePath("pet.json");
     QFile source(path);
     if (!source.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, tr("Edit pet.json"),
