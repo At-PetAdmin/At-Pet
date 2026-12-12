@@ -137,18 +137,6 @@ Mode modeFromSettings() {
     return Mode::System;
 }
 
-QString modeSettingValue(Mode mode) {
-    switch (mode) {
-    case Mode::Light:
-        return QStringLiteral("light");
-    case Mode::Dark:
-        return QStringLiteral("dark");
-    case Mode::System:
-        break;
-    }
-    return QStringLiteral("system");
-}
-
 Palette paletteFor(bool dark) {
     return dark ? darkPalette() : lightPalette();
 }

@@ -139,7 +139,7 @@ private:
     void endRest();
     void cancelRest();
     void resumeMovementAfterRest();
-    void loadSheet();
+    void refreshAnimationFps();
     void watchConfiguration();
     void useVectorFallback();
     void drawFallbackPet(QPainter &painter, const QRect &bounds);
@@ -181,7 +181,6 @@ private:
     int frame_ = 0;
     int frameWidth_ = 128;
     int frameHeight_ = 128;
-    int framesPerSecond_ = 8;
     int movementRemaining_ = 0;
     qreal gravityVelocity_ = 0.0;
     qreal gravityHorizontalVelocity_ = 0.0;

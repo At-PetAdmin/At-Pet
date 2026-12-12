@@ -15,7 +15,6 @@ enum class Mode {
 };
 
 Mode modeFromSettings();
-QString modeSettingValue(Mode mode);
 
 struct Palette {
     bool dark = false;

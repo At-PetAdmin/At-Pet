@@ -113,7 +113,8 @@ private slots:
         controller.switchPet(second);
         QCOMPARE(QSettings().value("pet/selected").toString(), second);
         QCOMPARE(controller.visiblePets().first()->petId(), second);
-        controller.setSubagentPetsEnabled(true);
+        QSettings().setValue("agents/showSubagentPets", true);
+        controller.refreshAgentSessions();
         controller.onAgentEvent({{"sessionId", "builtin-subagent"}, {"event", "thinking"},
             {"agentApp", "claude-code"}, {"isSubagent", true}});
         QVERIFY(!controller.subagentPetWindows_.isEmpty());
@@ -122,7 +123,8 @@ private slots:
         QSettings().setValue("agents/pet/" + key, first);
         controller.onAgentEvent({{"sessionId", "builtin-bound"}, {"event", "thinking"}, {"agentApp", "claude-code"}});
         QCOMPARE(controller.boundPetWindows_.value(key)->petId(), first);
-        controller.setSubagentPetsEnabled(false);
+        QSettings().setValue("agents/showSubagentPets", false);
+        controller.refreshAgentSessions();
         QSettings().remove("agents/pet/" + key);
         controller.summonAll();
         QSet<QString> summoned;
