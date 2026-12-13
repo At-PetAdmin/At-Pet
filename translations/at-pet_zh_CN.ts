@@ -614,6 +614,42 @@ Drag to throw · Right-click to exit</source>
 <context>
     <name>SettingsDialog</name>
     <message>
+        <source>Minimize</source>
+        <translation>最小化</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>最大化</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>还原</translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <translation>窗口材质</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>纯色</translation>
+    </message>
+    <message>
+        <source>Frosted Glass</source>
+        <translation>毛玻璃</translation>
+    </message>
+    <message>
+        <source>Liquid Glass</source>
+        <translation>液态玻璃</translation>
+    </message>
+    <message>
+        <source>Acrylic</source>
+        <translation>亚克力</translation>
+    </message>
+    <message>
+        <source>Mica</source>
+        <translation>云母</translation>
+    </message>
+    <message>
         <source>Enable unified Agent gateway</source>
         <translation>启用 Agent 统一授权调度入口</translation>
     </message>

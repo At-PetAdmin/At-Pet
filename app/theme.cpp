@@ -164,8 +164,8 @@ Palette resolvePalette(Mode mode) {
     return paletteFor(mode == Mode::Dark);
 }
 
-QString settingsDialogStyle(const Palette &p) {
-    return expandTokens(QStringLiteral(R"qss(
+QString settingsDialogStyle(const Palette &p, Material material) {
+    QString style = expandTokens(QStringLiteral(R"qss(
 QWidget { background: transparent; color: @text@; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: 13px; }
 /* The QDialog rule must stay after QWidget: both are single type selectors,
    and the later rule wins the cascade. Placing it first would let the
@@ -206,6 +206,7 @@ QCheckBox::indicator:hover { border-color: @accent@; }
 QCheckBox::indicator:checked { background: @accent@; border-color: @accent@; image: url(@checkIcon@); }
 QCheckBox::indicator:disabled { border-color: @border@; background: transparent; }
 QLabel { color: @textSecondary@; }
+QLabel#settingsCaption { color: @text@; font-size: 14px; font-weight: 600; }
 QFrame[agentCard="true"] { background: @surfaceAlt@; border: 1px solid @border@; border-radius: 8px; }
 QLineEdit, QPlainTextEdit, QTextBrowser { background: @surfaceAlt@; border: 1px solid @border@; border-radius: 6px; padding: 8px; color: @text@; selection-background-color: @selectionBg@; selection-color: @selectionText@; }
 QScrollArea { border: none; background: transparent; }
@@ -215,6 +216,80 @@ QScrollBar::handle:vertical:hover { background: @scrollHandleHover@; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
     )qss"), p);
+    style += expandTokens(QStringLiteral(R"qss(
+QPushButton[materialChoice="true"] { padding: 7px 13px; border-radius: 15px; }
+QPushButton[materialChoice="true"]:checked { background: @accent@; color: @onAccent@; border-color: @accent@; font-weight: 600; }
+    )qss"), p);
+    if (material == Material::Solid)
+        return style;
+    const bool liquid = material == Material::Liquid;
+    const bool aero = material == Material::Frosted;
+    const bool mica = material == Material::Mica;
+    const QString pane = alpha(p.surface, liquid ? 48 : aero ? 178 : mica ? 95 : 43);
+    const QString panel = alpha(p.surface, liquid ? 95 : aero ? 184 : mica ? 170 : 90);
+    const QString edge = liquid || aero ? alpha(Qt::white, p.dark ? 70 : 198)
+                                       : alpha(p.text, p.dark ? 40 : 26);
+    style += expandTokens(QStringLiteral(R"qss(
+QTabWidget::pane { background: %1; border: 1px solid %3; border-radius: 18px; top: 0; }
+QTabBar::tab { padding: 9px 16px; margin: 0 5px 10px 0; border: 1px solid transparent; border-radius: 16px; }
+QTabBar::tab:selected { background: @accent@; color: @onAccent@; border: 1px solid @accent@; }
+QTabBar::tab:hover:!selected { background: %2; border: 1px solid %3; }
+QGroupBox, QFrame[agentCard="true"], QListWidget { background: %2; border: 1px solid %3; border-radius: 14px; }
+QListWidget { padding: 6px; }
+QListWidget::item { padding: 11px 10px; border-radius: 10px; }
+QListWidget::item:selected { background: @selectionBg@; color: @selectionText@; font-weight: 600; }
+QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QPlainTextEdit, QTextBrowser, QTableWidget { background: %4; border: 1px solid %3; border-radius: 10px; }
+QPushButton:hover, QComboBox:hover, QLineEdit:focus { border-color: @accent@; background: @hover@; }
+QPushButton:disabled { color: @textFaint@; background: %1; }
+QHeaderView::section { background: @surfaceAlt@; color: @textSecondary@; padding: 6px; border: none; }
+QPushButton#primaryBtn { padding: 10px; border-radius: 12px; }
+QPushButton[materialChoice="true"] { border-radius: 15px; }
+QDoubleSpinBox { padding: 6px 10px; min-height: 20px; }
+QComboBox::drop-down { width: 26px; }
+QComboBox::down-arrow { width: 8px; height: 8px; }
+    )qss").arg(pane, panel, edge, liquid
+            ? QStringLiteral("qlineargradient(x1:0,y1:0,x2:0.15,y2:1,stop:0 %1,stop:0.55 %2,stop:1 %3)")
+                  .arg(alpha(p.surface, 208), alpha(p.surface, 85), alpha(p.surface, 140))
+            : alpha(p.surface, 176)), p);
+    if (aero) {
+        const QString gloss = QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4)")
+            .arg(alpha(p.surface,245), alpha(p.surface,175), alpha(p.selectionBg,210), alpha(p.surface,195));
+        style += expandTokens(QStringLiteral(R"qss(
+QTabWidget::pane { border: 1px solid @border@; border-radius: 5px; }
+QTabBar::tab { background: %1; color: @text@; margin: 0 2px 0 0; border: 1px solid %2; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+QTabBar::tab:selected { background: @surface@; color: @accent@; border-color: %2; border-bottom-color: @surface@; }
+QPushButton { background: %1; border: 1px solid %2; border-radius: 5px; }
+QPushButton[materialChoice="true"] { border-radius: 5px; }
+QPushButton#primaryBtn { border-radius: 6px; background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 @accentHover@,stop:0.48 @accent@,stop:0.5 @accentPressed@,stop:1 @accent@); }
+QGroupBox, QListWidget, QFrame[agentCard="true"], QComboBox, QSpinBox, QDoubleSpinBox, QListWidget::item { border-radius: 5px; border: 1px solid @border@; }
+QListWidget::item { border-color: transparent; }
+QListWidget::item:selected { border-color: %2; background: %1; }
+        )qss").arg(gloss, p.dark ? "#658fae" : "#82a9c6"), p);
+    } else if (liquid) {
+        style += expandTokens(QStringLiteral(R"qss(
+QTabWidget::pane { border-radius: 25px; }
+QTabBar::tab:selected { background: transparent; color: @text@; border: 1px solid transparent; }
+QListWidget::item:selected {
+    background: %1; color: @text@; border: 1px solid %2;
+}
+QPushButton, QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QListWidget, QFrame[agentCard="true"] {
+    border: 1px solid %2; border-radius: 16px;
+}
+QPushButton#primaryBtn { border-radius: 19px; }
+QListWidget::item { border-radius: 18px; }
+        )qss").arg(alpha(p.surface,120), alpha(Qt::white, p.dark ? 85 : 215)), p);
+    } else {
+        // Both Fluent generations use a restrained accent line. Mica uses
+        // rounded elevated cards, while Acrylic keeps the straighter Win10 edges.
+        style += expandTokens(QStringLiteral(R"qss(
+QTabWidget::pane, QGroupBox, QListWidget, QFrame[agentCard="true"] { border-radius: %1px; }
+QTabBar::tab, QTabBar::tab:hover:!selected { border: none; border-bottom: 3px solid transparent; border-radius: 0; color: @text@; }
+QTabBar::tab:selected { background: transparent; color: @text@; border: none; border-bottom: 3px solid @accent@; border-radius: 0; }
+QPushButton, QPushButton#primaryBtn, QPushButton[materialChoice="true"], QComboBox, QSpinBox, QDoubleSpinBox, QListWidget::item { border-radius: %2px; }
+QListWidget::item:selected { border-left: 3px solid @accent@; background: %3; }
+        )qss").arg(mica ? 9 : 2).arg(mica ? 5 : 2).arg(alpha(p.text, 23)), p);
+    }
+    return style;
 }
 
 QString permissionDialogStyle(const Palette &p) {

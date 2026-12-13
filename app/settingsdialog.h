@@ -1,6 +1,7 @@
 #pragma once
 
 #include "agentdiscovery.h"
+#include "theme.h"
 #include "petlibrary.h"
 
 #include <QColor>
@@ -14,6 +15,8 @@
 #include <QVector>
 #include <functional>
 
+class QButtonGroup;
+class SettingsTitleBar;
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
@@ -97,6 +100,8 @@ public slots:
 
 protected:
     void changeEvent(QEvent *event) override;
+    void paintEvent(QPaintEvent *) override;
+    void showEvent(QShowEvent *event) override;
 
 private slots:
     void onPetSelected(QListWidgetItem *current, QListWidgetItem *previous);
@@ -116,6 +121,14 @@ private:
     void loadSettings();
     void saveSettings();
     void applyStyle();
+    void translateMaterials();
+    void translateCaption();
+    SettingsTitleBar *titleBar_ = nullptr;
+    QButtonGroup *materials_ = nullptr;
+    QLabel *materialLabel_ = nullptr;
+    uitheme::Material material_ = uitheme::Material::Frosted;
+    bool nativeBackdrop_ = false;
+    bool dark_ = false;
     void retranslateUi();
     void refreshQuotePackStatus();
     void refreshPetQuotePackStatus();

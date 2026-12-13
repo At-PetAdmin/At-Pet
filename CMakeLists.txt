@@ -3,7 +3,7 @@ project(AtPet VERSION 1.4.0 LANGUAGES CXX)
 # Human-readable version string compiled into the binary (CMake's project VERSION
 # must stay numeric; pre-release suffixes live here). The Windows resource keeps
 # using PROJECT_VERSION_* for FILEVERSION/PRODUCTVERSION.
-set(AT_PET_VERSION_STRING "1.4.0-beta5" CACHE STRING "Human-readable At-Pet version string")
+set(AT_PET_VERSION_STRING "1.4.0-beta-rc1" CACHE STRING "Human-readable At-Pet version string")
 set(AT_PET_FILE_FLAGS "0x0L")
 if(AT_PET_VERSION_STRING MATCHES "-")
     set(AT_PET_FILE_FLAGS "VS_FF_PRERELEASE")
@@ -59,7 +59,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/tokensdialog.cpp app/tokensdialog.h
     app/updateswidget.cpp app/updateswidget.h
     integrations/setup.qrc
-    app/theme.cpp
+    app/theme.cpp app/material.cpp
     app/theme.h
     assets/branding/branding.qrc
 )
@@ -67,7 +67,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
 target_link_libraries(at-pet PRIVATE Qt6::Widgets Qt6::Network at-pet-pets at-pet-api)
 target_include_directories(at-pet PRIVATE tests)
 if(WIN32)
-    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version)
+    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version dwmapi)
     target_sources(at-pet PRIVATE app/agentdesktop_win.cpp app/agentdesktop_win.h)
     target_link_libraries(at-pet PRIVATE advapi32 ${AT_PET_DESKTOP_LIBS})
     configure_file(
@@ -120,7 +120,7 @@ if(AT_PET_BUILD_TESTS)
         app/petwindow.h
         app/quotepack.cpp
         app/quotepack.h
-        app/theme.cpp
+        app/theme.cpp app/material.cpp
         app/theme.h
         app/agentregistry.h
         assets/branding/branding.qrc
@@ -169,6 +169,7 @@ if(AT_PET_BUILD_TESTS)
     at_pet_add_test(quote-pack tst_quotepack.cpp)
     at_pet_add_test(animation-fallback tst_animationfallback.cpp)
     at_pet_add_test(walk-mirror tst_walkmirror.cpp)
+    at_pet_add_test(materials tst_materials.cpp)
     at_pet_add_test(builtin-pets tst_builtinpets.cpp)
     at_pet_add_test(pet-library tst_petlibrary.cpp)
     at_pet_add_test(agent-connectivity tst_agentconnectivity.cpp)

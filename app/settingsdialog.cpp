@@ -1,5 +1,6 @@
 #include "agentregistry.h"
 #include "settingsdialog.h"
+#include "settingstitlebar.h"
 #include "petcatalog.h"
 #include "petconfig.h"
 #include "petwindow.h"
@@ -10,6 +11,7 @@
 #include "updateswidget.h"
 
 #include <QApplication>
+#include <QButtonGroup>
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
@@ -26,6 +28,8 @@
 #include <QHeaderView>
 #include <QIcon>
 #include <QImage>
+#include <QImageReader>
+#include <QPixmapCache>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,12 +37,14 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QScrollArea>
+#include <QScreen>
 #include <QSettings>
 #include <QSet>
 #include <QSharedPointer>
@@ -48,6 +54,8 @@
 #include <QStandardPaths>
 #include <QTextBrowser>
 #include <QTabWidget>
+#include <QTabBar>
+#include <QVariantAnimation>
 #include <QTableWidget>
 #include <QThread>
 #include <QScrollBar>
@@ -56,6 +64,128 @@
 #include <QtMath>
 
 namespace {
+class MaterialTabs final : public QTabBar {
+public:
+    explicit MaterialTabs(QWidget *parent) : QTabBar(parent) {
+        setDrawBase(false);
+        setMouseTracking(true);
+        slide_.setDuration(260);
+        slide_.setStartValue(0.);
+        slide_.setEndValue(1.);
+        connect(&slide_, &QVariantAnimation::valueChanged, this, [this] { update(); });
+        connect(this, &QTabBar::currentChanged, this, [this](int index) {
+            const int old = previous_;
+            previous_ = index;
+            if (!isVisible() || !window()->property("liquid").toBool() || old < 0 || index < 0)
+                return;
+            start_ = slide_.state() == QAbstractAnimation::Running ? lensRect() : pill(old);
+            slide_.stop();
+            slide_.start();
+        });
+    }
+
+protected:
+    void mouseMoveEvent(QMouseEvent *event) override {
+        QTabBar::mouseMoveEvent(event);
+        if (window()->property("liquid").toBool())
+            update();
+    }
+
+    void paintEvent(QPaintEvent *event) override {
+        if (window()->property("liquid").toBool() && currentIndex() >= 0) {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            const QRectF bounds = lensRect();
+            const qreal r = bounds.height()/2;
+            QPainterPath lens;
+            lens.addRoundedRect(bounds, r, r);
+            const bool dark = palette().color(QPalette::WindowText).lightness() > 128;
+            p.fillPath(lens.translated(0, 2), QColor(0,20,55,35));
+            p.fillPath(lens, dark ? QColor(15,28,49,118) : QColor(255,255,255,153));
+            QLinearGradient edge(bounds.topLeft(), bounds.bottomRight());
+            edge.setColorAt(0, QColor(255,255,255,230));
+            edge.setColorAt(.43, QColor(255,255,255,35));
+            edge.setColorAt(.75, QColor(25,54,92,65));
+            edge.setColorAt(1, QColor(255,255,255,215));
+            p.setPen(QPen(edge, 1.5));
+            p.drawPath(lens);
+            const qreal x = underMouse() ? mapFromGlobal(QCursor::pos()).x() : bounds.center().x();
+            QRadialGradient sheen(QPointF(x, bounds.top()), bounds.width()*.62);
+            sheen.setColorAt(0, QColor(255,255,255,dark ? 82 : 168));
+            sheen.setColorAt(1, QColor(255,255,255,0));
+            p.fillPath(lens, sheen);
+        }
+        QTabBar::paintEvent(event);
+    }
+
+private:
+    QRectF pill(int index) const { return QRectF(tabRect(index)).adjusted(1,1,-6,-10); }
+    QRectF lensRect() const {
+        QRectF target = pill(currentIndex());
+        if (slide_.state() != QAbstractAnimation::Running)
+            return target;
+        // Advance the leading edge first, then let the trailing edge catch up.
+        const qreal t = slide_.currentValue().toReal();
+        const qreal progress = t*t*(3-2*t);
+        const qreal stretch = 32*t*(1-t);
+        return QRectF(start_.topLeft() + (target.topLeft()-start_.topLeft())*progress,
+                      start_.bottomRight() + (target.bottomRight()-start_.bottomRight())*progress)
+            .adjusted(-stretch,0,stretch,0);
+    }
+    int previous_ = -1;
+    QRectF start_;
+    QVariantAnimation slide_;
+};
+
+class SettingsTabs final : public QTabWidget {
+public:
+    explicit SettingsTabs(QWidget *parent) : QTabWidget(parent) {
+        setTabBar(new MaterialTabs(this));
+    }
+};
+
+// A transparent capsule with a travelling specular highlight. The rim's
+// light/dark pair gives the impression of light bending through a curved edge.
+class MaterialButton final : public QPushButton {
+public:
+    explicit MaterialButton(QWidget *parent) : QPushButton(parent) {
+        setMouseTracking(true);
+    }
+
+protected:
+    void mouseMoveEvent(QMouseEvent *event) override {
+        QPushButton::mouseMoveEvent(event);
+        if (window()->property("liquid").toBool())
+            update();
+    }
+
+    void paintEvent(QPaintEvent *event) override {
+        QPushButton::paintEvent(event);
+        if (!window()->property("liquid").toBool())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QRectF bounds = QRectF(rect()).adjusted(1,1,-1,-1);
+        const qreal radius = bounds.height()/2;
+        QPainterPath lens;
+        lens.addRoundedRect(bounds, radius, radius);
+        painter.setClipPath(lens);
+        const QPointF light = underMouse() ? QPointF(mapFromGlobal(QCursor::pos())) : QPointF(width()*.25, 0);
+        QRadialGradient reflection(light, width()*.72);
+        reflection.setColorAt(0, QColor(255,255,255,underMouse() ? 95 : 44));
+        reflection.setColorAt(1, QColor(255,255,255,0));
+        painter.fillPath(lens, reflection);
+        QLinearGradient rim(0,0,0,height());
+        rim.setColorAt(0, QColor(255,255,255,245));
+        rim.setColorAt(.24, QColor(255,255,255,40));
+        rim.setColorAt(.65, QColor(38,68,116,38));
+        rim.setColorAt(.90, QColor(38,68,116,68));
+        rim.setColorAt(1, QColor(255,255,255,240));
+        painter.setPen(QPen(rim, 3));
+        painter.drawPath(lens);
+    }
+};
+
 const QStringList builtinAnimations = {
     QStringLiteral("idle"), QStringLiteral("walk"), QStringLiteral("sleep"),
     QStringLiteral("thinking"), QStringLiteral("work"), QStringLiteral("review"),
@@ -191,9 +321,10 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
     painter.setRenderHint(QPainter::Antialiasing);
 
     // Draw checkered transparency background on the themed preview card
-    painter.fillRect(rect(), cardColor_);
+    painter.setBrush(cardColor_);
     painter.setPen(QPen(cardBorderColor_, 1));
-    painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 8, 8);
+    painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 14, 14);
+    painter.setBrush(Qt::NoBrush);
 
     // Checker pattern in the center
     const int previewSize = qMin(width() - 32, height() - 32);
@@ -278,9 +409,10 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
 
 SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Result()> scanAgents)
     : QDialog(parent), scanAgents_(std::move(scanAgents)) {
-    setWindowFlag(Qt::WindowMinimizeButtonHint, true);
+    setWindowFlags(windowFlags() | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setWindowTitle(tr("At-Pet Settings & Library"));
-    resize(900, 720);
+    setAttribute(Qt::WA_TranslucentBackground);
+    resize(QSize(960, 896).boundedTo(screen()->availableGeometry().size() - QSize(48, 48)));
     setupUi();
     applyStyle();
     loadSettings();
@@ -289,14 +421,47 @@ SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Re
     updateAgentDiscoveryLabel();
     refreshPetsList();
     refreshQuotePackStatus();
+    petList_->setFocus(Qt::OtherFocusReason);
+}
+
+void SettingsDialog::showEvent(QShowEvent *event) {
+    QDialog::showEvent(event);
+    nativeBackdrop_ = uitheme::applyBackdrop(this, material_, dark_);
+}
+
+void SettingsDialog::paintEvent(QPaintEvent *) {
+    QPainter painter(this);
+    painter.save();
+    uitheme::paintBackdrop(painter, rect(), material_, dark_, nativeBackdrop_);
+    painter.restore();
+    if (material_ == uitheme::Material::Mica && !nativeBackdrop_) {
+        const auto colors = property("micaTint").value<QImage>();
+        if (!colors.isNull()) {
+            painter.save();
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            painter.setOpacity(dark_ ? .10 : .14);
+            painter.drawImage(rect(), colors);
+            painter.restore();
+        }
+    }
+    if (!isMaximized()) {
+        painter.setPen(dark_ ? QColor(255,255,255,68) : QColor(50,72,110,65));
+        painter.drawRect(rect().adjusted(0,0,-1,-1));
+    }
 }
 
 void SettingsDialog::applyStyle() {
-    const uitheme::Palette palette = uitheme::resolvePalette(uitheme::modeFromSettings());
+    const auto palette = uitheme::materialPalette(uitheme::resolvePalette(uitheme::modeFromSettings()), material_);
+    dark_ = palette.dark;
+    setProperty("aero", material_ == uitheme::Material::Frosted);
+    setProperty("liquid", material_ == uitheme::Material::Liquid);
+    if (isVisible())
+        nativeBackdrop_ = uitheme::applyBackdrop(this, material_, dark_);
+    update();
     const auto color = [](const QColor &c) { return c.name(QColor::HexRgb); };
 
     previewWidget_->setChrome(palette.previewCard, palette.previewCardBorder, palette.checkerA, palette.checkerB);
-    setStyleSheet(uitheme::settingsDialogStyle(palette));
+    setStyleSheet(uitheme::settingsDialogStyle(palette, material_));
 
     installedPetsLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
     previewLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
@@ -305,7 +470,7 @@ void SettingsDialog::applyStyle() {
     animationFpsNoteLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(color(palette.textFaint)));
     agentHeaderLabel_->setStyleSheet(QStringLiteral("font-size: 13px; color: %1; margin-bottom: 8px;").arg(color(palette.textSecondary)));
     petInfoLabel_->setStyleSheet(QStringLiteral("background: %1; border: 1px solid %2; border-radius: 8px; padding: 10px; color: %3; font-size: 12px;")
-                                     .arg(color(palette.surfaceAlt), color(palette.border), color(palette.textSecondary)));
+                                     .arg(palette.previewCard.name(QColor::HexArgb), color(palette.border), color(palette.textSecondary)));
     for (QLabel *label : agentDescriptionLabels_)
         label->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(color(palette.textFaint)));
     updateAgentConnectionLabels();
@@ -313,11 +478,20 @@ void SettingsDialog::applyStyle() {
 
 void SettingsDialog::setupUi() {
     auto *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(18, 18, 18, 18);
+    mainLayout->setContentsMargins(18, 9, 18, 14);
     mainLayout->setSpacing(12);
+    titleBar_ = new SettingsTitleBar(this);
+    mainLayout->addWidget(titleBar_);
+    translateCaption();
 
-    tabWidget_ = new QTabWidget(this);
-    mainLayout->addWidget(tabWidget_);
+    tabWidget_ = new SettingsTabs(this);
+    auto *pages = new QScrollArea(this);
+    pages->setCursor(Qt::ArrowCursor);
+    pages->setWidgetResizable(true);
+    pages->setWidget(tabWidget_);
+    pages->setAutoFillBackground(false);
+    pages->viewport()->setAutoFillBackground(false);
+    mainLayout->addWidget(pages);
 
     // ---------------- TAB 1: Pet Library & Preview ----------------
     auto *petLibraryTab = new QWidget;
@@ -332,6 +506,7 @@ void SettingsDialog::setupUi() {
 
     petList_ = new QListWidget(petLibraryTab);
     petList_->setUniformItemSizes(true);
+    petList_->setIconSize(QSize(42, 42));
     petList_->setSpacing(3);
     petList_->setToolTip(tr("Each entry shows the pet name and its library folder ID."));
     leftCol->addWidget(petList_);
@@ -361,6 +536,7 @@ void SettingsDialog::setupUi() {
 
     // Right column: Live Preview, animation selector, details and apply
     auto *rightCol = new QVBoxLayout;
+    rightCol->setSpacing(9);
     previewLabel_ = new QLabel(tr("Pet Animation Preview:"), petLibraryTab);
     rightCol->addWidget(previewLabel_);
 
@@ -409,18 +585,20 @@ void SettingsDialog::setupUi() {
 
     btnApplyPet_ = new QPushButton(tr("Set as Current Pet"), petLibraryTab);
     btnApplyPet_->setObjectName("primaryBtn");
-    rightCol->addWidget(btnApplyPet_);
 
     petLayout->addLayout(rightCol, 3);
     personalityLabel_ = new QLabel(tr("Personality:"), petLibraryTab);
-    rightCol->addWidget(personalityLabel_);
+    auto *personalityRow = new QHBoxLayout;
+    personalityRow->addWidget(personalityLabel_);
     personalityCombo_ = new QComboBox(petLibraryTab);
     personalityCombo_->setObjectName("personalityCombo");
     personalityCombo_->addItem(tr("Balanced"), "balanced");
     personalityCombo_->addItem(tr("Lively"), "lively");
     personalityCombo_->addItem(tr("Quiet"), "quiet");
     personalityCombo_->addItem(tr("Focused"), "focused");
-    rightCol->addWidget(personalityCombo_);
+    personalityRow->addWidget(personalityCombo_, 1);
+    rightCol->addLayout(personalityRow);
+    rightCol->addWidget(btnApplyPet_);
     connect(personalityCombo_, QOverload<int>::of(&QComboBox::activated), this, [this] {
         const QString id = currentSelectedPetId();
         if (id.isEmpty()) return;
@@ -691,6 +869,31 @@ void SettingsDialog::setupUi() {
     tabWidget_->addTab(new UpdatesWidget(tabWidget_), tr("Get updates"));
     // Bottom close button
     auto *bottomLayout = new QHBoxLayout;
+    bottomLayout->setSpacing(6);
+    materialLabel_ = new QLabel(this);
+    bottomLayout->addWidget(materialLabel_);
+    materials_ = new QButtonGroup(this);
+    const QStringList keys{"solid", "frosted", "liquid", "acrylic", "mica"};
+    const QString saved = QSettings().value("ui/material").toString();
+    const int selected = keys.contains(saved) ? keys.indexOf(saved) : int(uitheme::Material::Frosted);
+    for (int i = 0; i < keys.size(); ++i) {
+        auto *button = new MaterialButton(this);
+        button->setObjectName("material_" + keys[i]);
+        button->setProperty("materialChoice", true);
+        button->setAutoDefault(false);
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        materials_->addButton(button, i);
+        bottomLayout->addWidget(button);
+    }
+    material_ = uitheme::Material(selected);
+    materials_->button(selected)->setChecked(true);
+    translateMaterials();
+    connect(materials_, &QButtonGroup::idClicked, this, [this, keys](int index) {
+        material_ = uitheme::Material(index);
+        QSettings().setValue("ui/material", keys[index]);
+        applyStyle();
+    });
     bottomLayout->addStretch(1);
     btnClose_ = new QPushButton(tr("Close"), this);
     connect(btnClose_, &QPushButton::clicked, this, &QDialog::accept);
@@ -936,6 +1139,23 @@ void SettingsDialog::refreshPetsList() {
             label = QStringLiteral("%1 (%2)").arg(name.isEmpty() ? id : name, id);
         }
         auto *item = new QListWidgetItem(label, petList_);
+        if (petcatalog::isBuiltin(id)) {
+            const QString path = ":/pets/" + id + "/";
+            QPixmap portrait;
+            if (!QPixmapCache::find(path, &portrait)) {
+                QFile config(path + "pet.json");
+                if (config.open(QIODevice::ReadOnly)) {
+                    const auto def = QJsonDocument::fromJson(config.readAll()).object();
+                    QImageReader reader(path + petconfig::spriteName(def));
+                    reader.setClipRect(QRect(QPoint(), petconfig::frameSize(def)));
+                    portrait = QPixmap::fromImage(reader.read().scaled(84, 84, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+                    QPixmapCache::insert(path, portrait);
+                }
+            }
+            QIcon icon(portrait);
+            icon.addPixmap(portrait, QIcon::Selected);
+            item->setIcon(icon);
+        }
         item->setData(Qt::UserRole, id);
         if (id == currentSelected || !selectedItem) selectedItem = item;
     }
@@ -1387,7 +1607,15 @@ void SettingsDialog::configureAgents(const QStringList &keys) {
     box.exec();
 }
 
+void SettingsDialog::translateMaterials() {
+    materialLabel_->setText(tr("Material"));
+    const QStringList names{tr("Solid"), tr("Frosted Glass"), tr("Liquid Glass"), tr("Acrylic"), tr("Mica")};
+    for (int i = 0; i < names.size(); ++i)
+        materials_->button(i)->setText(names[i]);
+}
+
 void SettingsDialog::retranslateUi() {
+    translateMaterials();
     setWindowTitle(tr("At-Pet Settings & Library"));
     tabWidget_->setTabText(3, tr("Tasks"));
     tasksNote_->setText(tr("Live sessions and the latest 50 results in this run. Waiting requests need your attention."));
@@ -1465,7 +1693,15 @@ void SettingsDialog::retranslateUi() {
     refreshPetsList();
 }
 
+void SettingsDialog::translateCaption() {
+    titleBar_->minimize->setCaption(tr("Minimize"));
+    titleBar_->maximize->setCaption(isMaximized() ? tr("Restore") : tr("Maximize"));
+    titleBar_->closeButton->setCaption(tr("Close"));
+}
+
 void SettingsDialog::changeEvent(QEvent *event) {
+    if (titleBar_ && (event->type() == QEvent::LanguageChange || event->type() == QEvent::WindowStateChange))
+        translateCaption();
     if (event->type() == QEvent::LanguageChange)
         retranslateUi();
     QDialog::changeEvent(event);
