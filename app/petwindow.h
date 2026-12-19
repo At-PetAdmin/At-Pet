@@ -63,11 +63,13 @@ public:
     qreal gravityScale() const;
     void reloadDefinition();
     void refreshPersonality();
+    void refreshSize();
 
 signals:
     void animationChanged(const QString &name);
     void petClicked();
     void chatRequested();
+    void sayRequested();
     void tasksRequested();
     void switchRequested(const QString &petId);
     void importRequested();
@@ -173,6 +175,7 @@ private:
     QPoint dragOffset_;
     QPoint pressPosition_;
     QSize baseSize_ = QSize(176, 176);
+    qreal displayFactor_ = 1.0;
     QRect doNotDisturbRestoreGeometry_;
     QRect hostBounds_;
     quintptr hostWindow_ = 0;

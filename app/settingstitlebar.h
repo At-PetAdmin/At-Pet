@@ -56,8 +56,7 @@ protected:
             }
             ink = close ? Qt::white : QColor("#143d57");
         } else {
-            const int radius = window()->property("liquid").toBool() ? 14 : 5;
-            p.drawRoundedRect(rect().adjusted(1,1,-1,-1), radius, radius);
+            p.drawRoundedRect(rect().adjusted(1,1,-1,-1), 5, 5);
         }
         p.translate(width()/2., height()/2.);
         p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));

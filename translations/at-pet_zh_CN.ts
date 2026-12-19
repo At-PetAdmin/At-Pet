@@ -355,6 +355,10 @@
 <context>
     <name>PetWindow</name>
     <message>
+        <source>Chat with pet…</source>
+        <translation>和桌宠聊天…</translation>
+    </message>
+    <message>
         <location filename="../app/petwindow.cpp" line="437"/>
         <source>Do not disturb — summon me from the tray.</source>
         <translation>免打扰中 —— 可从托盘再次召唤我。</translation>
@@ -613,6 +617,18 @@ Drag to throw · Right-click to exit</source>
 </context>
 <context>
     <name>SettingsDialog</name>
+    <message>
+        <source>Pet size</source>
+        <translation>桌宠大小</translation>
+    </message>
+    <message>
+        <source>Reset size</source>
+        <translation>恢复原大小</translation>
+    </message>
+    <message>
+        <source>Pet Chat</source>
+        <translation>桌宠对话</translation>
+    </message>
     <message>
         <source>Minimize</source>
         <translation>最小化</translation>
@@ -1911,6 +1927,136 @@ CLI hooks 使用：node scripts/install.mjs cli --repo &lt;项目路径&gt;
     <message>
         <source>tokens-cli is ready. Sign in if this is your first upload.</source>
         <translation>已找到 tokens-cli。首次上传前请先登录。</translation>
+    </message>
+</context>
+<context>
+    <name>ChatSettings</name>
+    <message>
+        <source>Base URL changed. Enter the key for this provider.</source>
+        <translation>已更改 Base URL，请输入对应的密钥。</translation>
+    </message>
+    <message>
+        <source>Check the model ID, HTTPS Base URL and API key. Only localhost allows HTTP or an empty key.</source>
+        <translation>请检查模型 ID、HTTPS 地址和 API Key。仅本机服务可用 HTTP 或留空密钥。</translation>
+    </message>
+    <message>
+        <source>Could not save the provider. Check your Windows account and settings.</source>
+        <translation>无法保存提供商，请检查 Windows 账户和设置。</translation>
+    </message>
+    <message>
+        <source>Could not save the prompts.</source>
+        <translation>无法保存提示词。</translation>
+    </message>
+    <message>
+        <source>Provider cleared. Prompts saved.</source>
+        <translation>已清除提供商，提示词已保存。</translation>
+    </message>
+    <message>
+        <source>Saved. Double-click a pet to chat.</source>
+        <translation>已保存，双击桌宠即可聊天。</translation>
+    </message>
+    <message>
+        <source>Shared model provider</source>
+        <translation>模型提供商（所有桌宠共用）</translation>
+    </message>
+    <message>
+        <source>Use an OpenAI-compatible Chat Completions API. Your messages and this pet's prompt go to the provider when you send. Clear all three fields and save to disconnect.</source>
+        <translation>支持兼容 OpenAI 的 Chat Completions 接口。发送消息时，会将对话和当前桌宠的提示词发给提供商。清空下方三项并保存即可停用。</translation>
+    </message>
+    <message>
+        <source>Model ID</source>
+        <translation>模型 ID</translation>
+    </message>
+    <message>
+        <source>Model ID from your provider</source>
+        <translation>填写提供商给出的模型 ID</translation>
+    </message>
+    <message>
+        <source>Stored with Windows account protection</source>
+        <translation>密钥由当前 Windows 账户加密保护</translation>
+    </message>
+    <message>
+        <source>System prompt for each pet</source>
+        <translation>桌宠专属系统提示词</translation>
+    </message>
+    <message>
+        <source>Describe how this pet should speak and behave. Leave blank for the default companion. You can edit several pets before saving.</source>
+        <translation>写下这只桌宠的性格和说话方式，留空使用默认设定。可以切换桌宠，分别编辑后一起保存。</translation>
+    </message>
+    <message>
+        <source>Save chat settings</source>
+        <translation>保存对话设置</translation>
+    </message>
+</context>
+<context>
+    <name>PetChat</name>
+    <message>
+        <source>Chat with %1</source>
+        <translation>和 %1 聊天</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清空对话</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>发送</translation>
+    </message>
+    <message>
+        <source>Enter to send · Shift+Enter for a new line</source>
+        <translation>回车发送 · Shift+回车换行</translation>
+    </message>
+    <message>
+        <source>Say hello to %1. Closing this window clears the conversation.</source>
+        <translation>和 %1 打个招呼吧！关闭窗口后对话会清空。</translation>
+    </message>
+    <message>
+        <source>%1 is thinking…</source>
+        <translation>%1 正在思考…</translation>
+    </message>
+    <message>
+        <source>You are %1, the user's desktop pet. Reply briefly and warmly in the user's language.</source>
+        <translation>你是用户的桌宠 %1。请用用户的语言，简短、亲切地回复。</translation>
+    </message>
+    <message>
+        <source>The reply was too large. Try a shorter question.</source>
+        <translation>回复过长，请尝试缩短问题。</translation>
+    </message>
+    <message>
+        <source>Request stopped or timed out. You can send again.</source>
+        <translation>请求已停止或超时，可以重新发送。</translation>
+    </message>
+    <message>
+        <source>Access denied. Check your API key and model access.</source>
+        <translation>访问被拒绝，请检查 API Key 和模型权限。</translation>
+    </message>
+    <message>
+        <source>Rate limit reached. Check your quota or try later.</source>
+        <translation>请求受限，请检查额度或稍后重试。</translation>
+    </message>
+    <message>
+        <source>Provider returned HTTP %1. Check the Base URL and model ID.</source>
+        <translation>提供商返回 HTTP %1，请检查 Base URL 和模型 ID。</translation>
+    </message>
+    <message>
+        <source>Could not connect. Check the provider address and network.</source>
+        <translation>无法连接，请检查提供商地址和网络。</translation>
+    </message>
+    <message>
+        <source>No text reply. Check that the model supports Chat Completions.</source>
+        <translation>未收到文字回复，请确认模型支持 Chat Completions。</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>我</translation>
     </message>
 </context>
 </TS>

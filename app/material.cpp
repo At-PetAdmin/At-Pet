@@ -1,9 +1,9 @@
 #include "theme.h"
 
 #include <QApplication>
-#include <QPainter>
-#include <QImageReader>
 #include <QDir>
+#include <QImageReader>
+#include <QPainter>
 #include <QRandomGenerator>
 #include <QSettings>
 #include <QWidget>
@@ -45,14 +45,18 @@ bool applyBackdrop(QWidget *window, Material material, bool dark) {
     if (!personalization.value("EnableTransparency", true).toBool())
         material = Material::Solid;
     // Use numeric attributes so the binary can also be built with older SDKs.
-    constexpr DWORD immersiveDarkMode = 20, systemBackdropType = 38;
+    constexpr DWORD legacyDarkMode = 19, immersiveDarkMode = 20;
+    constexpr DWORD windowCornerPreference = 33, systemBackdropType = 38;
+    constexpr int doNotRound = 1, roundCorners = 2;
     constexpr int none = 1, mainWindow = 2, transientWindow = 3;
     const BOOL darkFrame = dark;
-    DwmSetWindowAttribute(hwnd, immersiveDarkMode, &darkFrame, sizeof(darkFrame));
+    if (FAILED(DwmSetWindowAttribute(hwnd, immersiveDarkMode, &darkFrame, sizeof(darkFrame))))
+        DwmSetWindowAttribute(hwnd, legacyDarkMode, &darkFrame, sizeof(darkFrame));
     const int type = material == Material::Solid ? none :
                      material == Material::Mica ? mainWindow : transientWindow;
     const HRESULT result = DwmSetWindowAttribute(hwnd, systemBackdropType, &type, sizeof(type));
     window->setProperty("micaTint", QVariant());
+    window->setProperty("cornerRadius", 0);
     if (FAILED(result)) {
         if (material == Material::Mica) {
             // Retain only broad colours from Windows' wallpaper cache, never a desktop capture.
@@ -66,8 +70,16 @@ bool applyBackdrop(QWidget *window, Material material, bool dark) {
                     window->setProperty("micaTint", colors);
             }
         }
-        return applyLegacyBlur(hwnd, material);
+        const bool legacyBlur = applyLegacyBlur(hwnd, material);
+        if (!legacyBlur) {
+            const MARGINS reset{};
+            DwmExtendFrameIntoClientArea(hwnd, &reset);
+        }
+        return legacyBlur;
     }
+    const int corners = material == Material::Mica ? roundCorners : doNotRound;
+    if (SUCCEEDED(DwmSetWindowAttribute(hwnd, windowCornerPreference, &corners, sizeof(corners))))
+        window->setProperty("cornerRadius", corners == roundCorners ? 8 : 0);
     const bool extend = type != none;
     const MARGINS margins = extend ? MARGINS{-1,-1,-1,-1} : MARGINS{};
     return SUCCEEDED(DwmExtendFrameIntoClientArea(hwnd, &margins)) && extend;
@@ -82,17 +94,16 @@ bool applyBackdrop(QWidget *window, Material material, bool dark) {
 Palette materialPalette(Palette p, Material material) {
     if (material == Material::Solid)
         return p;
-    const bool liquid = material == Material::Liquid;
     const bool acrylic = material == Material::Acrylic;
     const bool mica = material == Material::Mica;
     const bool aero = material == Material::Frosted;
-    p.accent = p.dark ? QColor(liquid ? "#68bbff" : aero ? "#91d8ff" : "#60cdff")
-                      : QColor(liquid ? "#0066da" : acrylic ? "#0067b8" : mica ? "#005fb8" : "#176192");
+    p.accent = p.dark ? QColor(aero ? "#91d8ff" : "#60cdff")
+                      : QColor(acrylic ? "#0067b8" : mica ? "#005fb8" : "#176192");
     p.accentHover = p.dark ? p.accent.lighter(110) : p.accent.darker(112);
     p.accentPressed = p.accent.darker(125);
-    p.text = p.dark ? "#f5f8ff" : "#17253b";
-    p.textSecondary = p.dark ? "#d4dfef" : "#35465e";
-    p.textFaint = p.dark ? "#b4c2d8" : "#52647b";
+    p.text = p.dark ? "#f0f4fb" : "#17253b";
+    p.textSecondary = p.dark ? "#b4c2d8" : "#35465e";
+    p.textFaint = p.dark ? "#96a6bd" : "#46576e";
     p.surface = p.dark ? (aero ? "#162c42" : "#252528") : "#ffffff";
     p.surfaceAlt = p.dark ? "#1c1d21" : "#f6f8fb";
     p.border = p.dark ? "#535760" : "#c7ced7";
@@ -101,12 +112,14 @@ Palette materialPalette(Palette p, Material material) {
     p.selectionBg = p.dark ? QColor("#304a62") : QColor(aero ? "#c2e8ff" : "#d6eaff");
     p.selectionText = p.text;
     p.previewCard = p.surface;
-    p.previewCard.setAlpha(liquid ? 68 : mica ? 185 : 130);
+    p.previewCard.setAlpha(mica ? 185 : 130);
     p.previewCardBorder = QColor(255,255,255,p.dark ? 68 : 210);
     p.checkerA = p.accent;
     p.checkerA.setAlpha(14);
     p.checkerB = p.accent;
     p.checkerB.setAlpha(28);
+    p.allowGreen = QColor(p.dark ? "#37b770" : "#37a06f");
+    p.allowGreenHover = QColor(p.dark ? "#2ea062" : "#2f8c60");
     return p;
 }
 
@@ -116,7 +129,7 @@ static QImage makeGrain() {
     for (int y = 0; y < image.height(); ++y)
         for (int x = 0; x < image.width(); ++x) {
             const int value = random.bounded(2) ? 255 : 0;
-            image.setPixel(x, y, qPremultiply(qRgba(value, value, value, random.bounded(12))));
+            image.setPixel(x, y, qPremultiply(qRgba(value, value, value, random.bounded(7))));
         }
     return image;
 }
@@ -125,7 +138,7 @@ void paintBackdrop(QPainter &p, const QRect &rect, Material material, bool dark,
     // Replace Qt's opaque dialog fill, including on partial repaints under the animated pet.
     p.setCompositionMode(QPainter::CompositionMode_Source);
     if (material == Material::Solid) {
-        p.fillRect(rect, dark ? QColor("#0d0d0d") : QColor("#fafafa"));
+        p.fillRect(rect, dark ? QColor("#11141a") : QColor("#f5f6f8"));
         return;
     }
     if (material == Material::Mica) {
@@ -145,45 +158,29 @@ void paintBackdrop(QPainter &p, const QRect &rect, Material material, bool dark,
         p.fillRect(rect, QBrush(grain));
         return;
     }
-    const bool aero = material == Material::Frosted;
-    QColor base(dark ? (aero ? "#092f54" : "#101226") : (aero ? "#a9d9fd" : "#e6eeff"));
+
+    // Frosted (Aero)
+    QColor base(dark ? "#092f54" : "#a9d9fd");
     if (native)
-        base.setAlpha(aero ? 119 : 145);
+        base.setAlpha(119);
     p.fillRect(rect, base);
     p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    if (aero) {
-        // Long diagonal reflections and a bright beveled edge, without acrylic grain.
-        QLinearGradient glint(0, 0, rect.width()*.81, rect.height()*.37);
-        glint.setSpread(QGradient::ReflectSpread);
-        for (auto stop : {0., .14, .26, .32, .37, .45, .76, .83, 1.})
-            glint.setColorAt(stop, QColor(255,255,255,
-                stop == .26 || stop == .37 || stop == .76 ? (dark ? 37 : 99) : 0));
-        p.fillRect(rect, glint);
-        QLinearGradient bevel(0, 0, 0, 94);
-        bevel.setColorAt(0, QColor(255,255,255,165));
-        bevel.setColorAt(.09, QColor(255,255,255,55));
-        bevel.setColorAt(.48, QColor(255,255,255,18));
-        bevel.setColorAt(.5, QColor(23,108,171,42));
-        bevel.setColorAt(1, Qt::transparent);
-        p.fillRect(rect, bevel);
-        p.setPen(QColor(255,255,255,190));
-        p.drawRect(rect.adjusted(1,1,-2,-2));
-        return;
-    }
-
-    // Soft overlapping pools of colour supply contrast under the clear controls.
-    auto glow = [&](double x, double y, double radius, QColor color, int opacity) {
-        QRadialGradient gradient(rect.width()*x, rect.height()*y, rect.width()*radius);
-        color.setAlpha(opacity);
-        gradient.setColorAt(0, color);
-        color.setAlpha(0);
-        gradient.setColorAt(1, color);
-        p.fillRect(rect, gradient);
-    };
-    glow(.04, .12, .65, "#50cfff", 135);
-    glow(.93, .25, .56, "#a495ff", 128);
-    glow(.30, .99, .54, "#ff9cae", 105);
-    glow(.93, .97, .56, "#5adbd2", 130);
+    // Long diagonal reflections and a bright beveled edge, without acrylic grain.
+    QLinearGradient glint(0, 0, rect.width()*.81, rect.height()*.37);
+    glint.setSpread(QGradient::ReflectSpread);
+    for (auto stop : {0., .14, .26, .32, .37, .45, .76, .83, 1.})
+        glint.setColorAt(stop, QColor(255,255,255,
+            stop == .26 || stop == .37 || stop == .76 ? (dark ? 37 : 99) : 0));
+    p.fillRect(rect, glint);
+    QLinearGradient bevel(0, 0, 0, 94);
+    bevel.setColorAt(0, QColor(255,255,255,165));
+    bevel.setColorAt(.09, QColor(255,255,255,55));
+    bevel.setColorAt(.48, QColor(255,255,255,18));
+    bevel.setColorAt(.5, QColor(23,108,171,42));
+    bevel.setColorAt(1, Qt::transparent);
+    p.fillRect(rect, bevel);
+    p.setPen(QColor(255,255,255,190));
+    p.drawRect(rect.adjusted(1,1,-2,-2));
 }
 
 } // namespace uitheme

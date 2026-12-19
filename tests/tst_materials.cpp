@@ -38,7 +38,7 @@ private slots:
 
     void compositing() {
         for (bool dark : {false, true}) {
-            for (auto material : {uitheme::Material::Frosted, uitheme::Material::Liquid,
+            for (auto material : {uitheme::Material::Frosted,
                                   uitheme::Material::Acrylic, uitheme::Material::Mica, uitheme::Material::Solid}) {
                 for (bool native : {false, true}) {
                     QImage image(120, 100, QImage::Format_ARGB32_Premultiplied);
@@ -54,21 +54,6 @@ private slots:
         }
     }
 
-    void liquidNavigation() {
-        QSettings().setValue("ui/material", "liquid");
-        SettingsDialog dialog;
-        dialog.show();
-        auto *tabs = dialog.findChild<QTabBar *>();
-        QVERIFY(tabs);
-        QTest::mouseClick(tabs, Qt::LeftButton, Qt::NoModifier, tabs->tabRect(2).center());
-        QCOMPARE(tabs->currentIndex(), 2);
-        QTest::qWait(65);
-        QTest::mouseClick(tabs, Qt::LeftButton, Qt::NoModifier, tabs->tabRect(0).center());
-        QTest::qWait(310);
-        QCOMPARE(tabs->currentIndex(), 0);
-        QVERIFY(!tabs->grab().isNull());
-    }
-
     void switchAndRestore() {
         QSettings().setValue("ui/material", "unknown");
         SettingsDialog dialog;
@@ -79,7 +64,7 @@ private slots:
         };
         QVERIFY(button(dialog, "frosted"));
         QVERIFY(button(dialog, "frosted")->isChecked());
-        const QStringList keys{"liquid", "acrylic", "mica", "solid", "frosted"};
+        const QStringList keys{"acrylic", "mica", "solid", "frosted"};
         auto *list = dialog.findChild<QListWidget *>();
         list->setCurrentRow(1);
         for (const auto &key : keys) {

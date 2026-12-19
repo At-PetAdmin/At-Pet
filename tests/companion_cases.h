@@ -6,6 +6,13 @@
 #include <QTableWidget>
 #include <QListWidget>
 #include "testsettings.h"
+#include "chatsettings.h"
+#include <QJsonDocument>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTcpSocket>
 
 class CompanionTest : public QObject {
     Q_OBJECT
@@ -17,6 +24,205 @@ private slots:
         QCoreApplication::setApplicationName("CompanionTests");
     }
     void init() { QSettings().clear(); }
+    void chatProviderValidation() {
+        ChatProvider provider{"fixture", "https://example.test", "test-key"};
+        QCOMPARE(provider.endpoint(), QUrl("https://example.test/v1/chat/completions"));
+        provider.baseUrl = "https://example.test/custom/v2/";
+        QCOMPARE(provider.endpoint(), QUrl("https://example.test/custom/v2/chat/completions"));
+        provider.baseUrl = "https://example.test/v1/chat/completions/";
+        QCOMPARE(provider.endpoint(), QUrl("https://example.test/v1/chat/completions"));
+        for (const auto *base : {"http://example.test", "https://user@host.test",
+                                 "https://example.test/?token=bad", "bad url", "file:///path"}) {
+            provider.baseUrl = base;
+            QVERIFY(!provider.isValid());
+        }
+        provider.baseUrl = "http://127.0.0.1:1234/v1";
+        provider.key = "bad\r\nheader";
+        QVERIFY(!provider.isValid());
+        provider.key.clear();
+        QVERIFY(provider.isValid());
+        provider.baseUrl = "https://example.test";
+        QVERIFY(!provider.isValid());
+    }
+
+    void chatFlow() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QList<QByteArray> requests;
+        QList<QByteArray> responses;
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            auto *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+                const auto bytes = socket->peek(socket->bytesAvailable());
+                const int start = bytes.indexOf("\r\n\r\n") + 4;
+                if (start < 4) return;
+                const int offset = bytes.toLower().indexOf("content-length:") + 15;
+                const int length = bytes.mid(offset, bytes.indexOf('\r', offset) - offset).trimmed().toInt();
+                if (bytes.size() < start + length) return;
+                requests << socket->readAll();
+                if (responses.isEmpty()) return;
+                socket->write(responses.takeFirst());
+                socket->disconnectFromHost();
+            });
+        });
+        auto respond = [&](const QByteArray &status, const QByteArray &body) {
+            responses << "HTTP/1.1 " + status + "\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                         + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+        };
+        auto body = [&] {
+            const auto &bytes = requests.last();
+            return QJsonDocument::fromJson(bytes.mid(bytes.indexOf("\r\n\r\n") + 4)).object();
+        };
+        const auto first = petcatalog::bundledIds().first();
+        const auto second = petcatalog::bundledIds().at(1);
+        QSettings().setValue("pet/selected", first);
+        const QString captureDir = qEnvironmentVariable("AT_PET_UI_CAPTURE_DIR");
+        QTranslator translation;
+        if (!captureDir.isEmpty() && translation.load(QCoreApplication::applicationDirPath() + "/at-pet_zh_CN.qm"))
+            QCoreApplication::installTranslator(&translation);
+        PetController controller;
+        auto *pet = controller.visiblePets().first();
+        QTest::mouseDClick(pet, Qt::LeftButton);
+        auto *dialog = controller.settingsDialog_.data();
+        QVERIFY(dialog);
+        auto *page = dialog->findChild<ChatSettings *>();
+        QVERIFY(page && page->isVisible());
+        auto *pets = page->findChild<QComboBox *>("chatPet");
+        auto *prompt = page->findChild<QPlainTextEdit *>("chatPrompt");
+        QCOMPARE(pets->currentData().toString(), first);
+        prompt->setPlainText("first-persona");
+        pets->setCurrentIndex(pets->findData(second));
+        prompt->setPlainText("second-persona");
+        pets->setCurrentIndex(pets->findData(first));
+        QCOMPARE(prompt->toPlainText(), QString("first-persona"));
+        page->findChild<QLineEdit *>("chatModel")->setText("fixture");
+        page->findChild<QLineEdit *>("chatBaseUrl")->setText(
+            QString("http://127.0.0.1:%1/v1/").arg(server.serverPort()));
+        auto *key = page->findChild<QLineEdit *>("chatKey");
+        QCOMPARE(key->echoMode(), QLineEdit::Password);
+        key->setText("fixture-secret");
+        auto *save = page->findChild<QPushButton *>("primaryBtn");
+        save->click();
+        QVERIFY2(ChatProvider::load().isValid(), qPrintable(page->findChild<QLabel *>("chatSaveStatus")->text()));
+        QVERIFY(!QSettings().value("chat/provider").toByteArray().contains("fixture-secret"));
+        QCOMPARE(QSettings().value(chatPromptKey(second)).toString(), QString("second-persona"));
+        if (!captureDir.isEmpty()) {
+            QTest::qWait(100);
+            QVERIFY(dialog->grab().save(QDir(captureDir).filePath("pet-chat.png")));
+        }
+        dialog->hide();
+        QTest::mouseDClick(pet, Qt::LeftButton);
+        QTest::mouseDClick(pet, Qt::LeftButton);
+        QCOMPARE(pet->findChildren<PetChat *>().size(), 1);
+        auto *chat = pet->findChild<PetChat *>();
+        auto *input = chat->findChild<QPlainTextEdit *>("chatInput");
+        auto *log = chat->findChild<QPlainTextEdit *>("chatTranscript");
+        auto send = [&](const QString &text) {
+            input->setPlainText(text);
+            QTest::keyClick(input, Qt::Key_Return);
+        };
+        const auto success = R"({"choices":[{"message":{"content":"<b>private reply</b>"}}]})";
+        respond("200 OK", success);
+        send("hello");
+        QTRY_VERIFY(log->toPlainText().contains("<b>private reply</b>"));
+        QCOMPARE(requests.size(), 1);
+        QVERIFY(requests.first().startsWith("POST /v1/chat/completions HTTP/"));
+        QVERIFY(requests.first().toLower().contains("authorization: bearer fixture-secret"));
+        QCOMPARE(body().value("model").toString(), QString("fixture"));
+        const auto messages = body().value("messages").toArray();
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages.first().toObject().value("content").toString(), QString("first-persona"));
+        QCOMPARE(messages.last().toObject().value("content").toString(), QString("hello"));
+        QVERIFY(!QJsonDocument(controller.stateJson()).toJson().contains("private reply"));
+        if (!captureDir.isEmpty()) {
+            QTest::qWait(100);
+            QVERIFY(chat->grab().save(QDir(captureDir).filePath("dialog.png")));
+        }
+        respond("401 Unauthorized", "fixture-secret");
+        send("retry");
+        QTRY_VERIFY(!input->isReadOnly());
+        QCOMPARE(input->toPlainText(), QString("retry"));
+        QVERIFY(!log->toPlainText().contains("retry"));
+        respond("200 OK", success);
+        send("retry");
+        QTRY_VERIFY(log->toPlainText().contains("retry"));
+        QCOMPARE(body().value("messages").toArray().size(), 4);
+        QCOMPARE(requests.size(), 3);
+        prompt->setPlainText("updated");
+        save->click();
+        QVERIFY(log->toPlainText().isEmpty());
+        respond("200 OK", "{}");
+        send("invalid");
+        QTRY_VERIFY(!input->isReadOnly());
+        QCOMPARE(input->toPlainText(), QString("invalid"));
+        QCOMPARE(body().value("messages").toArray().size(), 2);
+        send("cancel");
+        QTRY_COMPARE(requests.size(), 5);
+        chat->findChild<QPushButton *>("primaryBtn")->click();
+        QTRY_VERIFY(!input->isReadOnly());
+        QCOMPARE(input->toPlainText(), QString("cancel"));
+        controller.switchPet(second);
+        pet = controller.visiblePets().first();
+        QTest::mouseDClick(pet, Qt::LeftButton);
+        chat = pet->findChild<PetChat *>();
+        QVERIFY(chat);
+        input = chat->findChild<QPlainTextEdit *>("chatInput");
+        send("other pet");
+        QTRY_COMPARE(requests.size(), 6);
+        const auto other = body().value("messages").toArray();
+        QCOMPARE(other.size(), 2);
+        QCOMPARE(other.first().toObject().value("content").toString(), QString("second-persona"));
+        QPointer<PetChat> closing = chat;
+        chat->close();
+        QTRY_VERIFY(!closing);
+        delete dialog;
+        controller.clearPets();
+    }
+
+    void petSizePerPet() {
+        PetController controller;
+        controller.setFreeMovementEnabled(false);
+        auto *pet = controller.visiblePets().first();
+        const auto initial = pet->size();
+        const auto bottom = pet->geometry().bottom();
+        controller.showSettingsDialog();
+        auto *dialog = controller.settingsDialog_.data();
+        auto *size = dialog->findChild<QSpinBox *>("petSizePercent");
+        auto *pets = dialog->findChild<QListWidget *>();
+        QVERIFY(size && pets);
+        QCOMPARE(size->value(), 100);
+        size->setValue(150);
+        QCOMPARE(pet->width(), qRound(initial.width() * 1.5));
+        QCOMPARE(pet->geometry().bottom(), bottom);
+        QVERIFY(pet->screen()->availableGeometry().contains(pet->geometry()));
+        const auto large = pet->size();
+        const QString captureDir = qEnvironmentVariable("AT_PET_UI_CAPTURE_DIR");
+        if (!captureDir.isEmpty()) {
+            QTest::qWait(100);
+            QVERIFY(dialog->grab().save(QDir(captureDir).filePath("size.png")));
+        }
+        pets->setCurrentRow(1);
+        QCOMPARE(size->value(), 100);
+        size->setValue(75);
+        QCOMPARE(pet->size(), large);
+        pets->setCurrentRow(0);
+        QCOMPARE(size->value(), 150);
+        pet->reloadDefinition();
+        QCOMPARE(pet->size(), large);
+        pet->setDoNotDisturb(true);
+        QVERIFY(pet->width() < large.width());
+        pet->setDoNotDisturb(false);
+        QCOMPARE(pet->size(), large);
+        controller.switchPet("default");
+        pet = controller.visiblePets().first();
+        QCOMPARE(pet->size(), large);
+        size->setValue(50);
+        QCOMPARE(pet->width(), initial.width() / 2);
+        size->setValue(100);
+        QCOMPARE(pet->size(), initial);
+        delete dialog;
+        controller.clearPets();
+    }
     void concurrentEventsUseStablePresentation() {
         PetController controller;
         const auto send = [&](const QString &id, const QString &event, const QString &text) {

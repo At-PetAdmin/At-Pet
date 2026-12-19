@@ -43,6 +43,17 @@ inline qreal scale(const QJsonObject &definition) {
     return qBound(0.25, definition.value("scale").toDouble(fallback), 8.0);
 }
 
+inline constexpr int minSizePercent = 50;
+inline constexpr int maxSizePercent = 200;
+
+inline QString sizeKey(const QString &petId) {
+    return "pets/sizePercent/" + QString::fromLatin1(QUrl::toPercentEncoding(petId));
+}
+
+inline int sizePercent(const QString &petId) {
+    return qBound(minSizePercent, QSettings().value(sizeKey(petId), 100).toInt(), maxSizePercent);
+}
+
 inline QString fpsKey(const QString &petId, const QString &animation) {
     return QStringLiteral("animationFps/%1/%2")
         .arg(QString::fromLatin1(QUrl::toPercentEncoding(petId)),

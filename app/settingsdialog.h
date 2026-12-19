@@ -16,6 +16,7 @@
 #include <functional>
 
 class QButtonGroup;
+class ChatSettings;
 class SettingsTitleBar;
 class QCheckBox;
 class QComboBox;
@@ -39,6 +40,7 @@ public:
     void setPetDefinition(const QJsonObject &definition, const QString &spriteSheetPath);
     void setAnimation(const QString &animName);
     void setAnimationFps(int fps);
+    void setSizePercent(int percent) { sizeFactor_ = percent / 100.0; update(); }
     void setChrome(const QColor &cardBackground, const QColor &cardBorder,
                    const QColor &checkerA, const QColor &checkerB);
     int animationFps() const;
@@ -60,6 +62,7 @@ private:
     int frameWidth_ = 128;
     int frameHeight_ = 128;
     qreal scale_ = 1.0;
+    qreal sizeFactor_ = 1.0;
     QVector<int> frames_;
     QColor cardColor_ = QColor(0xff, 0xff, 0xff);
     QColor cardBorderColor_ = QColor(0xe4, 0xe4, 0xe4);
@@ -76,6 +79,8 @@ public:
 
 signals:
     void personalityChanged();
+    void chatSettingsChanged();
+    void petSizeChanged(const QString &petId);
     void petSwitched(const QString &petId);
     void languageChanged(const QString &language);
     void autoDoNotDisturbToggled(bool enabled);
@@ -92,6 +97,7 @@ public slots:
     void refreshPetsList();
     void setTasks(const QJsonObject &state);
     void showTasks();
+    void showChatSettings(const QString &petId);
     // Adopt the authoritative state owned by the window that created this dialog. These never
     // emit the matching signal, so pushing state cannot loop back.
     void setGravityEnabled(bool enabled);
@@ -154,6 +160,7 @@ private:
     QComboBox *personalityCombo_ = nullptr;
     QLabel *personalityLabel_ = nullptr;
     QTabWidget *tabWidget_ = nullptr;
+    ChatSettings *chatSettings_ = nullptr;
 
     // Pet Library & Preview tab
     QListWidget *petList_ = nullptr;
@@ -165,6 +172,9 @@ private:
     PetPreviewWidget *previewWidget_ = nullptr;
     QComboBox *animCombo_ = nullptr;
     QSpinBox *animFpsSpin_ = nullptr;
+    QLabel *sizeLabel_ = nullptr;
+    QSpinBox *sizePercent_ = nullptr;
+    QPushButton *resetSize_ = nullptr;
     QLabel *petInfoLabel_ = nullptr;
     QLabel *importStatusLabel_ = nullptr;
     QPushButton *btnApplyPet_ = nullptr;

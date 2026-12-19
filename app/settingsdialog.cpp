@@ -1,5 +1,6 @@
 #include "agentregistry.h"
 #include "settingsdialog.h"
+#include "chatsettings.h"
 #include "settingstitlebar.h"
 #include "petcatalog.h"
 #include "petconfig.h"
@@ -22,6 +23,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGraphicsEffect>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -50,6 +52,7 @@
 #include <QSharedPointer>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QSlider>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTextBrowser>
@@ -64,126 +67,79 @@
 #include <QtMath>
 
 namespace {
-class MaterialTabs final : public QTabBar {
-public:
-    explicit MaterialTabs(QWidget *parent) : QTabBar(parent) {
-        setDrawBase(false);
-        setMouseTracking(true);
-        slide_.setDuration(260);
-        slide_.setStartValue(0.);
-        slide_.setEndValue(1.);
-        connect(&slide_, &QVariantAnimation::valueChanged, this, [this] { update(); });
-        connect(this, &QTabBar::currentChanged, this, [this](int index) {
-            const int old = previous_;
-            previous_ = index;
-            if (!isVisible() || !window()->property("liquid").toBool() || old < 0 || index < 0)
-                return;
-            start_ = slide_.state() == QAbstractAnimation::Running ? lensRect() : pill(old);
-            slide_.stop();
-            slide_.start();
-        });
-    }
-
-protected:
-    void mouseMoveEvent(QMouseEvent *event) override {
-        QTabBar::mouseMoveEvent(event);
-        if (window()->property("liquid").toBool())
-            update();
-    }
-
-    void paintEvent(QPaintEvent *event) override {
-        if (window()->property("liquid").toBool() && currentIndex() >= 0) {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing);
-            const QRectF bounds = lensRect();
-            const qreal r = bounds.height()/2;
-            QPainterPath lens;
-            lens.addRoundedRect(bounds, r, r);
-            const bool dark = palette().color(QPalette::WindowText).lightness() > 128;
-            p.fillPath(lens.translated(0, 2), QColor(0,20,55,35));
-            p.fillPath(lens, dark ? QColor(15,28,49,118) : QColor(255,255,255,153));
-            QLinearGradient edge(bounds.topLeft(), bounds.bottomRight());
-            edge.setColorAt(0, QColor(255,255,255,230));
-            edge.setColorAt(.43, QColor(255,255,255,35));
-            edge.setColorAt(.75, QColor(25,54,92,65));
-            edge.setColorAt(1, QColor(255,255,255,215));
-            p.setPen(QPen(edge, 1.5));
-            p.drawPath(lens);
-            const qreal x = underMouse() ? mapFromGlobal(QCursor::pos()).x() : bounds.center().x();
-            QRadialGradient sheen(QPointF(x, bounds.top()), bounds.width()*.62);
-            sheen.setColorAt(0, QColor(255,255,255,dark ? 82 : 168));
-            sheen.setColorAt(1, QColor(255,255,255,0));
-            p.fillPath(lens, sheen);
-        }
-        QTabBar::paintEvent(event);
-    }
-
-private:
-    QRectF pill(int index) const { return QRectF(tabRect(index)).adjusted(1,1,-6,-10); }
-    QRectF lensRect() const {
-        QRectF target = pill(currentIndex());
-        if (slide_.state() != QAbstractAnimation::Running)
-            return target;
-        // Advance the leading edge first, then let the trailing edge catch up.
-        const qreal t = slide_.currentValue().toReal();
-        const qreal progress = t*t*(3-2*t);
-        const qreal stretch = 32*t*(1-t);
-        return QRectF(start_.topLeft() + (target.topLeft()-start_.topLeft())*progress,
-                      start_.bottomRight() + (target.bottomRight()-start_.bottomRight())*progress)
-            .adjusted(-stretch,0,stretch,0);
-    }
-    int previous_ = -1;
-    QRectF start_;
-    QVariantAnimation slide_;
-};
-
 class SettingsTabs final : public QTabWidget {
 public:
     explicit SettingsTabs(QWidget *parent) : QTabWidget(parent) {
-        setTabBar(new MaterialTabs(this));
+        tabBar()->setDrawBase(false);
+        connect(this, &QTabWidget::currentChanged, this, [this] { updateGeometry(); });
+    }
+
+    QSize minimumSizeHint() const override {
+        // A tall library or agent page must not push the chat save button off-screen.
+        if (auto *chat = qobject_cast<ChatSettings *>(currentWidget())) {
+            return chat->minimumSizeHint() + QSize(8, tabBar()->sizeHint().height() + 8);
+        }
+        return QTabWidget::minimumSizeHint();
     }
 };
 
-// A transparent capsule with a travelling specular highlight. The rim's
-// light/dark pair gives the impression of light bending through a curved edge.
-class MaterialButton final : public QPushButton {
+class BottomFadeEffect final : public QGraphicsEffect {
 public:
-    explicit MaterialButton(QWidget *parent) : QPushButton(parent) {
-        setMouseTracking(true);
+    explicit BottomFadeEffect(QScrollArea *area, QObject *parent = nullptr)
+        : QGraphicsEffect(parent), area_(area) {
+        auto *bar = area_->verticalScrollBar();
+        connect(bar, &QScrollBar::valueChanged, this, &BottomFadeEffect::syncViewport);
+        connect(bar, &QScrollBar::rangeChanged, this, &BottomFadeEffect::syncViewport);
     }
 
 protected:
-    void mouseMoveEvent(QMouseEvent *event) override {
-        QPushButton::mouseMoveEvent(event);
-        if (window()->property("liquid").toBool())
-            update();
+    void draw(QPainter *painter) override {
+        const auto *bar = area_->verticalScrollBar();
+        const int remaining = bar ? qMax(0, bar->maximum() - bar->value()) : 0;
+        const bool active = remaining > 0;
+        wasActive_ = active;
+        if (!active) {
+            drawSource(painter);
+            return;
+        }
+        QPoint offset;
+        const QPixmap pixmap = sourcePixmap(Qt::LogicalCoordinates, &offset, QGraphicsEffect::NoPad);
+        if (pixmap.isNull())
+            return;
+        QImage buffer = pixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        const qreal dpr = buffer.devicePixelRatio();
+        const qreal bufW = buffer.width() / dpr;
+        const qreal bufH = buffer.height() / dpr;
+        const qreal viewH = area_->viewport()->height();
+        const qreal fadeH = qMin<qreal>(44.0, qMin<qreal>(remaining * 1.5, viewH * 0.5));
+        const qreal fadeEnd = viewH - offset.y();
+        const qreal fadeStart = fadeEnd - fadeH;
+        if (fadeStart < bufH && fadeH > 0.0) {
+            QPainter bp(&buffer);
+            bp.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            QLinearGradient mask(0.0, fadeStart, 0.0, fadeEnd);
+            mask.setColorAt(0.0, QColor(0, 0, 0, 255));
+            mask.setColorAt(0.55, QColor(0, 0, 0, 140));
+            mask.setColorAt(1.0, QColor(0, 0, 0, 0));
+            bp.fillRect(QRectF(0.0, fadeStart, bufW, fadeH), mask);
+            if (fadeEnd < bufH)
+                bp.fillRect(QRectF(0.0, fadeEnd, bufW, bufH - fadeEnd), Qt::transparent);
+        }
+        painter->drawImage(offset, buffer);
     }
 
-    void paintEvent(QPaintEvent *event) override {
-        QPushButton::paintEvent(event);
-        if (!window()->property("liquid").toBool())
-            return;
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        const QRectF bounds = QRectF(rect()).adjusted(1,1,-1,-1);
-        const qreal radius = bounds.height()/2;
-        QPainterPath lens;
-        lens.addRoundedRect(bounds, radius, radius);
-        painter.setClipPath(lens);
-        const QPointF light = underMouse() ? QPointF(mapFromGlobal(QCursor::pos())) : QPointF(width()*.25, 0);
-        QRadialGradient reflection(light, width()*.72);
-        reflection.setColorAt(0, QColor(255,255,255,underMouse() ? 95 : 44));
-        reflection.setColorAt(1, QColor(255,255,255,0));
-        painter.fillPath(lens, reflection);
-        QLinearGradient rim(0,0,0,height());
-        rim.setColorAt(0, QColor(255,255,255,245));
-        rim.setColorAt(.24, QColor(255,255,255,40));
-        rim.setColorAt(.65, QColor(38,68,116,38));
-        rim.setColorAt(.90, QColor(38,68,116,68));
-        rim.setColorAt(1, QColor(255,255,255,240));
-        painter.setPen(QPen(rim, 3));
-        painter.drawPath(lens);
+private:
+    void syncViewport() {
+        const auto *bar = area_->verticalScrollBar();
+        const bool active = bar && bar->maximum() > bar->value();
+        if (active || wasActive_) {
+            area_->viewport()->update();
+            wasActive_ = active;
+        }
     }
+
+    QScrollArea *area_;
+    bool wasActive_ = false;
 };
 
 const QStringList builtinAnimations = {
@@ -219,7 +175,7 @@ QString translatedAnimationName(const QString &name) {
 // ---------------- PetPreviewWidget ----------------
 
 PetPreviewWidget::PetPreviewWidget(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(220, 220);
+    setMinimumSize(180, 148);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     timer_.setTimerType(Qt::PreciseTimer);
@@ -349,13 +305,10 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
         // Calculate aspect fit scaled size
         const qreal targetW = frameWidth_ * scale_;
         const qreal targetH = frameHeight_ * scale_;
-        qreal renderW = targetW;
-        qreal renderH = targetH;
-        if (renderW > previewBox.width() * 0.9 || renderH > previewBox.height() * 0.9) {
-            const qreal factor = qMin((previewBox.width() * 0.9) / renderW, (previewBox.height() * 0.9) / renderH);
-            renderW *= factor;
-            renderH *= factor;
-        }
+        // Leave space for enlarging the pet without clipping the preview.
+        const qreal fit = qMin(1.0, previewSize * 0.46 / qMax(targetW, targetH));
+        const qreal renderW = targetW * fit * sizeFactor_;
+        const qreal renderH = targetH * fit * sizeFactor_;
 
         const QRect targetRect(previewBox.center().x() - renderW / 2,
                                previewBox.center().y() - renderH / 2,
@@ -365,8 +318,8 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
     } else {
         // Draw fallback vector pet in preview
         const qreal bob = currentAnimation_ == "sleep" ? 0.0 : qSin(frame_ * 0.18) * 3.0;
-        const int w = qMin(previewBox.width() * 0.6, 120.0);
-        const int h = qMin(previewBox.height() * 0.6, 120.0);
+        const int w = qRound(qMin(previewSize * 0.4, 120.0) * sizeFactor_);
+        const int h = w;
         QRectF body(previewBox.center().x() - w / 2, previewBox.center().y() - h / 2 + bob, w, h);
 
         QColor fur(247, 185, 111);
@@ -446,7 +399,13 @@ void SettingsDialog::paintEvent(QPaintEvent *) {
     }
     if (!isMaximized()) {
         painter.setPen(dark_ ? QColor(255,255,255,68) : QColor(50,72,110,65));
-        painter.drawRect(rect().adjusted(0,0,-1,-1));
+        const int radius = property("cornerRadius").toInt();
+        if (radius > 0) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        } else {
+            painter.drawRect(rect().adjusted(0,0,-1,-1));
+        }
     }
 }
 
@@ -454,7 +413,6 @@ void SettingsDialog::applyStyle() {
     const auto palette = uitheme::materialPalette(uitheme::resolvePalette(uitheme::modeFromSettings()), material_);
     dark_ = palette.dark;
     setProperty("aero", material_ == uitheme::Material::Frosted);
-    setProperty("liquid", material_ == uitheme::Material::Liquid);
     if (isVisible())
         nativeBackdrop_ = uitheme::applyBackdrop(this, material_, dark_);
     update();
@@ -556,6 +514,35 @@ void SettingsDialog::setupUi() {
     animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
     animLayout->addWidget(animFpsSpin_);
     rightCol->addLayout(animLayout);
+
+    auto *sizeRow = new QHBoxLayout;
+    sizeLabel_ = new QLabel(tr("Pet size"));
+    auto *slider = new QSlider(Qt::Horizontal);
+    slider->setRange(petconfig::minSizePercent, petconfig::maxSizePercent);
+    sizePercent_ = new QSpinBox;
+    sizePercent_->setObjectName("petSizePercent");
+    sizePercent_->setRange(slider->minimum(), slider->maximum());
+    sizePercent_->setSuffix("%");
+    sizePercent_->setSingleStep(5);
+    sizePercent_->setKeyboardTracking(false);
+    resetSize_ = new QPushButton(tr("Reset size"));
+    resetSize_->setAutoDefault(false);
+    sizeRow->addWidget(sizeLabel_);
+    sizeRow->addWidget(slider, 1);
+    sizeRow->addWidget(sizePercent_);
+    sizeRow->addWidget(resetSize_);
+    rightCol->addLayout(sizeRow);
+    connect(slider, &QSlider::valueChanged, sizePercent_, &QSpinBox::setValue);
+    connect(sizePercent_, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+    connect(sizePercent_, &QSpinBox::valueChanged, this, [this](int percent) {
+        const QString id = currentSelectedPetId();
+        if (id.isEmpty()) return;
+        previewWidget_->setSizePercent(percent);
+        if (petconfig::sizePercent(id) == percent) return;
+        QSettings().setValue(petconfig::sizeKey(id), percent);
+        emit petSizeChanged(id);
+    });
+    connect(resetSize_, &QPushButton::clicked, this, [this] { sizePercent_->setValue(100); });
 
     animationFpsNoteLabel_ = new QLabel(tr("The matching live animation updates immediately; other animations use this rate when they next play."), petLibraryTab);
     animationFpsNoteLabel_->setWordWrap(true);
@@ -664,13 +651,16 @@ void SettingsDialog::setupUi() {
     agentScrollArea->setFrameShape(QFrame::NoFrame);
     agentScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     agentScrollArea->viewport()->setAutoFillBackground(false);
+    agentScrollArea->viewport()->setGraphicsEffect(new BottomFadeEffect(agentScrollArea, agentScrollArea->viewport()));
     connect(agentSearch_, &QLineEdit::textChanged, this, [this, agentScrollArea] {
         filterAgents();
         agentScrollArea->verticalScrollBar()->setValue(0);
     });
     agentGroupBox_ = new QGroupBox(tr("Agent connections"), agentScrollArea);
+    agentGroupBox_->setObjectName(QStringLiteral("agentConnectionsGroup"));
     agentGroupBox_->setAutoFillBackground(false);
     auto *groupLayout = new QVBoxLayout(agentGroupBox_);
+    groupLayout->setContentsMargins(0, 8, 4, 20);
     groupLayout->setSpacing(12);
 
     for (const AgentDefinition &agent : agentDefinitions()) {
@@ -785,6 +775,38 @@ void SettingsDialog::setupUi() {
     themeCombo_->addItem(tr("Dark"), QStringLiteral("dark"));
     uiForm->addWidget(themeCombo_, 1, 1);
 
+    materialLabel_ = new QLabel(uiGroup);
+    uiForm->addWidget(materialLabel_, 2, 0);
+    auto *materialRow = new QHBoxLayout;
+    materialRow->setContentsMargins(0, 0, 0, 0);
+    materialRow->setSpacing(6);
+    materials_ = new QButtonGroup(this);
+    const QStringList materialKeys{"solid", "frosted", "acrylic", "mica"};
+    const QString savedMaterial = QSettings().value("ui/material").toString();
+    const int selectedMaterial = materialKeys.contains(savedMaterial)
+        ? materialKeys.indexOf(savedMaterial)
+        : int(uitheme::Material::Frosted);
+    for (int i = 0; i < materialKeys.size(); ++i) {
+        auto *button = new QPushButton(uiGroup);
+        button->setObjectName("material_" + materialKeys[i]);
+        button->setProperty("materialChoice", true);
+        button->setAutoDefault(false);
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        materials_->addButton(button, i);
+        materialRow->addWidget(button);
+    }
+    materialRow->addStretch(1);
+    uiForm->addLayout(materialRow, 2, 1);
+    material_ = uitheme::Material(selectedMaterial);
+    materials_->button(selectedMaterial)->setChecked(true);
+    translateMaterials();
+    connect(materials_, &QButtonGroup::idClicked, this, [this, materialKeys](int index) {
+        material_ = uitheme::Material(index);
+        QSettings().setValue("ui/material", materialKeys[index]);
+        applyStyle();
+    });
+
 
     autoDndCheck_ = new QCheckBox(tr("Do not disturb automatically in full-screen apps (shrink to the screen edge)"), uiGroup);
     autoDndCheck_->setToolTip(tr("When a full-screen game or editor is in the foreground, the pet shrinks into a small\nbubble at the screen edge. Summon it again from the tray icon."));
@@ -867,33 +889,12 @@ void SettingsDialog::setupUi() {
     tasksLayout->addWidget(tasksTable_);
     tabWidget_->addTab(tasksTab, tr("Tasks"));
     tabWidget_->addTab(new UpdatesWidget(tabWidget_), tr("Get updates"));
+    chatSettings_ = new ChatSettings;
+    tabWidget_->addTab(chatSettings_, tr("Pet Chat"));
+    connect(chatSettings_, &ChatSettings::saved, this, &SettingsDialog::chatSettingsChanged);
     // Bottom close button
     auto *bottomLayout = new QHBoxLayout;
     bottomLayout->setSpacing(6);
-    materialLabel_ = new QLabel(this);
-    bottomLayout->addWidget(materialLabel_);
-    materials_ = new QButtonGroup(this);
-    const QStringList keys{"solid", "frosted", "liquid", "acrylic", "mica"};
-    const QString saved = QSettings().value("ui/material").toString();
-    const int selected = keys.contains(saved) ? keys.indexOf(saved) : int(uitheme::Material::Frosted);
-    for (int i = 0; i < keys.size(); ++i) {
-        auto *button = new MaterialButton(this);
-        button->setObjectName("material_" + keys[i]);
-        button->setProperty("materialChoice", true);
-        button->setAutoDefault(false);
-        button->setCheckable(true);
-        button->setCursor(Qt::PointingHandCursor);
-        materials_->addButton(button, i);
-        bottomLayout->addWidget(button);
-    }
-    material_ = uitheme::Material(selected);
-    materials_->button(selected)->setChecked(true);
-    translateMaterials();
-    connect(materials_, &QButtonGroup::idClicked, this, [this, keys](int index) {
-        material_ = uitheme::Material(index);
-        QSettings().setValue("ui/material", keys[index]);
-        applyStyle();
-    });
     bottomLayout->addStretch(1);
     btnClose_ = new QPushButton(tr("Close"), this);
     connect(btnClose_, &QPushButton::clicked, this, &QDialog::accept);
@@ -1160,6 +1161,7 @@ void SettingsDialog::refreshPetsList() {
         if (id == currentSelected || !selectedItem) selectedItem = item;
     }
     petList_->setCurrentItem(selectedItem);
+    chatSettings_->refreshPets(petList_);
     for (auto it = agentPetCombos_.begin(); it != agentPetCombos_.end(); ++it) {
         QComboBox *combo = it.value();
         const QString saved = combo->count() ? combo->currentData().toString()
@@ -1184,6 +1186,7 @@ void SettingsDialog::onPetSelected(QListWidgetItem *current, QListWidgetItem *) 
     refreshPetQuotePackStatus();
     if (!current) return;
     const QString id = current->data(Qt::UserRole).toString();
+    sizePercent_->setValue(petconfig::sizePercent(id));
     const QSignalBlocker personalityBlocker(personalityCombo_);
     personalityCombo_->setCurrentIndex(qMax(0, personalityCombo_->findData(
         QSettings().value("pets/personality/" + id, "balanced").toString())));
@@ -1433,12 +1436,12 @@ void SettingsDialog::updateAgentDiscoveryLabel() {
 }
 
 void SettingsDialog::updateAgentConnectionLabels() {
-    const uitheme::Palette palette = uitheme::resolvePalette(uitheme::modeFromSettings());
+    const uitheme::Palette palette = uitheme::materialPalette(uitheme::resolvePalette(uitheme::modeFromSettings()), material_);
     for (auto it = agentConnectionLabels_.cbegin(); it != agentConnectionLabels_.cend(); ++it) {
         const QJsonObject connection = agentConnections_.value(it.key()).toObject();
         const QString status = connection.value("status").toString();
         QString text = tr("Not connected");
-        QColor color = palette.textFaint;
+        QColor color = palette.textSecondary;
         if (status == "connected") {
             text = tr("Connected");
             color = palette.statusOk;
@@ -1609,7 +1612,7 @@ void SettingsDialog::configureAgents(const QStringList &keys) {
 
 void SettingsDialog::translateMaterials() {
     materialLabel_->setText(tr("Material"));
-    const QStringList names{tr("Solid"), tr("Frosted Glass"), tr("Liquid Glass"), tr("Acrylic"), tr("Mica")};
+    const QStringList names{tr("Solid"), tr("Frosted Glass"), tr("Acrylic"), tr("Mica")};
     for (int i = 0; i < names.size(); ++i)
         materials_->button(i)->setText(names[i]);
 }
@@ -1638,6 +1641,8 @@ void SettingsDialog::retranslateUi() {
     previewLabel_->setText(tr("Pet Animation Preview:"));
     actionPreviewLabel_->setText(tr("Action Preview:"));
     fpsLabel_->setText(tr("FPS:"));
+    sizeLabel_->setText(tr("Pet size"));
+    resetSize_->setText(tr("Reset size"));
     animFpsSpin_->setSuffix(tr(" fps"));
     animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
     animationFpsNoteLabel_->setText(tr("The matching live animation updates immediately; other animations use this rate when they next play."));
@@ -1660,6 +1665,7 @@ void SettingsDialog::retranslateUi() {
     filterAgents();
     agentGroupBox_->setTitle(tr("Agent connections"));
     tabWidget_->setTabText(4, tr("Get updates"));
+    tabWidget_->setTabText(tabWidget_->indexOf(chatSettings_), tr("Pet Chat"));
     updateAgentSetupUi();
     updateAgentConnectionLabels();
     subagentPetCheck_->setText(tr("Show a separate pet for each subagent session reported by incoming events"));
@@ -1708,6 +1714,11 @@ void SettingsDialog::changeEvent(QEvent *event) {
 }
 
 void SettingsDialog::showTasks() { tabWidget_->setCurrentIndex(3); }
+
+void SettingsDialog::showChatSettings(const QString &petId) {
+    chatSettings_->selectPet(petId);
+    tabWidget_->setCurrentWidget(chatSettings_);
+}
 
 void SettingsDialog::setTasks(const QJsonObject &state) {
     const int scroll = tasksTable_->verticalScrollBar()->value();

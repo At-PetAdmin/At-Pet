@@ -17,7 +17,7 @@ A C++17 desktop companion for Windows 10/11 on amd64 (x86-64) and ARM64, built o
 
 ## Features
 
-- Transparent, frameless, always-on-top pet windows. Drag to move; click for a greeting; double-click to enter text for the pet to say; right-click for controls. Pets can freely wander up, down, left, and right within the screen; toggle this behavior from the context menu (enabled by default and remembered). Optional gravity makes a pet fall after being dragged, carrying the momentum of the drag when it is flung; with gravity on, a pet only wanders along the floor and falls back down whenever it is lifted. A flung pet bounces off the screen edges instead of stopping dead, and it springs back up off the floor like a basketball, squashing on impact and losing height with each bounce until it settles; **Gravity strength** in General Settings scales how fast it falls (1.00 by default). Dragging, flinging, and gravity all keep the pet fully on screen.
+- Transparent, frameless, always-on-top pet windows. Drag to move; click for a greeting; double-click to chat; right-click for controls. Pets can freely wander up, down, left, and right within the screen; toggle this behavior from the context menu (enabled by default and remembered). Optional gravity makes a pet fall after being dragged, carrying the momentum of the drag when it is flung; with gravity on, a pet only wanders along the floor and falls back down whenever it is lifted. A flung pet bounces off the screen edges instead of stopping dead, and it springs back up off the floor like a basketball, squashing on impact and losing height with each bounce until it settles; **Gravity strength** in General Settings scales how fast it falls (1.00 by default). Dragging, flinging, and gravity all keep the pet fully on screen.
 - Built-in Octocat, ChatGPT, Claude, DeepSeek and Gemini sprite pets, available in Settings, the tray and the pet context menu without importing. Each of the four AI-inspired pets includes English and Chinese quotes for pokes, completion, errors, cancellation and idle time. Custom sprite-sheet animations support idle, walk, sleep, thinking, work, review, tool execution, permission requests, completion, cancellation, and errors.
 - Import, preview, switch, delete, and summon every valid pet in the library; optionally show a separate pet for each detected subagent session.
 - Watches imported `pet.json` and its folder for changes and reloads configuration/sprites without restarting.
@@ -33,6 +33,16 @@ A C++17 desktop companion for Windows 10/11 on amd64 (x86-64) and ARM64, built o
 - Animation groups: `animationGroups.rest` (for example `["idle", "sleep"]`) periodically switches a resting pet between those animations instead of always showing `idle`.
 - **Edit pet.json…** in the pet library tab opens the selected pet's configuration in a text editor, validates the JSON before saving, and hot-reloads the pet immediately.
 - System-tray controls for showing/hiding pets, importing pets, summoning the whole library, and switching between Simplified Chinese and English. The default follows the system locale; your selection is remembered.（托盘菜单支持简体中文/英语切换，默认跟随系统语言并记住选择。）
+
+## Pet chat and size
+
+1. Double-click a pet or open **Settings & Library → Pet Chat**. Enter the model ID, Base URL and API key for an OpenAI-compatible Chat Completions provider. All pets share the provider.
+2. Select each pet and enter its system prompt. A blank prompt uses the default companion with that pet's name. Click **Save chat settings**, then double-click the pet. Enter sends a message and Shift+Enter inserts a line break. The **Say something…** context menu action still displays your own text directly.
+3. In **Pet Library & Preview**, select a pet and adjust **Pet size** from 50% to 200%. The preview and matching pets update immediately. Sizes are saved per pet without changing the pet pack. **Reset size** restores 100%.
+
+A Base URL like `https://api.openai.com/v1` gets a `/chat/completions` suffix. A bare origin defaults to `/v1/chat/completions`. Full endpoint URLs work too. Remote providers require HTTPS. Loopback addresses such as `http://127.0.0.1:1234/v1` can use HTTP and an empty key. At-Pet saves provider settings using Windows DPAPI for the current user. Clear all three fields and save to remove the provider.
+
+Choose a provider you trust. Each request includes the pet's prompt and up to 12 recent successful turns from that window. Chat history stays in memory and resets when you clear or close the chat, change providers or edit that pet's prompt. Chat messages stay out of the local API's speech field.
 
 ## Crash logs
 

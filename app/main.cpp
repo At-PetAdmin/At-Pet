@@ -11,6 +11,7 @@
 #include "permissiondialog.h"
 #include "questiondialog.h"
 #include "petwindow.h"
+#include "petchat.h"
 #include "quotepack.h"
 #include "settingsdialog.h"
 
@@ -337,6 +338,24 @@ private:
             });
         });
         connect(pet, &PetWindow::chatRequested, this, [this, pet] {
+            const auto configure = [this, pet] {
+                showSettingsDialog();
+                settingsDialog_->showChatSettings(pet->petId());
+            };
+            if (!ChatProvider::load().isValid()) {
+                configure();
+                return;
+            }
+            auto *chat = pet->findChild<PetChat *>();
+            if (!chat) {
+                chat = new PetChat(pet);
+                connect(chat, &PetChat::settingsRequested, this, configure);
+            }
+            chat->showNormal();
+            chat->raise();
+            chat->activateWindow();
+        });
+        connect(pet, &PetWindow::sayRequested, this, [this, pet] {
             bool accepted = false;
             const QString text = QInputDialog::getText(pet, tr("Talk to your pet"), tr("Say something:"),
                                                        QLineEdit::Normal, {}, &accepted);
@@ -394,6 +413,15 @@ private:
             // back into the controller nor leave a stale copy on screen.
             const QSignalBlocker blocker(settingsDialog_);
             settingsDialog_->setAttribute(Qt::WA_DeleteOnClose);
+            connect(settingsDialog_, &SettingsDialog::chatSettingsChanged, this, [this] {
+                for (auto *pet : visiblePets()) {
+                    if (auto *chat = pet->findChild<PetChat *>()) chat->reloadSettings();
+                }
+            });
+            connect(settingsDialog_, &SettingsDialog::petSizeChanged, this, [this](const QString &id) {
+                for (auto *pet : visiblePets())
+                    if (pet->petId() == id) pet->refreshSize();
+            });
             connect(settingsDialog_, &SettingsDialog::personalityChanged, this, [this] {
                 for (PetWindow *pet : visiblePets()) pet->refreshPersonality();
                 applySessionAnimation();

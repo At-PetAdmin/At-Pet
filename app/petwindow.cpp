@@ -629,14 +629,40 @@ void PetWindow::slideDownBorder() {
     startSliding(true);
 }
 
-void PetWindow::applyDisplaySize() {
-    if (baseSize_.isEmpty())
-        baseSize_ = QSize(176, 176);
-    if (doNotDisturb_) {
-        resize(qMax(compactMinWidth, qRound(baseSize_.width() * compactWindowScale)),
-               qMax(compactMinHeight, qRound(baseSize_.height() * compactWindowScale)));
+void PetWindow::refreshSize() {
+    const QRect before = frameGeometry();
+    applyDisplaySize();
+    if (attachedToWindow()) {
+        positionAttachedWindow();
+    } else if (doNotDisturb_) {
+        dockToNearestEdge();
     } else {
-        resize(baseSize_);
+        // Keep the feet in place, including when resting on the floor under gravity.
+        const QPoint target = before.topLeft() + QPoint((before.width() - width()) / 2,
+                                                        before.height() - height());
+        move(boundedPosition(target, before.center()));
+        if (basketballFlying_) basketballPosition_ = pos();
+    }
+}
+
+void PetWindow::applyDisplaySize() {
+    // Keep the authored canvas and frame coordinates intact. Speech uses a fixed
+    // header so that the font stays readable even on the smallest pets.
+    const int header = spriteSheet_.isNull() ? 0 : 48;
+    displayFactor_ = petconfig::sizePercent(petId()) / 100.0;
+    if (auto *display = screen()) {
+        const QSize area = display->availableGeometry().size();
+        displayFactor_ = qMin(displayFactor_, qreal(area.width()) / baseSize_.width());
+        displayFactor_ = qMin(displayFactor_, qreal(qMax(1, area.height() - header)) /
+                                              (baseSize_.height() - header));
+    }
+    const QSize normal(qRound(baseSize_.width() * displayFactor_),
+                       header + qRound((baseSize_.height() - header) * displayFactor_));
+    if (doNotDisturb_) {
+        resize(qMax(compactMinWidth, qRound(normal.width() * compactWindowScale)),
+               qMax(compactMinHeight, qRound(normal.height() * compactWindowScale)));
+    } else {
+        resize(normal);
     }
     update();
 }
@@ -1295,7 +1321,11 @@ void PetWindow::paintEvent(QPaintEvent *) {
         paintCompact(painter);
         return;
     }
-    paintPet(painter, size());
+    painter.save();
+    painter.translate(0, height() - baseSize_.height() * displayFactor_);
+    painter.scale(displayFactor_, displayFactor_);
+    paintPet(painter, baseSize_);
+    painter.restore();
     if (!speech_.isEmpty())
         drawSpeechBubble(painter, QRect(2, 1, width() - 4, 43), speech_);
 }
@@ -1633,7 +1663,8 @@ void PetWindow::showContextMenu(const QPoint &globalPosition) {
         QAction *action = animationMenu->addAction(translatedAnimations.value(name, name));
         connect(action, &QAction::triggered, this, [this, name] { setAnimation(name); });
     }
-    menu.addAction(tr("Say something…"), this, &PetWindow::chatRequested);
+    menu.addAction(tr("Chat with pet…"), this, &PetWindow::chatRequested);
+    menu.addAction(tr("Say something…"), this, &PetWindow::sayRequested);
     menu.addAction(tr("Poke for a random line"), this, &PetWindow::petClicked);
     QMenu *libraryMenu = menu.addMenu(tr("Pet library"));
     for (const QString &id : petcatalog::ids()) {

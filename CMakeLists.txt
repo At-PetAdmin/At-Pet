@@ -3,7 +3,7 @@ project(AtPet VERSION 1.4.0 LANGUAGES CXX)
 # Human-readable version string compiled into the binary (CMake's project VERSION
 # must stay numeric; pre-release suffixes live here). The Windows resource keeps
 # using PROJECT_VERSION_* for FILEVERSION/PRODUCTVERSION.
-set(AT_PET_VERSION_STRING "1.4.0-beta-rc1" CACHE STRING "Human-readable At-Pet version string")
+set(AT_PET_VERSION_STRING "1.4.0-beta-rc2" CACHE STRING "Human-readable At-Pet version string")
 set(AT_PET_FILE_FLAGS "0x0L")
 if(AT_PET_VERSION_STRING MATCHES "-")
     set(AT_PET_FILE_FLAGS "VS_FF_PRERELEASE")
@@ -34,7 +34,13 @@ if(WIN32)
     target_link_libraries(at-pet-api PUBLIC advapi32)
 endif()
 
+set(AT_PET_CHAT_SOURCES
+    app/petchat.cpp app/petchat.h
+    app/chatsettings.cpp app/chatsettings.h
+)
+
 qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
+    ${AT_PET_CHAT_SOURCES}
     app/main.cpp
     app/crashreporter.cpp
     app/crashreporter.h
@@ -67,7 +73,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
 target_link_libraries(at-pet PRIVATE Qt6::Widgets Qt6::Network at-pet-pets at-pet-api)
 target_include_directories(at-pet PRIVATE tests)
 if(WIN32)
-    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version dwmapi)
+    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version dwmapi crypt32)
     target_sources(at-pet PRIVATE app/agentdesktop_win.cpp app/agentdesktop_win.h)
     target_link_libraries(at-pet PRIVATE advapi32 ${AT_PET_DESKTOP_LIBS})
     configure_file(
@@ -108,6 +114,7 @@ if(AT_PET_BUILD_TESTS)
     # Production sources the SettingsDialog suites need. PetController lives in app/main.cpp
     # and is not linkable on its own, so each suite drives a fake controller instead.
     set(AT_PET_TEST_SOURCES
+        ${AT_PET_CHAT_SOURCES}
         app/petlibrary.cpp app/petlibrary.h app/petconfig.h
         app/settingsdialog.cpp
         app/settingsdialog.h

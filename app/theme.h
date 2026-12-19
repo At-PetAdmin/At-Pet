@@ -9,7 +9,7 @@ class QRect;
 
 namespace uitheme {
 
-enum class Material { Solid, Frosted, Liquid, Acrylic, Mica };
+enum class Material { Solid, Frosted, Acrylic, Mica };
 bool applyBackdrop(QWidget *window, Material material, bool dark);
 void paintBackdrop(QPainter &painter, const QRect &rect, Material material, bool dark, bool native);
 
