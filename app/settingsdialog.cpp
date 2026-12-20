@@ -61,12 +61,49 @@
 #include <QVariantAnimation>
 #include <QTableWidget>
 #include <QThread>
+#include <QToolButton>
 #include <QScrollBar>
 #include <QDialogButtonBox>
 #include <QVBoxLayout>
 #include <QtMath>
 
 namespace {
+class LibraryComboBox final : public QComboBox {
+public:
+    using QComboBox::QComboBox;
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QComboBox::paintEvent(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.translate(width() - 16, height() / 2);
+        const QPointF chevron[] = {{-4, -2}, {0, 2}, {4, -2}};
+        painter.drawPolyline(chevron, 3);
+    }
+};
+
+class PreviewResetButton final : public QToolButton {
+public:
+    explicit PreviewResetButton(QWidget *parent) : QToolButton(parent) {
+        setFixedSize(30, 30);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QToolButton::paintEvent(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.translate(width() / 2., height() / 2.);
+        painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawArc(QRectF(-6, -6, 12, 12), 150 * 16, -298 * 16);
+        painter.drawPolyline(QPolygonF{{-5.5, -7}, {-5.5, -3}, {-1.5, -3}});
+    }
+};
+
 class SettingsTabs final : public QTabWidget {
 public:
     explicit SettingsTabs(QWidget *parent) : QTabWidget(parent) {
@@ -226,10 +263,7 @@ void PetPreviewWidget::setAnimationFps(int fps) {
     timer_.setInterval(qMax(30, 1000 / qBound(1, fps, 30)));
 }
 
-void PetPreviewWidget::setChrome(const QColor &cardBackground, const QColor &cardBorder,
-                                 const QColor &checkerA, const QColor &checkerB) {
-    cardColor_ = cardBackground;
-    cardBorderColor_ = cardBorder;
+void PetPreviewWidget::setCheckerColors(const QColor &checkerA, const QColor &checkerB) {
     checkerA_ = checkerA;
     checkerB_ = checkerB;
     update();
@@ -276,26 +310,24 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    // Draw checkered transparency background on the themed preview card
-    painter.setBrush(cardColor_);
-    painter.setPen(QPen(cardBorderColor_, 1));
-    painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 14, 14);
-    painter.setBrush(Qt::NoBrush);
-
-    // Checker pattern in the center
-    const int previewSize = qMin(width() - 32, height() - 32);
+    const int previewSize = qMin(width(), height()) - 16;
     const QRect previewBox((width() - previewSize) / 2, (height() - previewSize) / 2, previewSize, previewSize);
     painter.save();
-    painter.setClipRect(previewBox);
-
-    const int gridSize = 16;
-    for (int y = previewBox.top(); y < previewBox.bottom(); y += gridSize) {
-        for (int x = previewBox.left(); x < previewBox.right(); x += gridSize) {
-            bool odd = ((x / gridSize) + (y / gridSize)) % 2 == 1;
+    QPainterPath backdrop;
+    backdrop.addRoundedRect(QRectF(rect()).adjusted(0, 0, 0, 8), 8, 8);
+    painter.setClipPath(backdrop);
+    painter.setOpacity(.6);
+    constexpr int gridSize = 16;
+    for (int y = 0; y < height(); y += gridSize) {
+        for (int x = 0; x < width(); x += gridSize) {
+            const bool odd = ((x / gridSize) + (y / gridSize)) % 2 == 1;
             painter.fillRect(QRect(x, y, gridSize, gridSize), odd ? checkerB_ : checkerA_);
         }
     }
+    painter.restore();
 
+    painter.save();
+    painter.setClipRect(previewBox);
     if (!spriteSheet_.isNull() && !frames_.isEmpty()) {
         const int columns = qMax(1, spriteSheet_.width() / frameWidth_);
         const int frameIndex = frames_.at(frame_ % frames_.size());
@@ -418,14 +450,13 @@ void SettingsDialog::applyStyle() {
     update();
     const auto color = [](const QColor &c) { return c.name(QColor::HexRgb); };
 
-    previewWidget_->setChrome(palette.previewCard, palette.previewCardBorder, palette.checkerA, palette.checkerB);
+    previewWidget_->setCheckerColors(palette.checkerA, palette.checkerB);
     setStyleSheet(uitheme::settingsDialogStyle(palette, material_));
 
     installedPetsLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
     previewLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
     importStatusLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 12px; padding: 2px 4px;").arg(color(palette.statusOk)));
     quotePackStatusLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 12px;").arg(color(palette.textSecondary)));
-    animationFpsNoteLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(color(palette.textFaint)));
     agentHeaderLabel_->setStyleSheet(QStringLiteral("font-size: 13px; color: %1; margin-bottom: 8px;").arg(color(palette.textSecondary)));
     petInfoLabel_->setStyleSheet(QStringLiteral("background: %1; border: 1px solid %2; border-radius: 8px; padding: 10px; color: %3; font-size: 12px;")
                                      .arg(palette.previewCard.name(QColor::HexArgb), color(palette.border), color(palette.textSecondary)));
@@ -453,14 +484,18 @@ void SettingsDialog::setupUi() {
 
     // ---------------- TAB 1: Pet Library & Preview ----------------
     auto *petLibraryTab = new QWidget;
-    auto *petLayout = new QHBoxLayout(petLibraryTab);
+    auto *petLayout = new QGridLayout(petLibraryTab);
     petLayout->setContentsMargins(16, 16, 16, 16);
-    petLayout->setSpacing(20);
+    petLayout->setHorizontalSpacing(20);
+    petLayout->setVerticalSpacing(10);
+    petLayout->setColumnStretch(0, 2);
+    petLayout->setColumnStretch(1, 3);
 
     // Left column: Pet list and import actions
     auto *leftCol = new QVBoxLayout;
+    leftCol->setSpacing(9);
     installedPetsLabel_ = new QLabel(tr("Installed Pets:"), petLibraryTab);
-    leftCol->addWidget(installedPetsLabel_);
+    petLayout->addWidget(installedPetsLabel_, 0, 0);
 
     petList_ = new QListWidget(petLibraryTab);
     petList_->setUniformItemSizes(true);
@@ -475,6 +510,7 @@ void SettingsDialog::setupUi() {
     leftCol->addWidget(importStatusLabel_);
 
     auto *btnImportLayout = new QHBoxLayout;
+    btnImportLayout->setSpacing(9);
     btnImportFiles_ = new QPushButton(tr("Import Config + Sheet…"), petLibraryTab);
     btnImportFolder_ = new QPushButton(tr("Import Folder…"), petLibraryTab);
     btnImportLayout->addWidget(btnImportFiles_);
@@ -482,6 +518,7 @@ void SettingsDialog::setupUi() {
     leftCol->addLayout(btnImportLayout);
 
     auto *btnActionLayout = new QHBoxLayout;
+    btnActionLayout->setSpacing(9);
     btnDeletePet_ = new QPushButton(tr("Delete Pet"), petLibraryTab);
     btnDeletePet_->setObjectName("dangerBtn");
     btnEditPetJson_ = new QPushButton(tr("Edit pet.json…"), petLibraryTab);
@@ -490,51 +527,80 @@ void SettingsDialog::setupUi() {
     btnActionLayout->addWidget(btnDeletePet_);
     leftCol->addLayout(btnActionLayout);
 
-    petLayout->addLayout(leftCol, 2);
+    petLayout->addLayout(leftCol, 1, 0);
 
     // Right column: Live Preview, animation selector, details and apply
     auto *rightCol = new QVBoxLayout;
     rightCol->setSpacing(9);
-    previewLabel_ = new QLabel(tr("Pet Animation Preview:"), petLibraryTab);
-    rightCol->addWidget(previewLabel_);
+    auto *previewHeader = new QHBoxLayout;
+    previewLabel_ = new QLabel(petLibraryTab);
+    animCombo_ = new LibraryComboBox(petLibraryTab);
+    animCombo_->setObjectName("previewAnimation");
+    animCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    animCombo_->setMinimumContentsLength(12);
+    previewLabel_->setBuddy(animCombo_);
+    previewHeader->addWidget(previewLabel_, 1);
+    previewHeader->addWidget(animCombo_);
+    petLayout->addLayout(previewHeader, 0, 1);
 
-    previewWidget_ = new PetPreviewWidget(petLibraryTab);
-    rightCol->addWidget(previewWidget_, 1);
+    auto *panel = new QFrame(petLibraryTab);
+    panel->setObjectName("petPreviewPanel");
+    auto *panelLayout = new QVBoxLayout(panel);
+    panelLayout->setContentsMargins(0, 0, 0, 0);
+    panelLayout->setSpacing(0);
+    previewWidget_ = new PetPreviewWidget(panel);
+    panelLayout->addWidget(previewWidget_, 1);
+    rightCol->addWidget(panel, 1);
 
-    auto *animLayout = new QHBoxLayout;
-    actionPreviewLabel_ = new QLabel(tr("Action Preview:"), petLibraryTab);
-    animLayout->addWidget(actionPreviewLabel_);
-    animCombo_ = new QComboBox(petLibraryTab);
-    animLayout->addWidget(animCombo_, 1);
-    fpsLabel_ = new QLabel(tr("FPS:"), petLibraryTab);
-    animLayout->addWidget(fpsLabel_);
-    animFpsSpin_ = new QSpinBox(petLibraryTab);
+    auto *controls = new QGridLayout;
+    controls->setContentsMargins(16, 10, 12, 10);
+    controls->setHorizontalSpacing(12);
+    controls->setVerticalSpacing(6);
+    controls->setColumnStretch(1, 1);
+    panelLayout->addLayout(controls);
+    const auto addControl = [panel, controls](int row, QLabel *label, QSpinBox *value, QToolButton *reset) {
+        auto *slider = new QSlider(Qt::Horizontal, panel);
+        slider->setRange(value->minimum(), value->maximum());
+        slider->setCursor(Qt::PointingHandCursor);
+        label->setBuddy(slider);
+        value->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        value->setAlignment(Qt::AlignCenter);
+        value->setKeyboardTracking(false);
+        controls->addWidget(label, row, 0);
+        controls->addWidget(slider, row, 1);
+        controls->addWidget(value, row, 2);
+        controls->addWidget(reset, row, 3);
+        connect(slider, &QSlider::valueChanged, value, &QSpinBox::setValue);
+        connect(value, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+        return slider;
+    };
+
+    fpsLabel_ = new QLabel(panel);
+    animFpsSpin_ = new QSpinBox(panel);
+    animFpsSpin_->setObjectName("previewFps");
     animFpsSpin_->setRange(1, 30);
-    animFpsSpin_->setSuffix(tr(" fps"));
-    animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
-    animLayout->addWidget(animFpsSpin_);
-    rightCol->addLayout(animLayout);
+    resetFps_ = new PreviewResetButton(panel);
+    resetFps_->setObjectName("resetPreviewFps");
+    animFpsSlider_ = addControl(0, fpsLabel_, animFpsSpin_, resetFps_);
+    animFpsSlider_->setObjectName("previewFpsSlider");
+    animFpsSlider_->setPageStep(5);
+    connect(resetFps_, &QToolButton::clicked, this, [this] {
+        animFpsSpin_->setValue(previewWidget_->animationFps());
+    });
 
-    auto *sizeRow = new QHBoxLayout;
-    sizeLabel_ = new QLabel(tr("Pet size"));
-    auto *slider = new QSlider(Qt::Horizontal);
-    slider->setRange(petconfig::minSizePercent, petconfig::maxSizePercent);
-    sizePercent_ = new QSpinBox;
+    sizeLabel_ = new QLabel(panel);
+    sizePercent_ = new QSpinBox(panel);
     sizePercent_->setObjectName("petSizePercent");
-    sizePercent_->setRange(slider->minimum(), slider->maximum());
+    sizePercent_->setRange(petconfig::minSizePercent, petconfig::maxSizePercent);
     sizePercent_->setSuffix("%");
     sizePercent_->setSingleStep(5);
-    sizePercent_->setKeyboardTracking(false);
-    resetSize_ = new QPushButton(tr("Reset size"));
-    resetSize_->setAutoDefault(false);
-    sizeRow->addWidget(sizeLabel_);
-    sizeRow->addWidget(slider, 1);
-    sizeRow->addWidget(sizePercent_);
-    sizeRow->addWidget(resetSize_);
-    rightCol->addLayout(sizeRow);
-    connect(slider, &QSlider::valueChanged, sizePercent_, &QSpinBox::setValue);
-    connect(sizePercent_, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+    resetSize_ = new PreviewResetButton(panel);
+    resetSize_->setObjectName("resetPetSize");
+    auto *sizeSlider = addControl(1, sizeLabel_, sizePercent_, resetSize_);
+    sizeSlider->setObjectName("petSizeSlider");
+    resetSize_->setEnabled(false);
     connect(sizePercent_, &QSpinBox::valueChanged, this, [this](int percent) {
+        resetSize_->setEnabled(percent != 100);
         const QString id = currentSelectedPetId();
         if (id.isEmpty()) return;
         previewWidget_->setSizePercent(percent);
@@ -542,15 +608,24 @@ void SettingsDialog::setupUi() {
         QSettings().setValue(petconfig::sizeKey(id), percent);
         emit petSizeChanged(id);
     });
-    connect(resetSize_, &QPushButton::clicked, this, [this] { sizePercent_->setValue(100); });
+    connect(resetSize_, &QToolButton::clicked, this, [this] { sizePercent_->setValue(100); });
 
-    animationFpsNoteLabel_ = new QLabel(tr("The matching live animation updates immediately; other animations use this rate when they next play."), petLibraryTab);
-    animationFpsNoteLabel_->setWordWrap(true);
-    rightCol->addWidget(animationFpsNoteLabel_);
-
+    petDetails_ = new QToolButton(petLibraryTab);
+    petDetails_->setObjectName("petDetails");
+    petDetails_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    petDetails_->setCheckable(true);
+    petDetails_->setArrowType(Qt::RightArrow);
+    petDetails_->setCursor(Qt::PointingHandCursor);
+    rightCol->addWidget(petDetails_, 0, Qt::AlignLeft);
     petInfoLabel_ = new QLabel(petLibraryTab);
     petInfoLabel_->setWordWrap(true);
+    petInfoLabel_->hide();
     rightCol->addWidget(petInfoLabel_);
+    connect(petDetails_, &QToolButton::toggled, this, [this](bool expanded) {
+        petDetails_->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+        petInfoLabel_->setVisible(expanded);
+    });
+    translatePreviewControls();
 
     petQuotePackGroupBox_ = new QGroupBox(tr("Pet Quotes"), petLibraryTab);
     auto *petQuoteLayout = new QVBoxLayout(petQuotePackGroupBox_);
@@ -573,11 +648,11 @@ void SettingsDialog::setupUi() {
     btnApplyPet_ = new QPushButton(tr("Set as Current Pet"), petLibraryTab);
     btnApplyPet_->setObjectName("primaryBtn");
 
-    petLayout->addLayout(rightCol, 3);
+    petLayout->addLayout(rightCol, 1, 1);
     personalityLabel_ = new QLabel(tr("Personality:"), petLibraryTab);
     auto *personalityRow = new QHBoxLayout;
     personalityRow->addWidget(personalityLabel_);
-    personalityCombo_ = new QComboBox(petLibraryTab);
+    personalityCombo_ = new LibraryComboBox(petLibraryTab);
     personalityCombo_->setObjectName("personalityCombo");
     personalityCombo_->addItem(tr("Balanced"), "balanced");
     personalityCombo_->addItem(tr("Lively"), "lively");
@@ -1237,6 +1312,8 @@ void SettingsDialog::onAnimationSelectionChanged(const QString &animName) {
     const int fps = petconfig::savedFps(currentSelectedPetId(), animName, previewWidget_->animationFps());
     const QSignalBlocker blocker(animFpsSpin_);
     animFpsSpin_->setValue(fps);
+    animFpsSlider_->setValue(fps);
+    resetFps_->setEnabled(fps != previewWidget_->animationFps());
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
 }
@@ -1246,7 +1323,13 @@ void SettingsDialog::onAnimationFpsChanged(int fps) {
     const QString animName = animCombo_->currentData().toString();
     if (petId.isEmpty() || animName.isEmpty()) return;
     QSettings settings;
-    settings.setValue(petconfig::fpsKey(petId, animName), fps);
+    const QString key = petconfig::fpsKey(petId, animName);
+    const bool customized = fps != previewWidget_->animationFps();
+    if (customized)
+        settings.setValue(key, fps);
+    else
+        settings.remove(key);
+    resetFps_->setEnabled(customized);
     settings.sync();
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
@@ -1617,6 +1700,23 @@ void SettingsDialog::translateMaterials() {
         materials_->button(i)->setText(names[i]);
 }
 
+void SettingsDialog::translatePreviewControls() {
+    previewLabel_->setText(tr("Animation preview"));
+    fpsLabel_->setText(tr("Frame rate"));
+    sizeLabel_->setText(tr("Pet size"));
+    animFpsSpin_->setSuffix(tr(" fps"));
+    animFpsSpin_->setAccessibleName(fpsLabel_->text());
+    sizePercent_->setAccessibleName(sizeLabel_->text());
+    const auto fpsNote = tr("The matching live animation updates immediately; other animations use this rate when they next play.");
+    animFpsSlider_->setToolTip(fpsNote);
+    animFpsSpin_->setToolTip(fpsNote);
+    resetFps_->setToolTip(tr("Restore the default frame rate for this animation"));
+    resetSize_->setToolTip(tr("Reset size"));
+    resetFps_->setAccessibleName(resetFps_->toolTip());
+    resetSize_->setAccessibleName(resetSize_->toolTip());
+    petDetails_->setText(tr("Pet details"));
+}
+
 void SettingsDialog::retranslateUi() {
     translateMaterials();
     setWindowTitle(tr("At-Pet Settings & Library"));
@@ -1638,14 +1738,7 @@ void SettingsDialog::retranslateUi() {
     btnDeletePet_->setText(tr("Delete Pet"));
     btnEditPetJson_->setText(tr("Edit pet.json…"));
     btnEditPetJson_->setToolTip(tr("Edit the selected pet's configuration; changes reload instantly."));
-    previewLabel_->setText(tr("Pet Animation Preview:"));
-    actionPreviewLabel_->setText(tr("Action Preview:"));
-    fpsLabel_->setText(tr("FPS:"));
-    sizeLabel_->setText(tr("Pet size"));
-    resetSize_->setText(tr("Reset size"));
-    animFpsSpin_->setSuffix(tr(" fps"));
-    animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
-    animationFpsNoteLabel_->setText(tr("The matching live animation updates immediately; other animations use this rate when they next play."));
+    translatePreviewControls();
     btnApplyPet_->setText(tr("Set as Current Pet"));
     petQuotePackGroupBox_->setTitle(tr("Pet Quotes"));
     btnImportPetQuotePack_->setText(tr("Import pet quotes…"));

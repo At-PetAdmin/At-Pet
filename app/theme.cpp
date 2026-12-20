@@ -22,6 +22,7 @@ QString alpha(const QColor &color, int alphaValue) {
 QString expandTokens(QString text, const Palette &p) {
     const QList<QPair<QLatin1String, QString>> tokens = {
         {QLatin1String("@window@"), hex(p.window)},
+        {QLatin1String("@previewCard@"), p.previewCard.name(QColor::HexArgb)},
         {QLatin1String("@surface@"), hex(p.surface)},
         {QLatin1String("@surfaceAlt@"), hex(p.surfaceAlt)},
         {QLatin1String("@border@"), hex(p.border)},
@@ -201,6 +202,24 @@ QComboBox, QSpinBox { background: @surfaceAlt@; border: 1px solid @border@; bord
 QComboBox:hover, QSpinBox:hover { border-color: @borderStrong@; }
 QComboBox:focus, QSpinBox:focus { border-color: @accent@; }
 QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 24px; border: none; }
+QComboBox#previewAnimation::down-arrow, QComboBox#personalityCombo::down-arrow { image: none; width: 0; height: 0; }
+QComboBox#previewAnimation { min-height: 18px; padding: 5px 12px; border-radius: 6px; }
+QFrame#petPreviewPanel { background: @previewCard@; border: 1px solid @border@; border-radius: 9px; }
+QFrame#petPreviewPanel QSpinBox { padding: 4px 6px; min-width: 54px; border: 1px solid transparent; background: @surfaceAlt@; border-radius: 6px; font-weight: 600; }
+QFrame#petPreviewPanel QSpinBox:hover { border-color: @border@; }
+QFrame#petPreviewPanel QSpinBox:focus { background: @surface@; border-color: @accent@; }
+QFrame#petPreviewPanel QToolButton, QToolButton#petDetails { color: @textSecondary@; background: transparent; border: 1px solid transparent; border-radius: 6px; }
+QToolButton#petDetails { padding: 4px 6px; }
+QFrame#petPreviewPanel QToolButton:hover, QToolButton#petDetails:hover { background: @hover@; color: @accent@; }
+QFrame#petPreviewPanel QToolButton:pressed, QToolButton#petDetails:pressed { background: @pressed@; }
+QFrame#petPreviewPanel QToolButton:focus, QToolButton#petDetails:focus { border-color: @accent@; }
+QFrame#petPreviewPanel QToolButton:disabled { color: @scrollHandleHover@; }
+QFrame#petPreviewPanel QSlider { min-height: 28px; }
+QFrame#petPreviewPanel QSlider::groove:horizontal { height: 4px; border-radius: 2px; background: @scrollHandle@; }
+QFrame#petPreviewPanel QSlider::sub-page:horizontal { border-radius: 2px; background: @accent@; }
+QFrame#petPreviewPanel QSlider::handle:horizontal { width: 12px; margin: -7px 0; border: 3px solid @surface@; border-radius: 9px; background: @accent@; }
+QFrame#petPreviewPanel QSlider::handle:horizontal:hover, QFrame#petPreviewPanel QSlider::handle:horizontal:focus { background: @accentHover@; border-color: @selectionBg@; }
+QFrame#petPreviewPanel QSlider::handle:horizontal:pressed { background: @accentPressed@; }
 QComboBox QAbstractItemView { background: @surface@; border: 1px solid @border@; border-radius: 6px; color: @text@; selection-background-color: @selectionBg@; selection-color: @selectionText@; padding: 4px; outline: none; }
 QCheckBox { color: @text@; spacing: 10px; }
 QCheckBox::indicator { width: 18px; height: 18px; border-radius: 5px; border: 1px solid @borderStrong@; background: @surfaceAlt@; }

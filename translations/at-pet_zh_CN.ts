@@ -955,36 +955,30 @@ Drag to throw · Right-click to exit</source>
     <message>
         <location filename="../app/settingsdialog.cpp" line="429"/>
         <location filename="../app/settingsdialog.cpp" line="1106"/>
-        <source>Pet Animation Preview:</source>
-        <translation>桌宠动画预览：</translation>
-    </message>
-    <message>
-        <location filename="../app/settingsdialog.cpp" line="436"/>
-        <location filename="../app/settingsdialog.cpp" line="1107"/>
-        <source>Action Preview:</source>
-        <translation>动作预览：</translation>
+        <source>Animation preview</source>
+        <translation>动作预览</translation>
     </message>
     <message>
         <location filename="../app/settingsdialog.cpp" line="440"/>
         <location filename="../app/settingsdialog.cpp" line="1108"/>
-        <source>FPS:</source>
-        <translation>帧率：</translation>
+        <source>Frame rate</source>
+        <translation>播放帧率</translation>
     </message>
     <message>
-        <location filename="../app/settingsdialog.cpp" line="444"/>
-        <location filename="../app/settingsdialog.cpp" line="1109"/>
         <source> fps</source>
         <translation> 帧/秒</translation>
     </message>
     <message>
-        <location filename="../app/settingsdialog.cpp" line="445"/>
-        <location filename="../app/settingsdialog.cpp" line="1110"/>
-        <source>Playback speed for this animation</source>
-        <translation>此动画的播放速度</translation>
+        <source>Restore the default frame rate for this animation</source>
+        <translation>恢复当前动作的默认帧率</translation>
     </message>
     <message>
-        <location filename="../app/settingsdialog.cpp" line="449"/>
-        <location filename="../app/settingsdialog.cpp" line="1111"/>
+        <source>Pet details</source>
+        <translation>桌宠信息</translation>
+    </message>
+    <message>
+        <location filename="../app/settingsdialog.cpp" line="445"/>
+        <location filename="../app/settingsdialog.cpp" line="1110"/>
         <source>The matching live animation updates immediately; other animations use this rate when they next play.</source>
         <translation>正在播放的对应动画会立即更新；其他动画将在下次播放时使用此帧率。</translation>
     </message>

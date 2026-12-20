@@ -27,7 +27,9 @@ class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
+class QSlider;
 class QSpinBox;
+class QToolButton;
 class QTabWidget;
 class QTableWidget;
 
@@ -41,8 +43,7 @@ public:
     void setAnimation(const QString &animName);
     void setAnimationFps(int fps);
     void setSizePercent(int percent) { sizeFactor_ = percent / 100.0; update(); }
-    void setChrome(const QColor &cardBackground, const QColor &cardBorder,
-                   const QColor &checkerA, const QColor &checkerB);
+    void setCheckerColors(const QColor &checkerA, const QColor &checkerB);
     int animationFps() const;
     QString currentAnimation() const { return currentAnimation_; }
     QStringList availableAnimations() const;
@@ -64,8 +65,6 @@ private:
     qreal scale_ = 1.0;
     qreal sizeFactor_ = 1.0;
     QVector<int> frames_;
-    QColor cardColor_ = QColor(0xff, 0xff, 0xff);
-    QColor cardBorderColor_ = QColor(0xe4, 0xe4, 0xe4);
     QColor checkerA_ = QColor(0xf0, 0xf0, 0xf0);
     QColor checkerB_ = QColor(0xe7, 0xe7, 0xe7);
 };
@@ -149,6 +148,7 @@ private:
     void filterAgents();
     bool agentDetected(const QString &key) const;
     void updateAgentSetupUi();
+    void translatePreviewControls();
     void updatePetInfoAnimationFps();
     QString currentSelectedPetId() const;
 
@@ -166,15 +166,16 @@ private:
     QListWidget *petList_ = nullptr;
     QLabel *installedPetsLabel_ = nullptr;
     QLabel *previewLabel_ = nullptr;
-    QLabel *actionPreviewLabel_ = nullptr;
     QLabel *fpsLabel_ = nullptr;
-    QLabel *animationFpsNoteLabel_ = nullptr;
+    QSlider *animFpsSlider_ = nullptr;
+    QToolButton *resetFps_ = nullptr;
     PetPreviewWidget *previewWidget_ = nullptr;
     QComboBox *animCombo_ = nullptr;
     QSpinBox *animFpsSpin_ = nullptr;
     QLabel *sizeLabel_ = nullptr;
     QSpinBox *sizePercent_ = nullptr;
-    QPushButton *resetSize_ = nullptr;
+    QToolButton *resetSize_ = nullptr;
+    QToolButton *petDetails_ = nullptr;
     QLabel *petInfoLabel_ = nullptr;
     QLabel *importStatusLabel_ = nullptr;
     QPushButton *btnApplyPet_ = nullptr;
