@@ -3,10 +3,15 @@
 #include <QColor>
 #include <QString>
 
-// "Paper & Ink" UI theme tokens (direction A of the dashboard redesign):
-// pure neutral black/white/gray surfaces, a single ink accent, and semantic
-// status colors used only as small dots and labels. No blue-tinted darks.
+class QWidget;
+class QPainter;
+class QRect;
+
 namespace uitheme {
+
+enum class Material { Solid, Frosted, Acrylic, Mica };
+bool applyBackdrop(QWidget *window, Material material, bool dark);
+void paintBackdrop(QPainter &painter, const QRect &rect, Material material, bool dark, bool native);
 
 enum class Mode {
     System,
@@ -15,7 +20,6 @@ enum class Mode {
 };
 
 Mode modeFromSettings();
-QString modeSettingValue(Mode mode);
 
 struct Palette {
     bool dark = false;
@@ -57,7 +61,8 @@ struct Palette {
 Palette paletteFor(bool dark);
 Palette resolvePalette(Mode mode);
 
-QString settingsDialogStyle(const Palette &palette);
+Palette materialPalette(Palette palette, Material material);
+QString settingsDialogStyle(const Palette &palette, Material material = Material::Solid);
 QString permissionDialogStyle(const Palette &palette);
 
 } // namespace uitheme

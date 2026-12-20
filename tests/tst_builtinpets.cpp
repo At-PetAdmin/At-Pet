@@ -1,10 +1,15 @@
 #include "petcatalog.h"
+#include "petconfig.h"
 #include "petwindow.h"
 #include "quotepack.h"
 #include "settingsdialog.h"
 #include "testsettings.h"
 
+#include <QComboBox>
 #include <QFile>
+#include <QSlider>
+#include <QSpinBox>
+#include <QToolButton>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -76,6 +81,49 @@ private slots:
             QVERIFY(!pet.randomQuote(QuotePack::Category::Idle, "en", global).isEmpty());
         }
     }
+    void previewControls() {
+        SettingsDialog dialog;
+        auto *animation = dialog.findChild<QComboBox *>("previewAnimation");
+        auto *preview = dialog.findChild<PetPreviewWidget *>();
+        auto *rate = dialog.findChild<QSpinBox *>("previewFps");
+        auto *rateSlider = dialog.findChild<QSlider *>("previewFpsSlider");
+        auto *resetRate = dialog.findChild<QToolButton *>("resetPreviewFps");
+        auto *size = dialog.findChild<QSpinBox *>("petSizePercent");
+        auto *sizeSlider = dialog.findChild<QSlider *>("petSizeSlider");
+        auto *resetSize = dialog.findChild<QToolButton *>("resetPetSize");
+        QVERIFY(animation && preview && rate && rateSlider && resetRate && size && sizeSlider && resetSize);
+
+        const int idle = animation->findData("idle");
+        const int walk = animation->findData("walk");
+        QVERIFY(idle >= 0 && walk >= 0);
+        animation->setCurrentIndex(idle);
+        const int original = preview->animationFps();
+        const int custom = original == 30 ? 29 : original + 1;
+        QSignalSpy changes(&dialog, &SettingsDialog::animationFpsChanged);
+        rateSlider->setValue(custom);
+        QCOMPARE(rate->value(), custom);
+        animation->setCurrentIndex(walk);
+        QCOMPARE(rateSlider->value(), preview->animationFps());
+        animation->setCurrentIndex(idle);
+        QCOMPARE(rateSlider->value(), custom);
+        QCOMPARE(changes.size(), 1);
+        resetRate->click();
+        QCOMPARE(rate->value(), original);
+        QCOMPARE(rateSlider->value(), original);
+        QCOMPARE(changes.size(), 2);
+        QVERIFY(!QSettings().contains(petconfig::fpsKey(changes.first().first().toString(), "idle")));
+        QVERIFY(!resetRate->isEnabled());
+
+        size->setValue(106);
+        QCOMPARE(sizeSlider->value(), 106);
+        sizeSlider->setValue(200);
+        QCOMPARE(size->value(), 200);
+        resetSize->click();
+        QCOMPARE(size->value(), 100);
+        QCOMPARE(sizeSlider->value(), 100);
+        QVERIFY(!resetSize->isEnabled());
+    }
+
     void settingsListAndProtection() {
         SettingsDialog dialog;
         auto *list = dialog.findChild<QListWidget *>();

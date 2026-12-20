@@ -1,0 +1,4 @@
+interface:
+  display_name: "At-Pet 桌宠生成器"
+  short_description: "通过生图工具制作透明逐帧动画，生成可导入 At-Pet 的桌宠包"
+  default_prompt: "用 $at-pet-creator 制作一只戴橙色围巾的原创小浣熊桌宠，生成完整的 At-Pet 动画包。"

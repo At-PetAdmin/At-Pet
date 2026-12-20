@@ -63,11 +63,13 @@ public:
     qreal gravityScale() const;
     void reloadDefinition();
     void refreshPersonality();
+    void refreshSize();
 
 signals:
     void animationChanged(const QString &name);
     void petClicked();
     void chatRequested();
+    void sayRequested();
     void tasksRequested();
     void switchRequested(const QString &petId);
     void importRequested();
@@ -139,7 +141,7 @@ private:
     void endRest();
     void cancelRest();
     void resumeMovementAfterRest();
-    void loadSheet();
+    void refreshAnimationFps();
     void watchConfiguration();
     void useVectorFallback();
     void drawFallbackPet(QPainter &painter, const QRect &bounds);
@@ -173,6 +175,7 @@ private:
     QPoint dragOffset_;
     QPoint pressPosition_;
     QSize baseSize_ = QSize(176, 176);
+    qreal displayFactor_ = 1.0;
     QRect doNotDisturbRestoreGeometry_;
     QRect hostBounds_;
     quintptr hostWindow_ = 0;
@@ -181,7 +184,6 @@ private:
     int frame_ = 0;
     int frameWidth_ = 128;
     int frameHeight_ = 128;
-    int framesPerSecond_ = 8;
     int movementRemaining_ = 0;
     qreal gravityVelocity_ = 0.0;
     qreal gravityHorizontalVelocity_ = 0.0;

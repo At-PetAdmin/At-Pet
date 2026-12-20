@@ -1,6 +1,9 @@
 #include "agentregistry.h"
 #include "settingsdialog.h"
+#include "chatsettings.h"
+#include "settingstitlebar.h"
 #include "petcatalog.h"
+#include "petconfig.h"
 #include "petwindow.h"
 #include "quotepack.h"
 #include "theme.h"
@@ -9,6 +12,7 @@
 #include "updateswidget.h"
 
 #include <QApplication>
+#include <QButtonGroup>
 #include <QBoxLayout>
 #include <QCheckBox>
 #include <QComboBox>
@@ -19,12 +23,15 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGraphicsEffect>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
 #include <QImage>
+#include <QImageReader>
+#include <QPixmapCache>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -32,41 +39,145 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QScrollArea>
+#include <QScreen>
 #include <QSettings>
 #include <QSet>
 #include <QSharedPointer>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QSlider>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTextBrowser>
 #include <QTabWidget>
+#include <QTabBar>
+#include <QVariantAnimation>
 #include <QTableWidget>
 #include <QThread>
+#include <QToolButton>
 #include <QScrollBar>
 #include <QDialogButtonBox>
 #include <QVBoxLayout>
-#include <QUrl>
 #include <QtMath>
 
 namespace {
-QString petLibraryPath() {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("pets");
-}
+class LibraryComboBox final : public QComboBox {
+public:
+    using QComboBox::QComboBox;
 
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QComboBox::paintEvent(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.translate(width() - 16, height() / 2);
+        const QPointF chevron[] = {{-4, -2}, {0, 2}, {4, -2}};
+        painter.drawPolyline(chevron, 3);
+    }
+};
 
-QString animationFpsKey(const QString &petId, const QString &animation) {
-    return QStringLiteral("animationFps/%1/%2")
-        .arg(QString::fromLatin1(QUrl::toPercentEncoding(petId)),
-             QString::fromLatin1(QUrl::toPercentEncoding(animation)));
-}
+class PreviewResetButton final : public QToolButton {
+public:
+    explicit PreviewResetButton(QWidget *parent) : QToolButton(parent) {
+        setFixedSize(30, 30);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QToolButton::paintEvent(event);
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.translate(width() / 2., height() / 2.);
+        painter.setPen(QPen(palette().color(QPalette::ButtonText), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawArc(QRectF(-6, -6, 12, 12), 150 * 16, -298 * 16);
+        painter.drawPolyline(QPolygonF{{-5.5, -7}, {-5.5, -3}, {-1.5, -3}});
+    }
+};
+
+class SettingsTabs final : public QTabWidget {
+public:
+    explicit SettingsTabs(QWidget *parent) : QTabWidget(parent) {
+        tabBar()->setDrawBase(false);
+        connect(this, &QTabWidget::currentChanged, this, [this] { updateGeometry(); });
+    }
+
+    QSize minimumSizeHint() const override {
+        // A tall library or agent page must not push the chat save button off-screen.
+        if (auto *chat = qobject_cast<ChatSettings *>(currentWidget())) {
+            return chat->minimumSizeHint() + QSize(8, tabBar()->sizeHint().height() + 8);
+        }
+        return QTabWidget::minimumSizeHint();
+    }
+};
+
+class BottomFadeEffect final : public QGraphicsEffect {
+public:
+    explicit BottomFadeEffect(QScrollArea *area, QObject *parent = nullptr)
+        : QGraphicsEffect(parent), area_(area) {
+        auto *bar = area_->verticalScrollBar();
+        connect(bar, &QScrollBar::valueChanged, this, &BottomFadeEffect::syncViewport);
+        connect(bar, &QScrollBar::rangeChanged, this, &BottomFadeEffect::syncViewport);
+    }
+
+protected:
+    void draw(QPainter *painter) override {
+        const auto *bar = area_->verticalScrollBar();
+        const int remaining = bar ? qMax(0, bar->maximum() - bar->value()) : 0;
+        const bool active = remaining > 0;
+        wasActive_ = active;
+        if (!active) {
+            drawSource(painter);
+            return;
+        }
+        QPoint offset;
+        const QPixmap pixmap = sourcePixmap(Qt::LogicalCoordinates, &offset, QGraphicsEffect::NoPad);
+        if (pixmap.isNull())
+            return;
+        QImage buffer = pixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        const qreal dpr = buffer.devicePixelRatio();
+        const qreal bufW = buffer.width() / dpr;
+        const qreal bufH = buffer.height() / dpr;
+        const qreal viewH = area_->viewport()->height();
+        const qreal fadeH = qMin<qreal>(44.0, qMin<qreal>(remaining * 1.5, viewH * 0.5));
+        const qreal fadeEnd = viewH - offset.y();
+        const qreal fadeStart = fadeEnd - fadeH;
+        if (fadeStart < bufH && fadeH > 0.0) {
+            QPainter bp(&buffer);
+            bp.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            QLinearGradient mask(0.0, fadeStart, 0.0, fadeEnd);
+            mask.setColorAt(0.0, QColor(0, 0, 0, 255));
+            mask.setColorAt(0.55, QColor(0, 0, 0, 140));
+            mask.setColorAt(1.0, QColor(0, 0, 0, 0));
+            bp.fillRect(QRectF(0.0, fadeStart, bufW, fadeH), mask);
+            if (fadeEnd < bufH)
+                bp.fillRect(QRectF(0.0, fadeEnd, bufW, bufH - fadeEnd), Qt::transparent);
+        }
+        painter->drawImage(offset, buffer);
+    }
+
+private:
+    void syncViewport() {
+        const auto *bar = area_->verticalScrollBar();
+        const bool active = bar && bar->maximum() > bar->value();
+        if (active || wasActive_) {
+            area_->viewport()->update();
+            wasActive_ = active;
+        }
+    }
+
+    QScrollArea *area_;
+    bool wasActive_ = false;
+};
 
 const QStringList builtinAnimations = {
     QStringLiteral("idle"), QStringLiteral("walk"), QStringLiteral("sleep"),
@@ -96,31 +207,12 @@ QString translatedAnimationName(const QString &name) {
     return name;
 }
 
-bool copyDirRecursive(const QString &sourcePath, const QString &destinationPath) {
-    QDir source(sourcePath);
-    if (!source.exists() || !QDir().mkpath(destinationPath))
-        return false;
-    const QFileInfoList entries = source.entryInfoList(
-        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
-        QDir::Name | QDir::DirsFirst);
-    for (const QFileInfo &entry : entries) {
-        if (entry.isSymLink()) continue;
-        const QString destination = QDir(destinationPath).filePath(entry.fileName());
-        if (entry.isDir()) {
-            if (!copyDirRecursive(entry.absoluteFilePath(), destination))
-                return false;
-        } else if (!QFile::copy(entry.absoluteFilePath(), destination)) {
-            return false;
-        }
-    }
-    return true;
-}
 }
 
 // ---------------- PetPreviewWidget ----------------
 
 PetPreviewWidget::PetPreviewWidget(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(220, 220);
+    setMinimumSize(180, 148);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     timer_.setTimerType(Qt::PreciseTimer);
@@ -130,40 +222,21 @@ PetPreviewWidget::PetPreviewWidget(QWidget *parent) : QWidget(parent) {
 
 void PetPreviewWidget::setPetDefinition(const QJsonObject &definition, const QString &spriteSheetPath) {
     definition_ = definition;
-    spriteSheetPath_ = spriteSheetPath;
-    if (!spriteSheetPath_.isEmpty() && QFile::exists(spriteSheetPath_)) {
-        spriteSheet_ = QImage(spriteSheetPath_);
-    } else {
-        spriteSheet_ = QImage();
-    }
-
-    const QJsonValue cell = definition_.value("cell");
-    int configuredWidth = definition_.value("frameWidth").toInt();
-    int configuredHeight = definition_.value("frameHeight").toInt();
-    if (cell.isArray() && cell.toArray().size() >= 2) {
-        if (configuredWidth <= 0) configuredWidth = cell.toArray().at(0).toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cell.toArray().at(1).toInt(128);
-    } else if (cell.isObject()) {
-        const QJsonObject cellObject = cell.toObject();
-        if (configuredWidth <= 0) configuredWidth = cellObject.value("width").toInt(128);
-        if (configuredHeight <= 0) configuredHeight = cellObject.value("height").toInt(128);
-    }
-    frameWidth_ = qBound(1, configuredWidth > 0 ? configuredWidth : 128, 4096);
-    frameHeight_ = qBound(1, configuredHeight > 0 ? configuredHeight : 128, 4096);
-    fps_ = qBound(1, definition_.value("fps").toInt(8), 30);
-    const double defaultScale = cell.isUndefined() ? 4.0 : 1.0;
-    scale_ = qBound(0.25, definition_.value("scale").toDouble(defaultScale), 8.0);
+    spriteSheet_ = spriteSheetPath.isEmpty() ? QImage() : QImage(spriteSheetPath);
+    const QSize frame = petconfig::frameSize(definition_).boundedTo({4096, 4096});
+    frameWidth_ = frame.width();
+    frameHeight_ = frame.height();
+    scale_ = petconfig::scale(definition_);
 
     const QString defAnim = definition_.value("defaultAnimation").toString();
-    if (!defAnim.isEmpty() && availableAnimations().contains(defAnim)) {
+    const auto animations = availableAnimations();
+    if (!defAnim.isEmpty() && animations.contains(defAnim)) {
         currentAnimation_ = defAnim;
-    } else if (!availableAnimations().contains(currentAnimation_)) {
+    } else if (!animations.contains(currentAnimation_)) {
         currentAnimation_ = QStringLiteral("idle");
     }
 
-    const QJsonObject animation = definition_.value("animations").toObject().value(currentAnimation_).toObject();
-    const int animationFps = qBound(1, animation.value("fps").toInt(fps_), 30);
-    timer_.setInterval(qMax(30, 1000 / animationFps));
+    setAnimationFps(animationFps());
     frame_ = 0;
     updateFrames();
     update();
@@ -181,9 +254,7 @@ void PetPreviewWidget::setAnimation(const QString &animName) {
     if (currentAnimation_ == animName) return;
     currentAnimation_ = animName;
     frame_ = 0;
-    const QJsonObject animation = definition_.value("animations").toObject().value(animName).toObject();
-    const int fps = qBound(1, animation.value("fps").toInt(definition_.value("fps").toInt(8)), 30);
-    timer_.setInterval(qMax(30, 1000 / fps));
+    setAnimationFps(animationFps());
     updateFrames();
     update();
 }
@@ -192,18 +263,14 @@ void PetPreviewWidget::setAnimationFps(int fps) {
     timer_.setInterval(qMax(30, 1000 / qBound(1, fps, 30)));
 }
 
-void PetPreviewWidget::setChrome(const QColor &cardBackground, const QColor &cardBorder,
-                                 const QColor &checkerA, const QColor &checkerB) {
-    cardColor_ = cardBackground;
-    cardBorderColor_ = cardBorder;
+void PetPreviewWidget::setCheckerColors(const QColor &checkerA, const QColor &checkerB) {
     checkerA_ = checkerA;
     checkerB_ = checkerB;
     update();
 }
 
 int PetPreviewWidget::animationFps() const {
-    const QJsonObject animation = definition_.value("animations").toObject().value(currentAnimation_).toObject();
-    return qBound(1, animation.value("fps").toInt(definition_.value("fps").toInt(8)), 30);
+    return petconfig::defaultFps(definition_, currentAnimation_);
 }
 
 void PetPreviewWidget::updateFrames() {
@@ -243,25 +310,24 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    // Draw checkered transparency background on the themed preview card
-    painter.fillRect(rect(), cardColor_);
-    painter.setPen(QPen(cardBorderColor_, 1));
-    painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 8, 8);
-
-    // Checker pattern in the center
-    const int previewSize = qMin(width() - 32, height() - 32);
+    const int previewSize = qMin(width(), height()) - 16;
     const QRect previewBox((width() - previewSize) / 2, (height() - previewSize) / 2, previewSize, previewSize);
     painter.save();
-    painter.setClipRect(previewBox);
-
-    const int gridSize = 16;
-    for (int y = previewBox.top(); y < previewBox.bottom(); y += gridSize) {
-        for (int x = previewBox.left(); x < previewBox.right(); x += gridSize) {
-            bool odd = ((x / gridSize) + (y / gridSize)) % 2 == 1;
+    QPainterPath backdrop;
+    backdrop.addRoundedRect(QRectF(rect()).adjusted(0, 0, 0, 8), 8, 8);
+    painter.setClipPath(backdrop);
+    painter.setOpacity(.6);
+    constexpr int gridSize = 16;
+    for (int y = 0; y < height(); y += gridSize) {
+        for (int x = 0; x < width(); x += gridSize) {
+            const bool odd = ((x / gridSize) + (y / gridSize)) % 2 == 1;
             painter.fillRect(QRect(x, y, gridSize, gridSize), odd ? checkerB_ : checkerA_);
         }
     }
+    painter.restore();
 
+    painter.save();
+    painter.setClipRect(previewBox);
     if (!spriteSheet_.isNull() && !frames_.isEmpty()) {
         const int columns = qMax(1, spriteSheet_.width() / frameWidth_);
         const int frameIndex = frames_.at(frame_ % frames_.size());
@@ -271,13 +337,10 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
         // Calculate aspect fit scaled size
         const qreal targetW = frameWidth_ * scale_;
         const qreal targetH = frameHeight_ * scale_;
-        qreal renderW = targetW;
-        qreal renderH = targetH;
-        if (renderW > previewBox.width() * 0.9 || renderH > previewBox.height() * 0.9) {
-            const qreal factor = qMin((previewBox.width() * 0.9) / renderW, (previewBox.height() * 0.9) / renderH);
-            renderW *= factor;
-            renderH *= factor;
-        }
+        // Leave space for enlarging the pet without clipping the preview.
+        const qreal fit = qMin(1.0, previewSize * 0.46 / qMax(targetW, targetH));
+        const qreal renderW = targetW * fit * sizeFactor_;
+        const qreal renderH = targetH * fit * sizeFactor_;
 
         const QRect targetRect(previewBox.center().x() - renderW / 2,
                                previewBox.center().y() - renderH / 2,
@@ -287,8 +350,8 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
     } else {
         // Draw fallback vector pet in preview
         const qreal bob = currentAnimation_ == "sleep" ? 0.0 : qSin(frame_ * 0.18) * 3.0;
-        const int w = qMin(previewBox.width() * 0.6, 120.0);
-        const int h = qMin(previewBox.height() * 0.6, 120.0);
+        const int w = qRound(qMin(previewSize * 0.4, 120.0) * sizeFactor_);
+        const int h = w;
         QRectF body(previewBox.center().x() - w / 2, previewBox.center().y() - h / 2 + bob, w, h);
 
         QColor fur(247, 185, 111);
@@ -331,9 +394,10 @@ void PetPreviewWidget::paintEvent(QPaintEvent *) {
 
 SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Result()> scanAgents)
     : QDialog(parent), scanAgents_(std::move(scanAgents)) {
-    setWindowFlag(Qt::WindowMinimizeButtonHint, true);
+    setWindowFlags(windowFlags() | Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setWindowTitle(tr("At-Pet Settings & Library"));
-    resize(900, 720);
+    setAttribute(Qt::WA_TranslucentBackground);
+    resize(QSize(960, 896).boundedTo(screen()->availableGeometry().size() - QSize(48, 48)));
     setupUi();
     applyStyle();
     loadSettings();
@@ -342,23 +406,60 @@ SettingsDialog::SettingsDialog(QWidget *parent, std::function<agentdiscovery::Re
     updateAgentDiscoveryLabel();
     refreshPetsList();
     refreshQuotePackStatus();
+    petList_->setFocus(Qt::OtherFocusReason);
+}
+
+void SettingsDialog::showEvent(QShowEvent *event) {
+    QDialog::showEvent(event);
+    nativeBackdrop_ = uitheme::applyBackdrop(this, material_, dark_);
+}
+
+void SettingsDialog::paintEvent(QPaintEvent *) {
+    QPainter painter(this);
+    painter.save();
+    uitheme::paintBackdrop(painter, rect(), material_, dark_, nativeBackdrop_);
+    painter.restore();
+    if (material_ == uitheme::Material::Mica && !nativeBackdrop_) {
+        const auto colors = property("micaTint").value<QImage>();
+        if (!colors.isNull()) {
+            painter.save();
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            painter.setOpacity(dark_ ? .10 : .14);
+            painter.drawImage(rect(), colors);
+            painter.restore();
+        }
+    }
+    if (!isMaximized()) {
+        painter.setPen(dark_ ? QColor(255,255,255,68) : QColor(50,72,110,65));
+        const int radius = property("cornerRadius").toInt();
+        if (radius > 0) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        } else {
+            painter.drawRect(rect().adjusted(0,0,-1,-1));
+        }
+    }
 }
 
 void SettingsDialog::applyStyle() {
-    const uitheme::Palette palette = uitheme::resolvePalette(uitheme::modeFromSettings());
+    const auto palette = uitheme::materialPalette(uitheme::resolvePalette(uitheme::modeFromSettings()), material_);
+    dark_ = palette.dark;
+    setProperty("aero", material_ == uitheme::Material::Frosted);
+    if (isVisible())
+        nativeBackdrop_ = uitheme::applyBackdrop(this, material_, dark_);
+    update();
     const auto color = [](const QColor &c) { return c.name(QColor::HexRgb); };
 
-    previewWidget_->setChrome(palette.previewCard, palette.previewCardBorder, palette.checkerA, palette.checkerB);
-    setStyleSheet(uitheme::settingsDialogStyle(palette));
+    previewWidget_->setCheckerColors(palette.checkerA, palette.checkerB);
+    setStyleSheet(uitheme::settingsDialogStyle(palette, material_));
 
     installedPetsLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
     previewLabel_->setStyleSheet(QStringLiteral("font-weight: 600; font-size: 14px; color: %1;").arg(color(palette.text)));
     importStatusLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 12px; padding: 2px 4px;").arg(color(palette.statusOk)));
     quotePackStatusLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 12px;").arg(color(palette.textSecondary)));
-    animationFpsNoteLabel_->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(color(palette.textFaint)));
     agentHeaderLabel_->setStyleSheet(QStringLiteral("font-size: 13px; color: %1; margin-bottom: 8px;").arg(color(palette.textSecondary)));
     petInfoLabel_->setStyleSheet(QStringLiteral("background: %1; border: 1px solid %2; border-radius: 8px; padding: 10px; color: %3; font-size: 12px;")
-                                     .arg(color(palette.surfaceAlt), color(palette.border), color(palette.textSecondary)));
+                                     .arg(palette.previewCard.name(QColor::HexArgb), color(palette.border), color(palette.textSecondary)));
     for (QLabel *label : agentDescriptionLabels_)
         label->setStyleSheet(QStringLiteral("color: %1; font-size: 11px;").arg(color(palette.textFaint)));
     updateAgentConnectionLabels();
@@ -366,25 +467,39 @@ void SettingsDialog::applyStyle() {
 
 void SettingsDialog::setupUi() {
     auto *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(18, 18, 18, 18);
+    mainLayout->setContentsMargins(18, 9, 18, 14);
     mainLayout->setSpacing(12);
+    titleBar_ = new SettingsTitleBar(this);
+    mainLayout->addWidget(titleBar_);
+    translateCaption();
 
-    tabWidget_ = new QTabWidget(this);
-    mainLayout->addWidget(tabWidget_);
+    tabWidget_ = new SettingsTabs(this);
+    auto *pages = new QScrollArea(this);
+    pages->setCursor(Qt::ArrowCursor);
+    pages->setWidgetResizable(true);
+    pages->setWidget(tabWidget_);
+    pages->setAutoFillBackground(false);
+    pages->viewport()->setAutoFillBackground(false);
+    mainLayout->addWidget(pages);
 
     // ---------------- TAB 1: Pet Library & Preview ----------------
     auto *petLibraryTab = new QWidget;
-    auto *petLayout = new QHBoxLayout(petLibraryTab);
+    auto *petLayout = new QGridLayout(petLibraryTab);
     petLayout->setContentsMargins(16, 16, 16, 16);
-    petLayout->setSpacing(20);
+    petLayout->setHorizontalSpacing(20);
+    petLayout->setVerticalSpacing(10);
+    petLayout->setColumnStretch(0, 2);
+    petLayout->setColumnStretch(1, 3);
 
     // Left column: Pet list and import actions
     auto *leftCol = new QVBoxLayout;
+    leftCol->setSpacing(9);
     installedPetsLabel_ = new QLabel(tr("Installed Pets:"), petLibraryTab);
-    leftCol->addWidget(installedPetsLabel_);
+    petLayout->addWidget(installedPetsLabel_, 0, 0);
 
     petList_ = new QListWidget(petLibraryTab);
     petList_->setUniformItemSizes(true);
+    petList_->setIconSize(QSize(42, 42));
     petList_->setSpacing(3);
     petList_->setToolTip(tr("Each entry shows the pet name and its library folder ID."));
     leftCol->addWidget(petList_);
@@ -395,6 +510,7 @@ void SettingsDialog::setupUi() {
     leftCol->addWidget(importStatusLabel_);
 
     auto *btnImportLayout = new QHBoxLayout;
+    btnImportLayout->setSpacing(9);
     btnImportFiles_ = new QPushButton(tr("Import Config + Sheet…"), petLibraryTab);
     btnImportFolder_ = new QPushButton(tr("Import Folder…"), petLibraryTab);
     btnImportLayout->addWidget(btnImportFiles_);
@@ -402,6 +518,7 @@ void SettingsDialog::setupUi() {
     leftCol->addLayout(btnImportLayout);
 
     auto *btnActionLayout = new QHBoxLayout;
+    btnActionLayout->setSpacing(9);
     btnDeletePet_ = new QPushButton(tr("Delete Pet"), petLibraryTab);
     btnDeletePet_->setObjectName("dangerBtn");
     btnEditPetJson_ = new QPushButton(tr("Edit pet.json…"), petLibraryTab);
@@ -410,37 +527,105 @@ void SettingsDialog::setupUi() {
     btnActionLayout->addWidget(btnDeletePet_);
     leftCol->addLayout(btnActionLayout);
 
-    petLayout->addLayout(leftCol, 2);
+    petLayout->addLayout(leftCol, 1, 0);
 
     // Right column: Live Preview, animation selector, details and apply
     auto *rightCol = new QVBoxLayout;
-    previewLabel_ = new QLabel(tr("Pet Animation Preview:"), petLibraryTab);
-    rightCol->addWidget(previewLabel_);
+    rightCol->setSpacing(9);
+    auto *previewHeader = new QHBoxLayout;
+    previewLabel_ = new QLabel(petLibraryTab);
+    animCombo_ = new LibraryComboBox(petLibraryTab);
+    animCombo_->setObjectName("previewAnimation");
+    animCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    animCombo_->setMinimumContentsLength(12);
+    previewLabel_->setBuddy(animCombo_);
+    previewHeader->addWidget(previewLabel_, 1);
+    previewHeader->addWidget(animCombo_);
+    petLayout->addLayout(previewHeader, 0, 1);
 
-    previewWidget_ = new PetPreviewWidget(petLibraryTab);
-    rightCol->addWidget(previewWidget_, 1);
+    auto *panel = new QFrame(petLibraryTab);
+    panel->setObjectName("petPreviewPanel");
+    auto *panelLayout = new QVBoxLayout(panel);
+    panelLayout->setContentsMargins(0, 0, 0, 0);
+    panelLayout->setSpacing(0);
+    previewWidget_ = new PetPreviewWidget(panel);
+    panelLayout->addWidget(previewWidget_, 1);
+    rightCol->addWidget(panel, 1);
 
-    auto *animLayout = new QHBoxLayout;
-    actionPreviewLabel_ = new QLabel(tr("Action Preview:"), petLibraryTab);
-    animLayout->addWidget(actionPreviewLabel_);
-    animCombo_ = new QComboBox(petLibraryTab);
-    animLayout->addWidget(animCombo_, 1);
-    fpsLabel_ = new QLabel(tr("FPS:"), petLibraryTab);
-    animLayout->addWidget(fpsLabel_);
-    animFpsSpin_ = new QSpinBox(petLibraryTab);
+    auto *controls = new QGridLayout;
+    controls->setContentsMargins(16, 10, 12, 10);
+    controls->setHorizontalSpacing(12);
+    controls->setVerticalSpacing(6);
+    controls->setColumnStretch(1, 1);
+    panelLayout->addLayout(controls);
+    const auto addControl = [panel, controls](int row, QLabel *label, QSpinBox *value, QToolButton *reset) {
+        auto *slider = new QSlider(Qt::Horizontal, panel);
+        slider->setRange(value->minimum(), value->maximum());
+        slider->setCursor(Qt::PointingHandCursor);
+        label->setBuddy(slider);
+        value->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        value->setAlignment(Qt::AlignCenter);
+        value->setKeyboardTracking(false);
+        controls->addWidget(label, row, 0);
+        controls->addWidget(slider, row, 1);
+        controls->addWidget(value, row, 2);
+        controls->addWidget(reset, row, 3);
+        connect(slider, &QSlider::valueChanged, value, &QSpinBox::setValue);
+        connect(value, &QSpinBox::valueChanged, slider, &QSlider::setValue);
+        return slider;
+    };
+
+    fpsLabel_ = new QLabel(panel);
+    animFpsSpin_ = new QSpinBox(panel);
+    animFpsSpin_->setObjectName("previewFps");
     animFpsSpin_->setRange(1, 30);
-    animFpsSpin_->setSuffix(tr(" fps"));
-    animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
-    animLayout->addWidget(animFpsSpin_);
-    rightCol->addLayout(animLayout);
+    resetFps_ = new PreviewResetButton(panel);
+    resetFps_->setObjectName("resetPreviewFps");
+    animFpsSlider_ = addControl(0, fpsLabel_, animFpsSpin_, resetFps_);
+    animFpsSlider_->setObjectName("previewFpsSlider");
+    animFpsSlider_->setPageStep(5);
+    connect(resetFps_, &QToolButton::clicked, this, [this] {
+        animFpsSpin_->setValue(previewWidget_->animationFps());
+    });
 
-    animationFpsNoteLabel_ = new QLabel(tr("The matching live animation updates immediately; other animations use this rate when they next play."), petLibraryTab);
-    animationFpsNoteLabel_->setWordWrap(true);
-    rightCol->addWidget(animationFpsNoteLabel_);
+    sizeLabel_ = new QLabel(panel);
+    sizePercent_ = new QSpinBox(panel);
+    sizePercent_->setObjectName("petSizePercent");
+    sizePercent_->setRange(petconfig::minSizePercent, petconfig::maxSizePercent);
+    sizePercent_->setSuffix("%");
+    sizePercent_->setSingleStep(5);
+    resetSize_ = new PreviewResetButton(panel);
+    resetSize_->setObjectName("resetPetSize");
+    auto *sizeSlider = addControl(1, sizeLabel_, sizePercent_, resetSize_);
+    sizeSlider->setObjectName("petSizeSlider");
+    resetSize_->setEnabled(false);
+    connect(sizePercent_, &QSpinBox::valueChanged, this, [this](int percent) {
+        resetSize_->setEnabled(percent != 100);
+        const QString id = currentSelectedPetId();
+        if (id.isEmpty()) return;
+        previewWidget_->setSizePercent(percent);
+        if (petconfig::sizePercent(id) == percent) return;
+        QSettings().setValue(petconfig::sizeKey(id), percent);
+        emit petSizeChanged(id);
+    });
+    connect(resetSize_, &QToolButton::clicked, this, [this] { sizePercent_->setValue(100); });
 
+    petDetails_ = new QToolButton(petLibraryTab);
+    petDetails_->setObjectName("petDetails");
+    petDetails_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    petDetails_->setCheckable(true);
+    petDetails_->setArrowType(Qt::RightArrow);
+    petDetails_->setCursor(Qt::PointingHandCursor);
+    rightCol->addWidget(petDetails_, 0, Qt::AlignLeft);
     petInfoLabel_ = new QLabel(petLibraryTab);
     petInfoLabel_->setWordWrap(true);
+    petInfoLabel_->hide();
     rightCol->addWidget(petInfoLabel_);
+    connect(petDetails_, &QToolButton::toggled, this, [this](bool expanded) {
+        petDetails_->setArrowType(expanded ? Qt::DownArrow : Qt::RightArrow);
+        petInfoLabel_->setVisible(expanded);
+    });
+    translatePreviewControls();
 
     petQuotePackGroupBox_ = new QGroupBox(tr("Pet Quotes"), petLibraryTab);
     auto *petQuoteLayout = new QVBoxLayout(petQuotePackGroupBox_);
@@ -462,23 +647,25 @@ void SettingsDialog::setupUi() {
 
     btnApplyPet_ = new QPushButton(tr("Set as Current Pet"), petLibraryTab);
     btnApplyPet_->setObjectName("primaryBtn");
-    rightCol->addWidget(btnApplyPet_);
 
-    petLayout->addLayout(rightCol, 3);
+    petLayout->addLayout(rightCol, 1, 1);
     personalityLabel_ = new QLabel(tr("Personality:"), petLibraryTab);
-    rightCol->addWidget(personalityLabel_);
-    personalityCombo_ = new QComboBox(petLibraryTab);
+    auto *personalityRow = new QHBoxLayout;
+    personalityRow->addWidget(personalityLabel_);
+    personalityCombo_ = new LibraryComboBox(petLibraryTab);
     personalityCombo_->setObjectName("personalityCombo");
     personalityCombo_->addItem(tr("Balanced"), "balanced");
     personalityCombo_->addItem(tr("Lively"), "lively");
     personalityCombo_->addItem(tr("Quiet"), "quiet");
     personalityCombo_->addItem(tr("Focused"), "focused");
-    rightCol->addWidget(personalityCombo_);
+    personalityRow->addWidget(personalityCombo_, 1);
+    rightCol->addLayout(personalityRow);
+    rightCol->addWidget(btnApplyPet_);
     connect(personalityCombo_, QOverload<int>::of(&QComboBox::activated), this, [this] {
         const QString id = currentSelectedPetId();
         if (id.isEmpty()) return;
         QSettings().setValue("pets/personality/" + id, personalityCombo_->currentData());
-        emit companionSettingsChanged();
+        emit personalityChanged();
     });
     tabWidget_->addTab(petLibraryTab, tr("Pet Library & Preview"));
 
@@ -539,13 +726,16 @@ void SettingsDialog::setupUi() {
     agentScrollArea->setFrameShape(QFrame::NoFrame);
     agentScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     agentScrollArea->viewport()->setAutoFillBackground(false);
+    agentScrollArea->viewport()->setGraphicsEffect(new BottomFadeEffect(agentScrollArea, agentScrollArea->viewport()));
     connect(agentSearch_, &QLineEdit::textChanged, this, [this, agentScrollArea] {
         filterAgents();
         agentScrollArea->verticalScrollBar()->setValue(0);
     });
     agentGroupBox_ = new QGroupBox(tr("Agent connections"), agentScrollArea);
+    agentGroupBox_->setObjectName(QStringLiteral("agentConnectionsGroup"));
     agentGroupBox_->setAutoFillBackground(false);
     auto *groupLayout = new QVBoxLayout(agentGroupBox_);
+    groupLayout->setContentsMargins(0, 8, 4, 20);
     groupLayout->setSpacing(12);
 
     for (const AgentDefinition &agent : agentDefinitions()) {
@@ -660,6 +850,38 @@ void SettingsDialog::setupUi() {
     themeCombo_->addItem(tr("Dark"), QStringLiteral("dark"));
     uiForm->addWidget(themeCombo_, 1, 1);
 
+    materialLabel_ = new QLabel(uiGroup);
+    uiForm->addWidget(materialLabel_, 2, 0);
+    auto *materialRow = new QHBoxLayout;
+    materialRow->setContentsMargins(0, 0, 0, 0);
+    materialRow->setSpacing(6);
+    materials_ = new QButtonGroup(this);
+    const QStringList materialKeys{"solid", "frosted", "acrylic", "mica"};
+    const QString savedMaterial = QSettings().value("ui/material").toString();
+    const int selectedMaterial = materialKeys.contains(savedMaterial)
+        ? materialKeys.indexOf(savedMaterial)
+        : int(uitheme::Material::Frosted);
+    for (int i = 0; i < materialKeys.size(); ++i) {
+        auto *button = new QPushButton(uiGroup);
+        button->setObjectName("material_" + materialKeys[i]);
+        button->setProperty("materialChoice", true);
+        button->setAutoDefault(false);
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        materials_->addButton(button, i);
+        materialRow->addWidget(button);
+    }
+    materialRow->addStretch(1);
+    uiForm->addLayout(materialRow, 2, 1);
+    material_ = uitheme::Material(selectedMaterial);
+    materials_->button(selectedMaterial)->setChecked(true);
+    translateMaterials();
+    connect(materials_, &QButtonGroup::idClicked, this, [this, materialKeys](int index) {
+        material_ = uitheme::Material(index);
+        QSettings().setValue("ui/material", materialKeys[index]);
+        applyStyle();
+    });
+
 
     autoDndCheck_ = new QCheckBox(tr("Do not disturb automatically in full-screen apps (shrink to the screen edge)"), uiGroup);
     autoDndCheck_->setToolTip(tr("When a full-screen game or editor is in the foreground, the pet shrinks into a small\nbubble at the screen edge. Summon it again from the tray icon."));
@@ -742,8 +964,12 @@ void SettingsDialog::setupUi() {
     tasksLayout->addWidget(tasksTable_);
     tabWidget_->addTab(tasksTab, tr("Tasks"));
     tabWidget_->addTab(new UpdatesWidget(tabWidget_), tr("Get updates"));
+    chatSettings_ = new ChatSettings;
+    tabWidget_->addTab(chatSettings_, tr("Pet Chat"));
+    connect(chatSettings_, &ChatSettings::saved, this, &SettingsDialog::chatSettingsChanged);
     // Bottom close button
     auto *bottomLayout = new QHBoxLayout;
+    bottomLayout->setSpacing(6);
     bottomLayout->addStretch(1);
     btnClose_ = new QPushButton(tr("Close"), this);
     connect(btnClose_, &QPushButton::clicked, this, &QDialog::accept);
@@ -752,8 +978,8 @@ void SettingsDialog::setupUi() {
 
     // Connections
     connect(petList_, &QListWidget::currentItemChanged, this, &SettingsDialog::onPetSelected);
-    connect(btnImportFiles_, &QPushButton::clicked, this, &SettingsDialog::onImportConfigAndSheet);
-    connect(btnImportFolder_, &QPushButton::clicked, this, &SettingsDialog::onImportFolder);
+    connect(btnImportFiles_, &QPushButton::clicked, this, [this] { importPet(petlibrary::Source::Files); });
+    connect(btnImportFolder_, &QPushButton::clicked, this, [this] { importPet(petlibrary::Source::Folder); });
     connect(btnDeletePet_, &QPushButton::clicked, this, &SettingsDialog::onDeletePet);
     connect(btnEditPetJson_, &QPushButton::clicked, this, &SettingsDialog::onEditPetJson);
     connect(btnApplyPet_, &QPushButton::clicked, this, &SettingsDialog::onApplyAsActivePet);
@@ -762,7 +988,7 @@ void SettingsDialog::setupUi() {
             onAnimationSelectionChanged(animCombo_->itemData(index).toString());
     });
     connect(animFpsSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, &SettingsDialog::onAnimationFpsChanged);
-    connect(languageCombo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsDialog::onLanguageComboChanged);
+
 }
 
 void SettingsDialog::loadSettings() {
@@ -933,9 +1159,8 @@ void SettingsDialog::saveSettings() {
     settings.setValue("agents/allowPermissionForwarding", permissionForwardingCheck_->isChecked());
     for (auto it = agentPetCombos_.cbegin(); it != agentPetCombos_.cend(); ++it)
         settings.setValue("agents/pet/" + it.key(), it.value()->currentData());
-    emit companionSettingsChanged();
+    settings.sync();
     emit agentFilterChanged();
-    emit subagentPetSettingChanged(subagentPetCheck_->isChecked());
     QMessageBox::information(this, tr("Settings Saved"), tr("Agent monitoring preferences have been updated."));
 }
 
@@ -969,50 +1194,49 @@ void SettingsDialog::onSaveGeneralSettings() {
     QMessageBox::information(this, tr("Settings Applied"), tr("General settings have been applied."));
 }
 
-void SettingsDialog::onLanguageComboChanged(int) {
-    // Will be applied when clicking Apply General Settings or immediately
-}
-
 void SettingsDialog::refreshPetsList() {
     petList_->clear();
     refreshPetQuotePackStatus();
 
-    // Built-in default pet
-    auto *defaultItem = new QListWidgetItem(tr("At-Pet (Built-in Default)"), petList_);
-    defaultItem->setData(Qt::UserRole, QStringLiteral("default"));
-
-    // Library pets
-    QDir library(petLibraryPath());
-    const QFileInfoList pets = library.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     QSettings settings;
     const QString currentSelected = settings.value("pet/selected").toString();
-
-    QListWidgetItem *selectedItem = defaultItem;
-    for (const QString &id : petcatalog::bundledIds()) {
-        auto *item = new QListWidgetItem(tr("%1 (Built-in)").arg(petcatalog::name(id)), petList_);
-        item->setData(Qt::UserRole, id);
-        if (id == currentSelected) selectedItem = item;
-    }
-    for (const QFileInfo &pet : pets) {
-        const QString id = pet.fileName();
-        if (petcatalog::isBuiltin(id)) continue;
-        const QString configPath = QDir(pet.absoluteFilePath()).filePath("pet.json");
-        if (QFileInfo::exists(configPath)) {
-            QString name = id;
-            QFile f(configPath);
-            if (f.open(QIODevice::ReadOnly)) {
-                QJsonDocument d = QJsonDocument::fromJson(f.readAll());
-                if (d.isObject() && !d.object().value("name").toString().isEmpty()) {
-                    name = d.object().value("name").toString();
+    QListWidgetItem *selectedItem = nullptr;
+    for (const QString &id : petcatalog::ids()) {
+        QString label;
+        if (id == "default") {
+            label = tr("At-Pet (Built-in Default)");
+        } else if (petcatalog::isBuiltin(id)) {
+            label = tr("%1 (Built-in)").arg(petcatalog::name(id));
+        } else {
+            QFile file(QDir(petcatalog::directory(id)).filePath("pet.json"));
+            QString name;
+            if (file.open(QIODevice::ReadOnly))
+                name = QJsonDocument::fromJson(file.readAll()).object().value("name").toString();
+            label = QStringLiteral("%1 (%2)").arg(name.isEmpty() ? id : name, id);
+        }
+        auto *item = new QListWidgetItem(label, petList_);
+        if (petcatalog::isBuiltin(id)) {
+            const QString path = ":/pets/" + id + "/";
+            QPixmap portrait;
+            if (!QPixmapCache::find(path, &portrait)) {
+                QFile config(path + "pet.json");
+                if (config.open(QIODevice::ReadOnly)) {
+                    const auto def = QJsonDocument::fromJson(config.readAll()).object();
+                    QImageReader reader(path + petconfig::spriteName(def));
+                    reader.setClipRect(QRect(QPoint(), petconfig::frameSize(def)));
+                    portrait = QPixmap::fromImage(reader.read().scaled(84, 84, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+                    QPixmapCache::insert(path, portrait);
                 }
             }
-            auto *item = new QListWidgetItem(QStringLiteral("%1 (%2)").arg(name, id), petList_);
-            item->setData(Qt::UserRole, id);
-            if (id == currentSelected) selectedItem = item;
+            QIcon icon(portrait);
+            icon.addPixmap(portrait, QIcon::Selected);
+            item->setIcon(icon);
         }
+        item->setData(Qt::UserRole, id);
+        if (id == currentSelected || !selectedItem) selectedItem = item;
     }
-
     petList_->setCurrentItem(selectedItem);
+    chatSettings_->refreshPets(petList_);
     for (auto it = agentPetCombos_.begin(); it != agentPetCombos_.end(); ++it) {
         QComboBox *combo = it.value();
         const QString saved = combo->count() ? combo->currentData().toString()
@@ -1037,97 +1261,36 @@ void SettingsDialog::onPetSelected(QListWidgetItem *current, QListWidgetItem *) 
     refreshPetQuotePackStatus();
     if (!current) return;
     const QString id = current->data(Qt::UserRole).toString();
+    sizePercent_->setValue(petconfig::sizePercent(id));
     const QSignalBlocker personalityBlocker(personalityCombo_);
     personalityCombo_->setCurrentIndex(qMax(0, personalityCombo_->findData(
         QSettings().value("pets/personality/" + id, "balanced").toString())));
     btnDeletePet_->setEnabled(!petcatalog::isBuiltin(id));
     btnEditPetJson_->setEnabled(!petcatalog::isBuiltin(id));
-    petInfoBaseText_ = tr("Pet details are unavailable.");
-
-    if (id == "default" || id.isEmpty()) {
-        const QString dir = PetWindow::builtinPetDirectory();
-        QFile f(QDir(dir).filePath("pet.json"));
-        QJsonObject def;
-        QString sprite;
-        QString spritePath;
-        if (f.open(QIODevice::ReadOnly)) {
-            QByteArray data = f.readAll();
-            if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
-            const QJsonDocument d = QJsonDocument::fromJson(data);
-            if (d.isObject()) {
-                def = PetWindow::withInferredAnimations(d.object());
-                sprite = def.value("sprite").toString();
-                if (sprite.isEmpty()) sprite = def.value("spriteSheet").toString();
-                if (!sprite.isEmpty() && QFileInfo(sprite).fileName() == sprite)
-                    spritePath = QDir(dir).filePath(sprite);
-            }
-        }
-        previewWidget_->setPetDefinition(def, spritePath);
-        if (def.isEmpty()) {
-            QStringList localizedAnimations;
-            for (const QString &animation : previewWidget_->availableAnimations())
-                localizedAnimations.append(translatedAnimationName(animation));
-            petInfoBaseText_ = tr("Name: Built-in At-Pet\nType: Dynamic vector rendering\nAnimations: %1")
-                                   .arg(localizedAnimations.join(QStringLiteral(", ")));
-        } else {
-            int frameWidth = def.value("frameWidth").toInt();
-            int frameHeight = def.value("frameHeight").toInt();
-            const QJsonValue cell = def.value("cell");
-            if (cell.isArray() && cell.toArray().size() >= 2) {
-                if (frameWidth <= 0) frameWidth = cell.toArray().at(0).toInt(128);
-                if (frameHeight <= 0) frameHeight = cell.toArray().at(1).toInt(128);
-            } else if (cell.isObject()) {
-                if (frameWidth <= 0) frameWidth = cell.toObject().value("width").toInt(128);
-                if (frameHeight <= 0) frameHeight = cell.toObject().value("height").toInt(128);
-            }
-            if (frameWidth <= 0) frameWidth = 128;
-            if (frameHeight <= 0) frameHeight = 128;
-            petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
-                                   .arg(def.value("name").toString(QStringLiteral("At-Pet")))
-                                   .arg(QStringLiteral("default"))
-                                   .arg(sprite)
-                                   .arg(frameWidth)
-                                   .arg(frameHeight)
-                                   .arg(def.value("fps").toInt(8));
-        }
+    const bool isDefault = id == "default" || id.isEmpty();
+    const QString dir = isDefault ? PetWindow::builtinPetDirectory() : petcatalog::directory(id);
+    QFile config(QDir(dir).filePath("pet.json"));
+    QJsonDocument document;
+    if (config.open(QIODevice::ReadOnly))
+        document = QJsonDocument::fromJson(config.readAll());
+    const auto def = PetWindow::withInferredAnimations(document.object());
+    const QString sprite = petconfig::spriteName(def);
+    const bool validSprite = !sprite.isEmpty() && (!isDefault || QFileInfo(sprite).fileName() == sprite);
+    previewWidget_->setPetDefinition(def, validSprite ? QDir(dir).filePath(sprite) : QString());
+    if (isDefault && def.isEmpty()) {
+        QStringList localizedAnimations;
+        for (const QString &animation : previewWidget_->availableAnimations())
+            localizedAnimations.append(translatedAnimationName(animation));
+        petInfoBaseText_ = tr("Name: Built-in At-Pet\nType: Dynamic vector rendering\nAnimations: %1")
+                               .arg(localizedAnimations.join(QStringLiteral(", ")));
+    } else if (document.isObject()) {
+        const QSize frame = petconfig::frameSize(def);
+        petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
+                               .arg(def.value("name").toString(isDefault ? QStringLiteral("At-Pet") : id))
+                               .arg(id).arg(sprite).arg(frame.width()).arg(frame.height())
+                               .arg(def.value("fps").toInt(8));
     } else {
-        const QString dir = petcatalog::directory(id);
-        const QString configPath = QDir(dir).filePath("pet.json");
-        QFile f(configPath);
-        if (f.open(QIODevice::ReadOnly)) {
-            QByteArray data = f.readAll();
-            if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
-            QJsonDocument d = QJsonDocument::fromJson(data);
-            if (d.isObject()) {
-                QJsonObject def = PetWindow::withInferredAnimations(d.object());
-                QString sprite = def.value("sprite").toString();
-                if (sprite.isEmpty()) sprite = def.value("spriteSheet").toString();
-                const QString fullSpritePath = QDir(dir).filePath(sprite);
-                previewWidget_->setPetDefinition(def, fullSpritePath);
-
-                int frameWidth = def.value("frameWidth").toInt();
-                int frameHeight = def.value("frameHeight").toInt();
-                const QJsonValue cell = def.value("cell");
-                if (cell.isArray() && cell.toArray().size() >= 2) {
-                    if (frameWidth <= 0) frameWidth = cell.toArray().at(0).toInt(128);
-                    if (frameHeight <= 0) frameHeight = cell.toArray().at(1).toInt(128);
-                } else if (cell.isObject()) {
-                    const QJsonObject cellObj = cell.toObject();
-                    if (frameWidth <= 0) frameWidth = cellObj.value("width").toInt(128);
-                    if (frameHeight <= 0) frameHeight = cellObj.value("height").toInt(128);
-                }
-                if (frameWidth <= 0) frameWidth = 128;
-                if (frameHeight <= 0) frameHeight = 128;
-
-                petInfoBaseText_ = tr("Name: %1\nID: %2\nSpritesheet: %3\nCell Size: %4x%5\nDefault FPS: %6")
-                                       .arg(def.value("name").toString(id))
-                                       .arg(id)
-                                       .arg(sprite)
-                                       .arg(frameWidth)
-                                       .arg(frameHeight)
-                                       .arg(def.value("fps").toInt(8));
-            }
-        }
+        petInfoBaseText_ = tr("Pet details are unavailable.");
     }
 
     // Populate animation combo
@@ -1140,24 +1303,17 @@ void SettingsDialog::onPetSelected(QListWidgetItem *current, QListWidgetItem *) 
     if (selectedIndex >= 0)
         animCombo_->setCurrentIndex(selectedIndex);
     animCombo_->blockSignals(false);
-    const QString selectedAnimation = animCombo_->currentData().toString();
-    const int defaultFps = previewWidget_->animationFps();
-    const int fps = QSettings().value(animationFpsKey(id, selectedAnimation), defaultFps).toInt();
-    animFpsSpin_->blockSignals(true);
-    animFpsSpin_->setValue(qBound(1, fps, 30));
-    animFpsSpin_->blockSignals(false);
-    previewWidget_->setAnimationFps(fps);
-    updatePetInfoAnimationFps();
+    onAnimationSelectionChanged(animCombo_->currentData().toString());
 }
 
 void SettingsDialog::onAnimationSelectionChanged(const QString &animName) {
     if (animName.isEmpty()) return;
     previewWidget_->setAnimation(animName);
-    const int defaultFps = previewWidget_->animationFps();
-    const int fps = QSettings().value(animationFpsKey(currentSelectedPetId(), animName), defaultFps).toInt();
-    animFpsSpin_->blockSignals(true);
-    animFpsSpin_->setValue(qBound(1, fps, 30));
-    animFpsSpin_->blockSignals(false);
+    const int fps = petconfig::savedFps(currentSelectedPetId(), animName, previewWidget_->animationFps());
+    const QSignalBlocker blocker(animFpsSpin_);
+    animFpsSpin_->setValue(fps);
+    animFpsSlider_->setValue(fps);
+    resetFps_->setEnabled(fps != previewWidget_->animationFps());
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
 }
@@ -1167,7 +1323,13 @@ void SettingsDialog::onAnimationFpsChanged(int fps) {
     const QString animName = animCombo_->currentData().toString();
     if (petId.isEmpty() || animName.isEmpty()) return;
     QSettings settings;
-    settings.setValue(animationFpsKey(petId, animName), fps);
+    const QString key = petconfig::fpsKey(petId, animName);
+    const bool customized = fps != previewWidget_->animationFps();
+    if (customized)
+        settings.setValue(key, fps);
+    else
+        settings.remove(key);
+    resetFps_->setEnabled(customized);
     settings.sync();
     previewWidget_->setAnimationFps(fps);
     updatePetInfoAnimationFps();
@@ -1194,163 +1356,39 @@ void SettingsDialog::updatePetInfoAnimationFps() {
 void SettingsDialog::onApplyAsActivePet() {
     const QString id = currentSelectedPetId();
     if (id.isEmpty()) return;
-    QSettings().setValue("pet/selected", id == "default" ? QString() : id);
     emit petSwitched(id);
     QMessageBox::information(this, tr("Pet Switched"), tr("Successfully switched to %1!").arg(petList_->currentItem()->text()));
 }
 
-void SettingsDialog::onImportConfigAndSheet() {
-    const QString configPath = QFileDialog::getOpenFileName(this, tr("Select pet.json"), {},
-                                                             tr("Pet configuration (pet.json *.json);;JSON files (*.json)"));
-    if (configPath.isEmpty()) return;
-    const QString spritePath = QFileDialog::getOpenFileName(this, tr("Select spritesheet"),
-                                                             QFileInfo(configPath).absolutePath(),
-                                                             tr("Images (*.png *.webp *.jpg *.jpeg *.bmp)"));
-    if (spritePath.isEmpty()) return;
-
-    QFile configFile(configPath);
-    if (!configFile.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("Could not read the selected configuration."));
-        return;
-    }
-    QByteArray configBytes = configFile.readAll();
-    if (configBytes.startsWith("\xEF\xBB\xBF")) configBytes.remove(0, 3);
-    QJsonParseError parseError;
-    QJsonDocument document = QJsonDocument::fromJson(configBytes, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("The configuration is not valid JSON."));
-        return;
-    }
-    QJsonObject definition = document.object();
-    QImage spriteImage(spritePath);
-    if (spriteImage.isNull()) {
-        QMessageBox::warning(this, tr("Invalid spritesheet"), tr("The selected image could not be loaded."));
-        return;
-    }
-
-    int frameWidth = definition.value("frameWidth").toInt();
-    int frameHeight = definition.value("frameHeight").toInt();
-    const QJsonValue cellValue = definition.value("cell");
-    if (cellValue.isObject()) {
-        const QJsonObject cell = cellValue.toObject();
-        frameWidth = cell.value("width").toInt(frameWidth);
-        frameHeight = cell.value("height").toInt(frameHeight);
-    } else if (cellValue.isArray() && cellValue.toArray().size() >= 2) {
-        const QJsonArray cell = cellValue.toArray();
-        frameWidth = cell.at(0).toInt(frameWidth);
-        frameHeight = cell.at(1).toInt(frameHeight);
-    }
-    if (frameWidth <= 0 || frameHeight <= 0 || frameWidth > spriteImage.width() || frameHeight > spriteImage.height()) {
-        QMessageBox::warning(this, tr("Invalid pet"),
-                             tr("frameWidth/frameHeight (or cell.width/cell.height) must fit the selected spritesheet."));
-        return;
-    }
-
-    QString baseName = definition.value("name").toString(QFileInfo(configPath).completeBaseName());
-    baseName = baseName.trimmed().replace(QRegularExpression("[^A-Za-z0-9._-]"), "-");
-    if (baseName.isEmpty()) baseName = QStringLiteral("pet");
-    QString id = baseName;
-    QString destination = QDir(petLibraryPath()).filePath(id);
-    int suffix = 2;
-    while (petcatalog::isBuiltin(id) || QFileInfo::exists(destination)) {
-        id = baseName + QStringLiteral("-%1").arg(suffix++);
-        destination = QDir(petLibraryPath()).filePath(id);
-    }
-    if (!QDir().mkpath(destination)) {
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not create the pet library entry."));
-        return;
-    }
-
-    const QString spriteName = QStringLiteral("spritesheet.") + QFileInfo(spritePath).suffix().toLower();
-    if (!QFile::copy(spritePath, QDir(destination).filePath(spriteName))) {
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not copy the spritesheet."));
-        return;
-    }
-    definition.insert("sprite", spriteName);
-    definition.remove("spriteSheet");
-    if (!definition.contains("name")) definition.insert("name", baseName);
-    QSaveFile output(QDir(destination).filePath("pet.json"));
-    const QByteArray normalized = QJsonDocument(definition).toJson(QJsonDocument::Indented);
-    if (!output.open(QIODevice::WriteOnly) || output.write(normalized) != normalized.size() || !output.commit()) {
-        output.cancelWriting();
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not save pet.json."));
-        return;
-    }
-
+void SettingsDialog::importPet(petlibrary::Source source) {
+    const auto result = petlibrary::chooseAndImport(this, source);
+    if (result.id.isEmpty()) return;
+    emit petSwitched(result.id);
     refreshPetsList();
-    for (int i = 0; i < petList_->count(); ++i) {
-        if (petList_->item(i)->data(Qt::UserRole).toString() == id) {
-            petList_->setCurrentRow(i);
-            break;
-        }
-    }
-    QSettings().setValue("pet/selected", id);
-    emit petSwitched(id);
-    importStatusLabel_->setText(tr("Imported and activated: %1").arg(baseName));
+    importStatusLabel_->setText(tr("Imported and activated: %1").arg(result.name));
     importStatusLabel_->show();
-    QMessageBox::information(this, tr("Import Successful"), tr("Pet '%1' was imported and is now the active desktop pet.").arg(baseName));
-}
-
-void SettingsDialog::onImportFolder() {
-    const QString source = QFileDialog::getExistingDirectory(this, tr("Import a pet folder"));
-    if (source.isEmpty()) return;
-    if (!QFileInfo::exists(QDir(source).filePath("pet.json"))) {
-        QMessageBox::warning(this, tr("Invalid pet"), tr("The selected folder must contain pet.json."));
-        return;
-    }
-
-    const QString baseName = QFileInfo(source).fileName().replace(QRegularExpression("[^A-Za-z0-9._-]"), "-");
-    QString id = baseName.isEmpty() ? QStringLiteral("pet") : baseName;
-    QString destination = QDir(petLibraryPath()).filePath(id);
-    int suffix = 2;
-    while (petcatalog::isBuiltin(id) || QFileInfo::exists(destination)) {
-        id = baseName + QStringLiteral("-%1").arg(suffix++);
-        destination = QDir(petLibraryPath()).filePath(id);
-    }
-    if (!copyDirRecursive(source, destination)) {
-        QDir(destination).removeRecursively();
-        QMessageBox::critical(this, tr("Import failed"), tr("Could not copy the pet folder."));
-        return;
-    }
-
-    refreshPetsList();
-    for (int i = 0; i < petList_->count(); ++i) {
-        if (petList_->item(i)->data(Qt::UserRole).toString() == id) {
-            petList_->setCurrentRow(i);
-            break;
-        }
-    }
-    QSettings().setValue("pet/selected", id);
-    emit petSwitched(id);
-    importStatusLabel_->setText(tr("Imported and activated: %1").arg(baseName));
-    importStatusLabel_->show();
-    QMessageBox::information(this, tr("Import Successful"), tr("Pet folder '%1' was imported and is now the active desktop pet.").arg(baseName));
+    const QString message = source == petlibrary::Source::Folder
+        ? tr("Pet folder '%1' was imported and is now the active desktop pet.")
+        : tr("Pet '%1' was imported and is now the active desktop pet.");
+    QMessageBox::information(this, tr("Import Successful"), message.arg(result.name));
 }
 
 void SettingsDialog::onDeletePet() {
     const QString id = currentSelectedPetId();
-    if (petcatalog::isBuiltin(id) || !petid::isSafe(id)) return;
-
-    const auto answer = QMessageBox::question(this, tr("Delete pet"),
-        tr("Remove %1 from your pet library? This cannot be undone.").arg(id));
-    if (answer != QMessageBox::Yes) return;
+    if (!petlibrary::confirmDelete(this, id)) return;
 
     QSettings settings;
     if (settings.value("pet/selected").toString() == id) {
-        settings.setValue("pet/selected", QString());
         emit petSwitched(QStringLiteral("default"));
     }
-    QDir(QDir(petLibraryPath()).filePath(id)).removeRecursively();
-    QuotePack::removeForPet(id);
+    petlibrary::removePet(id);
     refreshPetsList();
 }
 
 void SettingsDialog::onEditPetJson() {
     const QString id = currentSelectedPetId();
     if (petcatalog::isBuiltin(id) || !petid::isSafe(id)) return;
-    const QString path = QDir(QDir(petLibraryPath()).filePath(id)).filePath("pet.json");
+    const QString path = QDir(petcatalog::directory(id)).filePath("pet.json");
     QFile source(path);
     if (!source.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, tr("Edit pet.json"),
@@ -1481,12 +1519,12 @@ void SettingsDialog::updateAgentDiscoveryLabel() {
 }
 
 void SettingsDialog::updateAgentConnectionLabels() {
-    const uitheme::Palette palette = uitheme::resolvePalette(uitheme::modeFromSettings());
+    const uitheme::Palette palette = uitheme::materialPalette(uitheme::resolvePalette(uitheme::modeFromSettings()), material_);
     for (auto it = agentConnectionLabels_.cbegin(); it != agentConnectionLabels_.cend(); ++it) {
         const QJsonObject connection = agentConnections_.value(it.key()).toObject();
         const QString status = connection.value("status").toString();
         QString text = tr("Not connected");
-        QColor color = palette.textFaint;
+        QColor color = palette.textSecondary;
         if (status == "connected") {
             text = tr("Connected");
             color = palette.statusOk;
@@ -1655,7 +1693,32 @@ void SettingsDialog::configureAgents(const QStringList &keys) {
     box.exec();
 }
 
+void SettingsDialog::translateMaterials() {
+    materialLabel_->setText(tr("Material"));
+    const QStringList names{tr("Solid"), tr("Frosted Glass"), tr("Acrylic"), tr("Mica")};
+    for (int i = 0; i < names.size(); ++i)
+        materials_->button(i)->setText(names[i]);
+}
+
+void SettingsDialog::translatePreviewControls() {
+    previewLabel_->setText(tr("Animation preview"));
+    fpsLabel_->setText(tr("Frame rate"));
+    sizeLabel_->setText(tr("Pet size"));
+    animFpsSpin_->setSuffix(tr(" fps"));
+    animFpsSpin_->setAccessibleName(fpsLabel_->text());
+    sizePercent_->setAccessibleName(sizeLabel_->text());
+    const auto fpsNote = tr("The matching live animation updates immediately; other animations use this rate when they next play.");
+    animFpsSlider_->setToolTip(fpsNote);
+    animFpsSpin_->setToolTip(fpsNote);
+    resetFps_->setToolTip(tr("Restore the default frame rate for this animation"));
+    resetSize_->setToolTip(tr("Reset size"));
+    resetFps_->setAccessibleName(resetFps_->toolTip());
+    resetSize_->setAccessibleName(resetSize_->toolTip());
+    petDetails_->setText(tr("Pet details"));
+}
+
 void SettingsDialog::retranslateUi() {
+    translateMaterials();
     setWindowTitle(tr("At-Pet Settings & Library"));
     tabWidget_->setTabText(3, tr("Tasks"));
     tasksNote_->setText(tr("Live sessions and the latest 50 results in this run. Waiting requests need your attention."));
@@ -1675,12 +1738,7 @@ void SettingsDialog::retranslateUi() {
     btnDeletePet_->setText(tr("Delete Pet"));
     btnEditPetJson_->setText(tr("Edit pet.json…"));
     btnEditPetJson_->setToolTip(tr("Edit the selected pet's configuration; changes reload instantly."));
-    previewLabel_->setText(tr("Pet Animation Preview:"));
-    actionPreviewLabel_->setText(tr("Action Preview:"));
-    fpsLabel_->setText(tr("FPS:"));
-    animFpsSpin_->setSuffix(tr(" fps"));
-    animFpsSpin_->setToolTip(tr("Playback speed for this animation"));
-    animationFpsNoteLabel_->setText(tr("The matching live animation updates immediately; other animations use this rate when they next play."));
+    translatePreviewControls();
     btnApplyPet_->setText(tr("Set as Current Pet"));
     petQuotePackGroupBox_->setTitle(tr("Pet Quotes"));
     btnImportPetQuotePack_->setText(tr("Import pet quotes…"));
@@ -1700,6 +1758,7 @@ void SettingsDialog::retranslateUi() {
     filterAgents();
     agentGroupBox_->setTitle(tr("Agent connections"));
     tabWidget_->setTabText(4, tr("Get updates"));
+    tabWidget_->setTabText(tabWidget_->indexOf(chatSettings_), tr("Pet Chat"));
     updateAgentSetupUi();
     updateAgentConnectionLabels();
     subagentPetCheck_->setText(tr("Show a separate pet for each subagent session reported by incoming events"));
@@ -1733,13 +1792,26 @@ void SettingsDialog::retranslateUi() {
     refreshPetsList();
 }
 
+void SettingsDialog::translateCaption() {
+    titleBar_->minimize->setCaption(tr("Minimize"));
+    titleBar_->maximize->setCaption(isMaximized() ? tr("Restore") : tr("Maximize"));
+    titleBar_->closeButton->setCaption(tr("Close"));
+}
+
 void SettingsDialog::changeEvent(QEvent *event) {
+    if (titleBar_ && (event->type() == QEvent::LanguageChange || event->type() == QEvent::WindowStateChange))
+        translateCaption();
     if (event->type() == QEvent::LanguageChange)
         retranslateUi();
     QDialog::changeEvent(event);
 }
 
 void SettingsDialog::showTasks() { tabWidget_->setCurrentIndex(3); }
+
+void SettingsDialog::showChatSettings(const QString &petId) {
+    chatSettings_->selectPet(petId);
+    tabWidget_->setCurrentWidget(chatSettings_);
+}
 
 void SettingsDialog::setTasks(const QJsonObject &state) {
     const int scroll = tasksTable_->verticalScrollBar()->value();

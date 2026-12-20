@@ -462,7 +462,6 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, QByteAr
             request.insert("requestId", requestId);
             request.insert("clientId", client.id);
             PermissionRequest pending;
-            pending.details = request;
             pending.isClaudeHttpHook = strategy->usesNativeHookResponse();
             pending.hookSocket = socket;
             pending.clientId = client.id;
@@ -513,7 +512,7 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, QByteAr
         }
         if (!choices.isEmpty())
             request.insert("choices", choices);
-        questionRequests_.insert(requestId, {request, QStringLiteral("pending"), {}, client.id});
+        questionRequests_.insert(requestId, {QStringLiteral("pending"), {}, client.id});
         expireRequest(requestId);
         emit questionRequestReceived(requestId, request);
         sendJson(socket, 202, {{"accepted", true}, {"requestId", requestId}, {"status", "pending"}});
@@ -546,7 +545,6 @@ void HttpApi::routeRequest(QTcpSocket *socket, const QByteArray &method, QByteAr
         request.insert("title", object.value("title").toString().left(160));
         request.insert("description", object.value("description").toString().left(2000));
         PermissionRequest pending;
-        pending.details = request;
         pending.clientId = client.id;
         permissionRequests_.insert(requestId, pending);
         expireRequest(requestId);

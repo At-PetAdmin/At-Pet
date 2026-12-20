@@ -34,7 +34,13 @@ if(WIN32)
     target_link_libraries(at-pet-api PUBLIC advapi32)
 endif()
 
+set(AT_PET_CHAT_SOURCES
+    app/petchat.cpp app/petchat.h
+    app/chatsettings.cpp app/chatsettings.h
+)
+
 qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
+    ${AT_PET_CHAT_SOURCES}
     app/main.cpp
     app/crashreporter.cpp
     app/crashreporter.h
@@ -49,7 +55,8 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/agentconnectivity.h
     app/agentdiscovery.cpp app/agentdiscovery.h
     app/petid.h
-    app/petcatalog.h
+    app/petcatalog.h app/petconfig.h
+    app/petlibrary.cpp app/petlibrary.h
     app/quotepack.cpp
     app/quotepack.h
     app/settingsdialog.cpp
@@ -58,7 +65,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
     app/tokensdialog.cpp app/tokensdialog.h
     app/updateswidget.cpp app/updateswidget.h
     integrations/setup.qrc
-    app/theme.cpp
+    app/theme.cpp app/material.cpp
     app/theme.h
     assets/branding/branding.qrc
 )
@@ -66,7 +73,7 @@ qt_add_executable(at-pet WIN32 MACOSX_BUNDLE
 target_link_libraries(at-pet PRIVATE Qt6::Widgets Qt6::Network at-pet-pets at-pet-api)
 target_include_directories(at-pet PRIVATE tests)
 if(WIN32)
-    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version)
+    set(AT_PET_DESKTOP_LIBS ole32 shell32 uuid version dwmapi crypt32)
     target_sources(at-pet PRIVATE app/agentdesktop_win.cpp app/agentdesktop_win.h)
     target_link_libraries(at-pet PRIVATE advapi32 ${AT_PET_DESKTOP_LIBS})
     configure_file(
@@ -107,6 +114,8 @@ if(AT_PET_BUILD_TESTS)
     # Production sources the SettingsDialog suites need. PetController lives in app/main.cpp
     # and is not linkable on its own, so each suite drives a fake controller instead.
     set(AT_PET_TEST_SOURCES
+        ${AT_PET_CHAT_SOURCES}
+        app/petlibrary.cpp app/petlibrary.h app/petconfig.h
         app/settingsdialog.cpp
         app/settingsdialog.h
         app/agentsetup.cpp app/agentsetup.h
@@ -118,7 +127,7 @@ if(AT_PET_BUILD_TESTS)
         app/petwindow.h
         app/quotepack.cpp
         app/quotepack.h
-        app/theme.cpp
+        app/theme.cpp app/material.cpp
         app/theme.h
         app/agentregistry.h
         assets/branding/branding.qrc
@@ -167,7 +176,9 @@ if(AT_PET_BUILD_TESTS)
     at_pet_add_test(quote-pack tst_quotepack.cpp)
     at_pet_add_test(animation-fallback tst_animationfallback.cpp)
     at_pet_add_test(walk-mirror tst_walkmirror.cpp)
+    at_pet_add_test(materials tst_materials.cpp)
     at_pet_add_test(builtin-pets tst_builtinpets.cpp)
+    at_pet_add_test(pet-library tst_petlibrary.cpp)
     at_pet_add_test(agent-connectivity tst_agentconnectivity.cpp)
     at_pet_add_test(agent-setup tst_agentsetup.cpp)
     target_sources(agent-connectivity PRIVATE

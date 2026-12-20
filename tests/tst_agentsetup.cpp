@@ -182,6 +182,12 @@ private slots:
         QVERIFY(updates::compareVersions("v1.3.4", "1.3.4-beta10") > 0);
         QVERIFY(updates::compareVersions("v1.3.4-beta10", "1.3.4-beta2") > 0);
         QVERIFY(updates::compareVersions("v1.3.4-beta1", "1.3.3") > 0);
+        const QJsonArray candidates{release("v1.4.0-beta5", true), release("v1.4.0-beta-rc1", true)};
+        QCOMPARE(updates::latestRelease(candidates, true).value("tag_name").toString(), "v1.4.0-beta-rc1");
+        QVERIFY(updates::compareVersions("v1.4.0-beta-rc2", "1.4.0-beta-rc1") > 0);
+        QVERIFY(updates::compareVersions("v1.4.0-rc1", "1.4.0-beta-rc2") > 0);
+        QVERIFY(updates::compareVersions("v1.4.0", "1.4.0-rc1") > 0);
+        QVERIFY(updates::latestRelease({release("v1.4.0-beta-rc1")}, false).isEmpty());
         QVERIFY(updates::latestRelease({release("v1.3.4beta1")}, false).isEmpty());
     }
 

@@ -21,13 +21,13 @@
 
 namespace {
 const QString repository = QStringLiteral("https://github.com/At-PetAdmin/At-Pet");
-struct Version { QVersionNumber base; int stage = 4; int iteration = 0; bool valid = false; };
+struct Version { QVersionNumber base; int stage = 5; int iteration = 0; bool valid = false; };
 Version version(QString value) {
-    static const QRegularExpression expression(QStringLiteral("^v?(\\d+\\.\\d+\\.\\d+)(?:-?(alpha|beta|rc)(?:[.-]?(\\d+))?)?(?:\\+[^ ]+)?$"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression expression(QStringLiteral("^v?(\\d+\\.\\d+\\.\\d+)(?:-?(alpha|beta-rc|beta|rc)(?:[.-]?(\\d+))?)?(?:\\+[^ ]+)?$"), QRegularExpression::CaseInsensitiveOption);
     const auto match = expression.match(value.trimmed());
     if (!match.hasMatch()) return {};
     const QString suffix = match.captured(2).toLower();
-    return {QVersionNumber::fromString(match.captured(1)), suffix == "alpha" ? 1 : suffix == "beta" ? 2 : suffix == "rc" ? 3 : 4,
+    return {QVersionNumber::fromString(match.captured(1)), suffix == "alpha" ? 1 : suffix == "beta" ? 2 : suffix == "beta-rc" ? 3 : suffix == "rc" ? 4 : 5,
         match.captured(3).toInt(), true};
 }
 QUrl releaseUrl(const QJsonObject &release) {
@@ -51,7 +51,7 @@ QJsonObject updates::latestRelease(const QJsonArray &releases, bool prerelease) 
         const auto release = value.toObject();
         const QString tag = release.value("tag_name").toString();
         const auto parsed = version(tag);
-        const bool preview = release.value("prerelease").toBool() || parsed.stage < 4;
+        const bool preview = release.value("prerelease").toBool() || parsed.stage < 5;
         if (release.value("draft").toBool() || !parsed.valid || preview != prerelease || releaseUrl(release).isEmpty()) continue;
         if (latest.isEmpty() || compareVersions(tag, latest.value("tag_name").toString()) > 0) latest = release;
     }
