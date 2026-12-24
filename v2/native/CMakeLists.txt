@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.21)
+project(AtPetCore LANGUAGES CXX)
+add_library(atpet_core SHARED motion.cpp)
+target_compile_features(atpet_core PRIVATE cxx_std_17)
+set_target_properties(atpet_core PROPERTIES CXX_VISIBILITY_PRESET hidden
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+install(TARGETS atpet_core RUNTIME DESTINATION . LIBRARY DESTINATION . ARCHIVE DESTINATION lib)
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(motion_test test.cpp)
+    target_link_libraries(motion_test PRIVATE atpet_core)
+    add_test(NAME motion COMMAND motion_test)
+endif()

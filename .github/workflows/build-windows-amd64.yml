@@ -15,9 +15,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  QT_VERSION: 6.8.3
-
 jobs:
   build:
     runs-on: windows-2022
@@ -29,70 +26,57 @@ jobs:
       artifact-metadata: write
     env:
       SIGNING_ENABLED: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
-      SCCACHE_GHA_ENABLED: 'true'
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Qt MinGW 64-bit
-        uses: jurplel/install-qt-action@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          version: ${{ env.QT_VERSION }}
-          host: windows
-          target: desktop
-          arch: win64_mingw
-          tools: 'tools_mingw1310,qt.tools.win64_mingw1310'
-          add-tools-to-path: true
-          cache: true
-          dir: ${{ runner.temp }}/Qt
+          dotnet-version: '11.0.x'
 
-      - name: Locate MinGW toolchain
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      - name: Build native core and run core tests
+        shell: pwsh
+        run: ./v2/test-core.ps1 -Rid win-x64
+
+      - name: Run Gateway tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if (-not $env:QT_ROOT_DIR) { throw 'The Qt installation path was not set.' }
+          dotnet run --project v2/GatewayTests -c Release
+          if ($LASTEXITCODE -ne 0) { throw "GatewayTests failed with exit code $LASTEXITCODE." }
 
-          $gxx = (Get-Command g++.exe -ErrorAction SilentlyContinue).Source
-          if (-not $gxx) {
-            $gxx = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'Qt') -Filter 'g++.exe' -Recurse -ErrorAction SilentlyContinue |
-              Select-Object -First 1 -ExpandProperty FullName
-          }
-          if (-not $gxx) { throw 'No MinGW g++ was found in the Qt installation.' }
-
-          $mingwBin = Split-Path -Parent $gxx
-          Write-Host "Qt: $env:QT_ROOT_DIR"
-          Write-Host "MinGW: $mingwBin"
-          "MINGW_BIN=$mingwBin" >> $env:GITHUB_ENV
-
-      - name: Cache C++ compilation
-        uses: Mozilla-Actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-        with:
-          version: v0.16.0
-
-      - name: Configure and build
+      - name: Run integration tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:PATH = "$env:MINGW_BIN;$env:QT_ROOT_DIR\bin;$env:PATH"
+          node --test integrations/agent-bridge/test/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "agent-bridge tests failed with exit code $LASTEXITCODE." }
+          npm ci --prefix integrations/at-pet-mcp
+          if ($LASTEXITCODE -ne 0) { throw "MCP npm ci failed with exit code $LASTEXITCODE." }
+          node --test integrations/at-pet-mcp/test/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "MCP tests failed with exit code $LASTEXITCODE." }
 
-          cmake -S . -B build -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DAT_PET_BUILD_TESTS=ON `
-            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
-            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" `
-            -DCMAKE_CXX_COMPILER="$env:MINGW_BIN\g++.exe"
-          if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed with exit code $LASTEXITCODE." }
-
-          cmake --build build --parallel
-          if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
-
-      - name: Run regression tests
+      - name: Publish self-contained package
         shell: pwsh
         run: |
-          $env:PATH = "$env:MINGW_BIN;$env:QT_ROOT_DIR\bin;$env:PATH"
-          ctest --test-dir build --output-on-failure --parallel 4
-          if ($LASTEXITCODE -ne 0) { throw "Regression tests failed with exit code $LASTEXITCODE." }
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:GITHUB_WORKSPACE 'dist\At-Pet-windows-amd64'
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          dotnet publish v2/Desktop/AtPet.csproj -c Release -r win-x64 --self-contained true -p:NativeRid=win-x64 -o $package
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
+          Copy-Item 'LICENSE' $package
+          $pdbs = @(Get-ChildItem -LiteralPath $package -Recurse -Filter '*.pdb')
+          if ($pdbs.Count -gt 0) { throw "Unexpected PDB files in release package: $($pdbs.Name -join ', ')" }
+          if (-not (Test-Path (Join-Path $package 'atpet_core.dll'))) { throw 'Missing atpet_core.dll in package.' }
 
-      - name: Sign executable
+      - name: Sign all unsigned PE binaries
         if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         env:
@@ -103,72 +87,50 @@ jobs:
           if (-not $env:CERT_PASSWORD) {
             throw 'WINDOWS_CERT_PASSWORD must be set when WINDOWS_CERT_PFX_BASE64 is configured.'
           }
-
-          $signtool = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin') -Filter 'signtool.exe' -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.Directory.Name -eq 'x64' -and ($_.Directory.Parent.Name -as [version]) } |
-            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
-            Select-Object -First 1 -ExpandProperty FullName
-          if (-not $signtool) { throw 'signtool.exe was not found in the Windows SDK.' }
-
           $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
           try {
             [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_PFX_BASE64))
-            $signed = $false
-            foreach ($timestamp in @('http://timestamp.digicert.com', 'http://timestamp.sectigo.com')) {
-              & $signtool sign /f $pfx /p $env:CERT_PASSWORD /fd SHA256 /tr $timestamp /td SHA256 'build\at-pet.exe'
-              if ($LASTEXITCODE -eq 0) { $signed = $true; break }
-            }
-            if (-not $signed) { throw 'signtool could not sign at-pet.exe.' }
-
-            # A self-signed certificate is not in the runner's trust store, so the default
-            # Authenticode policy reports an untrusted root even for a good signature. Fall back
-            # to pinning the signer thumbprint and rejecting corrupted or invalid signatures.
-            & $signtool verify /pa 'build\at-pet.exe'
-            $verified = $LASTEXITCODE -eq 0
-            # Do not let a failed default-policy check fail the step below.
-            $global:LASTEXITCODE = 0
-            if (-not $verified) {
-              $expected = [Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $env:CERT_PASSWORD)
-              $signature = Get-AuthenticodeSignature 'build\at-pet.exe'
-              if (-not $signature.SignerCertificate) {
-                throw 'at-pet.exe is not signed.'
-              }
-              if ($signature.SignerCertificate.Thumbprint -ne $expected.Thumbprint) {
-                throw "at-pet.exe was signed by $($signature.SignerCertificate.Thumbprint), expected $($expected.Thumbprint)."
-              }
-              if ($signature.Status -notin @('Valid', 'UnknownError')) {
-                throw "Signature verification failed with status $($signature.Status)."
-              }
-              Write-Host "Signature uses a self-signed certificate; verified signer $($expected.Thumbprint)."
-            }
+            ./v2/sign-package.ps1 -PackageDir (Join-Path $env:GITHUB_WORKSPACE 'dist\At-Pet-windows-amd64') -PfxPath $pfx -PfxPassword $env:CERT_PASSWORD
           } finally {
             Remove-Item $pfx -Force -ErrorAction SilentlyContinue
           }
-          Write-Host 'Signed and verified at-pet.exe.'
 
-      - name: Package
+      - name: Verify PE architecture and package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:PATH = "$env:MINGW_BIN;$env:QT_ROOT_DIR\bin;$env:PATH"
-
           $package = Join-Path $env:GITHUB_WORKSPACE 'dist\At-Pet-windows-amd64'
-          New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item 'build\at-pet.exe' $package
-          Copy-Item 'LICENSE' $package
-
-          & (Join-Path $env:QT_ROOT_DIR 'bin\windeployqt.exe') --release --compiler-runtime (Join-Path $package 'at-pet.exe')
-          if ($LASTEXITCODE -ne 0) { throw "windeployqt failed with exit code $LASTEXITCODE." }
-
+          function Get-NativeMachine([string]$path) {
+            $fs = [IO.File]::OpenRead($path)
+            try {
+              $br = New-Object IO.BinaryReader($fs)
+              if ($fs.Length -lt 0x40 -or $br.ReadUInt16() -ne 0x5A4D) { return $null }
+              $fs.Position = 0x3c; $pe = $br.ReadInt32()
+              $fs.Position = $pe; if ($br.ReadUInt32() -ne 0x4550) { return $null }
+              $machine = $br.ReadUInt16()
+              $fs.Position = $pe + 20; $opt = $br.ReadUInt16()
+              $fs.Position = $pe + 24; $magic = $br.ReadUInt16()
+              $clr = 0
+              if ($magic -eq 0x20B -and $opt -ge 232) { $fs.Position = $pe + 248; $clr = $br.ReadUInt32() }
+              elseif ($magic -eq 0x10B -and $opt -ge 216) { $fs.Position = $pe + 232; $clr = $br.ReadUInt32() }
+              if ($clr -ne 0) { return $null }
+              return $machine
+            } finally { $fs.Dispose() }
+          }
+          foreach ($file in Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.Extension -in '.exe', '.dll' }) {
+            $m = Get-NativeMachine $file.FullName
+            if ($null -ne $m -and $m -ne 0x8664) {
+              throw "$($file.Name) is not an x64 native binary (0x$('{0:x4}' -f $m))."
+            }
+          }
           @'
           At-Pet for Windows amd64
 
-          Built for Windows 10/11 on x86-64. Qt and the MinGW runtime are bundled, so no Qt installation is required.
-          Start at-pet.exe. The local API listens on 127.0.0.1:8765 unless AT_PET_PORT is set.
+          Built for Windows 10/11 on x86-64 (.NET 11 + Avalonia self-contained, static CRT native core).
+          Start AtPet.exe. The local API listens on 127.0.0.1:8765 unless configured otherwise or AT_PET_PORT is set.
           '@ | Set-Content -Path (Join-Path $package 'README.txt') -Encoding utf8
 
           Compress-Archive -Path (Join-Path $package '*') -DestinationPath 'dist\At-Pet-windows-amd64.zip' -Force
-
           $hash = (Get-FileHash 'dist\At-Pet-windows-amd64.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  At-Pet-windows-amd64.zip" | Set-Content -Path 'dist\At-Pet-windows-amd64.zip.sha256' -Encoding ascii
           Write-Host "SHA256: $hash"
@@ -178,22 +140,21 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $env:AT_PET_PORT = '18765'
-          $exe = Join-Path $env:GITHUB_WORKSPACE 'dist\At-Pet-windows-amd64\at-pet.exe'
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'dist\At-Pet-windows-amd64\AtPet.exe'
           $process = Start-Process -FilePath $exe -PassThru -WindowStyle Hidden
           try {
             $healthy = $false
-            for ($attempt = 1; $attempt -le 20; $attempt++) {
+            for ($attempt = 1; $attempt -le 30; $attempt++) {
               Start-Sleep -Milliseconds 500
               try {
                 $health = Invoke-RestMethod -Uri 'http://127.0.0.1:18765/health' -TimeoutSec 2
                 if ($health.ok) { $healthy = $true; break }
-              } catch {
-              }
+              } catch {}
             }
             if (-not $healthy) { throw 'The packaged app did not answer GET /health on the configured port.' }
             Write-Host 'GET /health returned {"ok":true}.'
           } finally {
-            if ($process -and -not $process.HasExited) { $process.Kill() }
+            if ($process -and -not $process.HasExited) { $process.Kill($true) }
           }
 
       - name: Upload artifact
@@ -212,7 +173,7 @@ jobs:
         with:
           subject-path: |
             dist/At-Pet-windows-amd64.zip
-            dist/At-Pet-windows-amd64/at-pet.exe
+            dist/At-Pet-windows-amd64/AtPet.exe
 
       - name: Write job summary
         shell: pwsh
@@ -228,7 +189,7 @@ jobs:
 
           $hash
 
-          Download the artifact from this run, unzip it, and start `at-pet.exe`. No Qt installation is needed.
+          Download the artifact from this run, unzip it, and start `AtPet.exe`.
           "@ >> $env:GITHUB_STEP_SUMMARY
 
   release:
