@@ -7,7 +7,7 @@ public record Clip(string Name, int[] Frames, int Fps);
 
 public sealed record Pet(string Id, string Name, string Sprite, int Width, int Height,
     double Scale, string Default, IReadOnlyDictionary<string, Clip> Clips, string[] Quotes,
-    IReadOnlyDictionary<string, string[]>? QuoteCategories = null)
+    IReadOnlyDictionary<string, string[]>? QuoteCategories = null, int DefaultFps = 8)
 {
     public Clip Walk(bool left)
     {
@@ -85,6 +85,79 @@ public sealed class PetLibrary(string assets, string data)
         Path.Combine(data, "pet-quotes", Uri.EscapeDataString(id) + ".json");
 
     public string GlobalQuotesPath => Path.Combine(data, "quotes.json");
+
+    public string? BundledQuotesPath(string id) =>
+        Bundled.TryGetValue(id, out var sub) ? Path.Combine(assets, sub, "quotes.json") : null;
+
+    public (bool Exists, int QuoteCount, int LanguageCount) InspectQuotePack(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || Linked(path)) return (false, 0, 0);
+        var parent = Path.GetDirectoryName(path);
+        if (parent != null && Linked(parent)) return (false, 0, 0);
+        try
+        {
+            var parsed = ParseQuotePack(ReadJson(path));
+            int languages = 0, quotes = 0;
+            foreach (var cats in parsed.Values)
+            {
+                int langTotal = cats.Values.Sum(lines => lines.Length);
+                if (langTotal > 0)
+                {
+                    languages++;
+                    quotes += langTotal;
+                }
+            }
+            return (true, quotes, languages);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return (true, 0, 0);
+        }
+    }
+
+    public string? CustomPetName(string id)
+    {
+        var configPath = CustomConfigPath(id);
+        if (configPath == null) return null;
+        try
+        {
+            return ReadJson(configPath).Text("name") ?? id;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return id;
+        }
+    }
+
+    public (string? SpritePath, int Width, int Height) PeekPortrait(string id)
+    {
+        if (!SafeName(id)) return (null, 0, 0);
+        bool bundled = Bundled.TryGetValue(id, out var sub);
+        string dir = bundled ? Path.Combine(assets, sub!) : Path.Combine(library, id);
+        if ((!bundled && Linked(library)) || !Directory.Exists(dir) || Linked(dir)) return (null, 0, 0);
+        try
+        {
+            var root = ReadJson(Path.Combine(dir, "pet.json"));
+            var file = root.Text("sprite") ?? root.Text("spriteSheet");
+            if (!SafeName(file)) return (null, 0, 0);
+            string sprite = Path.Combine(dir, file!);
+            if (!File.Exists(sprite) || Linked(sprite) || new FileInfo(sprite).Length > 64 * 1024 * 1024)
+                return (null, 0, 0);
+            var cell = root.Field("cell");
+            bool pair = cell.ValueKind == JsonValueKind.Array && cell.GetArrayLength() >= 2;
+            int w = root.Field("frameWidth").Number();
+            if (w <= 0) w = (pair ? cell[0] : cell.Field("width")).Number();
+            if (w <= 0) w = 128;
+            int h = root.Field("frameHeight").Number();
+            if (h <= 0) h = (pair ? cell[1] : cell.Field("height")).Number();
+            if (h <= 0) h = 128;
+            return (sprite, Math.Clamp(w, 1, 4096), Math.Clamp(h, 1, 4096));
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return (null, 0, 0);
+        }
+    }
 
     public IEnumerable<string> Ids()
     {
@@ -185,7 +258,7 @@ public sealed class PetLibrary(string assets, string data)
         if (!clips.ContainsKey(initial)) initial = clips.ContainsKey("idle") ? "idle" : clips.Keys.First();
         var quoteMap = ResolveQuotes(id, dir, language, root);
         return new(id, root.Text("name") ?? id, sprite, w, h, Math.Clamp(factor, .25, 8),
-            initial, clips, quoteMap["poke"], quoteMap);
+            initial, clips, quoteMap["poke"], quoteMap, Math.Clamp(fps, 1, 30));
     }
 
     static string NormalizeLanguage(string? lang) =>

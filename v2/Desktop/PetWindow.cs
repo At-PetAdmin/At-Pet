@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using AtPet.Gateway;
 using Avalonia;
@@ -28,19 +30,28 @@ internal sealed class PetWindow : Window
     Bitmap sheet = null!;
     Motion motion;
     double last, nextMove, walkUntil, reactionUntil, speechUntil, nextIdleQuote;
-    bool sleeping, dragging, menuOpen;
+    bool sleeping, dragging, menuOpen, isClosed;
     PixelPoint? press;
     Vector grabOffset;
     PixelRect motionArea;
     double motionDpi = 1;
     readonly bool isCompanion;
+    readonly PetWindow? primaryWindow;
     readonly Dictionary<string, string> lastQuotes = [];
     string? preview;
     string? agentAnimation;
+    bool manualDoNotDisturb, autoDndActive;
+    double lastFullscreenPoll;
+    int fullscreenConsecutiveTicks;
+    internal bool IsDoNotDisturb => manualDoNotDisturb || autoDndActive;
     internal PetState Snapshot => new(Pet.Id, Pet.Name, Current.Name, bubble.IsVisible ? speech.Text ?? "" : "");
     internal string DataDirectory { get; }
     internal PetLibrary Library => library;
+    internal LocalApi? ActiveApi { get; set; }
+    internal ApiOptions? ActiveApiOptions { get; set; }
     Preferences? preferences;
+    PetChatWindow? chatWindow;
+    internal Preferences? OpenPreferencesWindow => preferences;
 
     internal DesktopSettings Settings { get; }
     internal Pet Pet { get; private set; } = null!;
@@ -63,6 +74,7 @@ internal sealed class PetWindow : Window
         PetWindow? primary = null)
     {
         DataDirectory = data;
+        primaryWindow = primary;
         isCompanion = primary != null;
         if (Motion.Abi() != 1) throw new InvalidOperationException("Unsupported atpet_core ABI");
         library = new(Path.Combine(AppContext.BaseDirectory, "assets", "default"), data);
@@ -84,6 +96,7 @@ internal sealed class PetWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
             BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), IsVisible = false
         };
+        ApplySpeechBubbleTheme();
         var layout = new Grid { RowDefinitions = new("56,*") };
         Grid.SetRow(sprite, 1);
         layout.Children.Add(bubble);
@@ -110,11 +123,32 @@ internal sealed class PetWindow : Window
         timer.Tick += (_, _) => Tick();
         Closed += (_, _) =>
         {
+            isClosed = true;
             timer.Stop();
+            chatWindow?.Close();
             preferences?.Close();
             sheet.Dispose();
         };
     }
+
+    internal event Action? ThemeChanged;
+
+    internal void ApplySpeechBubbleTheme()
+    {
+        bool dark = UiTheme.ResolveDark(Settings.Theme);
+        bubble.Background = new SolidColorBrush(dark ? Color.Parse("#1f242e") : Colors.White);
+        bubble.BorderBrush = new SolidColorBrush(dark ? Color.Parse("#3b4454") : Color.Parse("#d5dbe3"));
+        speech.Foreground = new SolidColorBrush(dark ? Color.Parse("#f0f4fb") : Color.Parse("#17253b"));
+        chatWindow?.ApplyTheme();
+    }
+
+    internal void ApplyThemeToCompanions()
+    {
+        ApplySpeechBubbleTheme();
+        ThemeChanged?.Invoke();
+    }
+
+    internal void ReloadOpenChat() => chatWindow?.ReloadConfiguration();
 
     void BuildMenu(PetWindow? primary)
     {
@@ -132,17 +166,22 @@ internal sealed class PetWindow : Window
         }
         var prefs = Item(primary != null ? primary.ShowPreferences : ShowPreferences);
         var tasks = Item(primary != null ? primary.ShowTasks : ShowTasks);
+        var agents = Item(primary != null ? primary.ShowAgents : ShowAgents);
+        var chat = Item(ShowChat);
+        var saySomething = Item(() => new SayInputWindow(this).Show());
+        var pokeItem = Item(Poke);
+        var animMenu = new MenuItem();
         var pets = new MenuItem();
         var summonAll = Item(() => SummonAllPets?.Invoke());
         var roamItem = Item(() => { Settings.FreeMovement = !Settings.FreeMovement; Save(); });
         var gravityItem = Item(() => { Settings.Gravity = !Settings.Gravity; Save(); });
+        var dndItem = Item(ToggleManualDoNotDisturb);
         var sleep = Item(ToggleSleep);
         var hide = Item(() =>
         {
             if (ToggleVisibility != null) ToggleVisibility();
             else Hide();
         });
-        var agents = Item(ShowAgents);
         var quit = Item(() =>
         {
             if (RequestQuit != null) RequestQuit();
@@ -153,31 +192,42 @@ internal sealed class PetWindow : Window
         {
             OpenAgents = primary.ShowAgents;
             OpenTasks = primary.ShowTasks;
+            primary.ThemeChanged += ApplySpeechBubbleTheme;
+            Closed += (_, _) => primary.ThemeChanged -= ApplySpeechBubbleTheme;
         }
         var menu = new ContextMenu
         {
             ItemsSource = primary != null
-                ? new Control[] { prefs, tasks, sleep, agents }
+                ? new Control[] { prefs, tasks, agents, new Separator(), chat, saySomething, pokeItem, animMenu, sleep }
                 : new Control[]
                 {
-                    prefs, tasks, pets, summonAll, new Separator(),
-                    roamItem, gravityItem, sleep, hide, agents, new Separator(), quit
+                    prefs, tasks, agents, new Separator(),
+                    chat, saySomething, pokeItem, animMenu, pets, summonAll, new Separator(),
+                    roamItem, gravityItem, dndItem, sleep, hide, new Separator(), quit
                 }
         };
         menu.Opening += (_, _) =>
         {
             menuOpen = true;
-            prefs.Header = primary != null ? L("主桌宠设置", "Main pet preferences") : L("桌宠设置", "Preferences");
-            tasks.Header = L("任务看板", "Tasks");
-            agents.Header = L("Agent 接入", "Agent connections");
+            prefs.Header = primary != null ? L("设置与桌宠库…", "Settings & Library…") : L("设置与桌宠库…", "Settings & Library…");
+            tasks.Header = L("任务面板", "Tasks");
+            agents.Header = L("Agent 事件接入", "Agent Monitoring");
+            chat.Header = L("和桌宠聊天…", "Chat with pet…");
+            saySomething.Header = L("让桌宠说句话…", "Say something…");
+            pokeItem.Header = L("戳一下（随机台词）", "Poke for a random line");
+            animMenu.Header = L("动作", "Animation");
+            animMenu.ItemsSource = Pet.Clips.Keys
+                .Select(k => Named(LocalizedClipName(k), () => Present(k == "idle" ? null : k)))
+                .ToList();
             sleep.Header = sleeping ? L("叫醒", "Wake up") : L("休息", "Sleep");
             if (primary == null)
             {
-                pets.Header = L("切换桌宠", "Switch pet");
+                pets.Header = L("切换桌宠", "Pet library");
                 pets.ItemsSource = Ids.Select(id => Named(DisplayName(id), () => SelectPet(id))).ToList();
                 summonAll.Header = L("召唤全部桌宠", "All pets on duty");
-                roamItem.Header = (Settings.FreeMovement ? "✓ " : "") + L("自由移动", "Roam freely");
+                roamItem.Header = (Settings.FreeMovement ? "✓ " : "") + L("自由移动", "Walk freely");
                 gravityItem.Header = (Settings.Gravity ? "✓ " : "") + L("开启重力", "Gravity");
+                dndItem.Header = (IsDoNotDisturb ? "✓ " : "") + L("免打扰", "Do not disturb");
                 hide.Header = L("隐藏桌宠", "Hide pets");
                 quit.Header = L("退出", "Quit");
             }
@@ -185,6 +235,24 @@ internal sealed class PetWindow : Window
         menu.Closed += (_, _) => menuOpen = false;
         ContextMenu = menu;
     }
+
+    string LocalizedClipName(string name) => Chinese
+        ? name switch
+        {
+            "idle" => "待机", "walk" => "走动", "walkLeft" => "向左走", "walkRight" => "向右走",
+            "sleep" => "睡觉", "rest" => "休息", "thinking" => "思考", "work" => "工作中",
+            "review" => "复核", "error" => "错误", "done" => "已完成", "cancelled" => "已取消",
+            "tool" => "使用工具", "interact" => "互动", "permission" => "等待授权",
+            "lookA" => "张望 A", "lookB" => "张望 B", _ => name
+        }
+        : name switch
+        {
+            "idle" => "Idle", "walk" => "Walk", "walkLeft" => "Walk left", "walkRight" => "Walk right",
+            "sleep" => "Sleep", "rest" => "Rest", "thinking" => "Thinking", "work" => "Working",
+            "review" => "Review", "error" => "Error", "done" => "Completed", "cancelled" => "Cancelled",
+            "tool" => "Using tools", "interact" => "Interact", "permission" => "Permission",
+            "lookA" => "Look A", "lookB" => "Look B", _ => name
+        };
 
     internal static string DisplayName(string id) => id switch
     {
@@ -194,14 +262,48 @@ internal sealed class PetWindow : Window
 
     internal void ShowAgents()
     {
+        if (primaryWindow != null)
+        {
+            primaryWindow.ShowAgents();
+            return;
+        }
         if (OpenAgents != null) OpenAgents();
-        else Say(L("本地 API 未启动，请检查端口和凭据", "Check API port and credentials"));
+        else OpenSettingsAtTab(1);
     }
 
     internal void ShowTasks()
     {
+        if (primaryWindow != null)
+        {
+            primaryWindow.ShowTasks();
+            return;
+        }
         if (OpenTasks != null) OpenTasks();
-        else Say(L("本地 API 未启动，请检查端口和凭据", "Check API port and credentials"));
+        else OpenSettingsAtTab(3);
+    }
+
+    internal void ShowChat()
+    {
+        var provider = new ChatProviderStore(DataDirectory).Load();
+        if (!provider.IsValid)
+        {
+            var host = primaryWindow ?? this;
+            host.OpenChatSettings(Pet.Id);
+            return;
+        }
+        if (chatWindow == null)
+        {
+            chatWindow = new PetChatWindow(this, () => (primaryWindow ?? this).OpenChatSettings(Pet.Id));
+            chatWindow.Closed += (_, _) => chatWindow = null;
+            chatWindow.Show();
+        }
+        chatWindow.Activate();
+    }
+
+    internal void OpenChatSettings(string petId)
+    {
+        OpenSettingsAtTab(5);
+        preferences?.ShowChatForPet(petId);
     }
 
     internal void ReloadCurrentPet()
@@ -213,20 +315,32 @@ internal sealed class PetWindow : Window
     {
         lastQuotes.Clear();
         ReloadCurrentPet();
+        chatWindow?.Retranslate();
         LanguageChanged?.Invoke();
     }
 
-    internal void ShowPreferences()
+    internal void ShowPreferences() => OpenSettingsAtTab(0);
+
+    internal void OpenSettingsAtTab(int tabIndex)
     {
+        if (primaryWindow != null)
+        {
+            primaryWindow.OpenSettingsAtTab(tabIndex);
+            return;
+        }
         if (preferences == null)
         {
-            preferences = new Preferences(this);
+            preferences = new Preferences(this, tabIndex);
             preferences.Closed += (_, _) =>
             {
                 preferences = null;
                 Preview(null);
             };
             preferences.Show();
+        }
+        else
+        {
+            preferences.SelectTab(tabIndex);
         }
         preferences.Activate();
     }
@@ -247,7 +361,8 @@ internal sealed class PetWindow : Window
         try
         {
             next = library.Load(id, Settings.Language, Sprite.Dimensions);
-            bitmap = new Bitmap(next.Sprite);
+            using var stream = File.OpenRead(next.Sprite);
+            bitmap = new Bitmap(stream);
         }
         catch (Exception ex) when (id != "default" && ex is IOException or UnauthorizedAccessException
             or InvalidDataException or JsonException or ArgumentException or NotSupportedException)
@@ -276,6 +391,7 @@ internal sealed class PetWindow : Window
 
     internal void ResizePet()
     {
+        if (isClosed || PlatformImpl == null) return;
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         FitToScreen(screen);
         if (IsVisible && screen != null) Place(screen.WorkingArea, Position, screen.Scaling);
@@ -284,6 +400,7 @@ internal sealed class PetWindow : Window
     void FitToScreen(Screen? screen)
     {
         double factor = Settings.Size(Pet.Id) / 100d;
+        if (IsDoNotDisturb) factor *= 0.55;
         double width = Math.Clamp(Pet.Width * Pet.Scale, 80, 480);
         double height = Math.Clamp(Pet.Height * Pet.Scale, 80, 480);
         if (screen != null)
@@ -292,8 +409,105 @@ internal sealed class PetWindow : Window
             factor = Math.Min(factor, Math.Max(1, screen.WorkingArea.Height / screen.Scaling - 56) / height);
         }
         sprite.Width = width * factor;
-        Width = Math.Max(120, sprite.Width);
+        Width = Math.Max(IsDoNotDisturb ? 88 : 120, sprite.Width);
         Height = 56 + height * factor;
+    }
+
+    internal void ToggleManualDoNotDisturb()
+    {
+        manualDoNotDisturb = !manualDoNotDisturb;
+        if (!manualDoNotDisturb) autoDndActive = false;
+        ApplyDoNotDisturbGeometry();
+    }
+
+    void ApplyDoNotDisturbGeometry()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        FitToScreen(screen);
+        if (screen != null && IsVisible)
+        {
+            var area = screen.WorkingArea;
+            if (IsDoNotDisturb)
+            {
+                bubble.IsVisible = false;
+                Place(area, new PixelPoint(area.Right - (int)Math.Ceiling(Width * screen.Scaling) - 6, Position.Y), screen.Scaling);
+            }
+            else
+            {
+                Place(area, Position, screen.Scaling);
+            }
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern bool IsWindowVisible(IntPtr hWnd);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr hWnd);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern bool IsZoomed(IntPtr hWnd);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr hWnd, out WinRect lpRect);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MonitorInfo lpmi);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassNameW(IntPtr hWnd, char[] lpClassName, int nMaxCount);
+    [SupportedOSPlatform("windows")]
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WinRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public WinRect Monitor;
+        public WinRect Work;
+        public uint Flags;
+    }
+
+    [SupportedOSPlatform("windows")]
+    static bool IsForeignFullscreenWindowActive()
+    {
+        IntPtr hwnd = GetForegroundWindow();
+        if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd) || IsZoomed(hwnd)) return false;
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        if (pid == (uint)Environment.ProcessId) return false;
+        var clsBuf = new char[128];
+        int len = GetClassNameW(hwnd, clsBuf, clsBuf.Length);
+        if (len > 0)
+        {
+            string cls = new(clsBuf, 0, len);
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
+                "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame")
+                return false;
+        }
+        if (!GetWindowRect(hwnd, out var rect)) return false;
+        // Standard titled windows (maximized IDEs/browsers) are not fullscreen games/slideshows.
+        const int GwlStyle = -16;
+        const int WsCaption = 0x00C00000;
+        if ((GetWindowLong32(hwnd, GwlStyle) & WsCaption) != 0) return false;
+        var mi = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        IntPtr mon = MonitorFromWindow(hwnd, 2);
+        if (mon == IntPtr.Zero || !GetMonitorInfoW(mon, ref mi)) return false;
+        return rect.Left <= mi.Monitor.Left && rect.Top <= mi.Monitor.Top &&
+               rect.Right >= mi.Monitor.Right && rect.Bottom >= mi.Monitor.Bottom;
     }
 
     internal void Recall()
@@ -330,6 +544,15 @@ internal sealed class PetWindow : Window
     void Pressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (e.ClickCount == 2)
+        {
+            press = null;
+            dragging = false;
+            e.Pointer.Capture(null);
+            ShowChat();
+            e.Handled = true;
+            return;
+        }
         BeginPress(this.PointToScreen(e.GetPosition(this)));
         e.Pointer.Capture(this);
     }
@@ -433,6 +656,7 @@ internal sealed class PetWindow : Window
     internal void Preview(string? name)
     {
         preview = name;
+        if (isClosed || PlatformImpl == null) return;
         if (name != null) sleeping = false;
         walkUntil = reactionUntil = 0;
         nextMove = Now + 8;
@@ -449,11 +673,26 @@ internal sealed class PetWindow : Window
 
     void Tick()
     {
+        if (isClosed || PlatformImpl == null) return;
         double now = Now;
         double elapsed = now - last;
         last = now;
         if (now >= speechUntil) bubble.IsVisible = false;
         if (press != null || menuOpen) return;
+
+        if (OperatingSystem.IsWindows() && now > 2.5 && now - lastFullscreenPoll >= 1.0 && preferences == null)
+        {
+            lastFullscreenPoll = now;
+            bool fs = Settings.AutoDoNotDisturb && IsForeignFullscreenWindowActive();
+            fullscreenConsecutiveTicks = fs ? Math.Min(2, fullscreenConsecutiveTicks + 1) : 0;
+            bool nextAuto = fullscreenConsecutiveTicks >= 2;
+            if (nextAuto != autoDndActive)
+            {
+                autoDndActive = nextAuto;
+                if (!manualDoNotDisturb) ApplyDoNotDisturbGeometry();
+            }
+        }
+
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen == null) return;
         var area = screen.WorkingArea;
@@ -463,17 +702,36 @@ internal sealed class PetWindow : Window
             FitToScreen(screen);
             Place(area, Position, dpi);
         }
-        bool roam = Settings.FreeMovement && !sleeping && agentAnimation == null && preferences == null &&
-                    now >= reactionUntil && motion.VelocityY == 0;
+        string personality = Settings.Personality(Pet.Id);
+        bool roam = Settings.FreeMovement && !IsDoNotDisturb && !sleeping && agentAnimation == null &&
+                    preferences == null && now >= reactionUntil && motion.VelocityY == 0;
         if (roam && now >= nextMove)
         {
             walkUntil = now + Random.Shared.Next(3, 7);
-            nextMove = walkUntil + Random.Shared.Next(9, 21);
+            (int minWait, int maxWait) = personality switch
+            {
+                "lively" => (5, 13),
+                "quiet" => (15, 31),
+                "focused" => (12, 25),
+                _ => (9, 21)
+            };
+            nextMove = walkUntil + Random.Shared.Next(minWait, maxWait);
         }
-        if (!sleeping && agentAnimation == null && preview == null && IsVisible && !bubble.IsVisible &&
-            nextIdleQuote > 0 && now >= nextIdleQuote)
+        if (!sleeping && !IsDoNotDisturb && agentAnimation == null && preview == null && IsVisible &&
+            !bubble.IsVisible && nextIdleQuote > 0 && now >= nextIdleQuote)
         {
-            SayQuote("idle");
+            int chance = personality switch { "lively" => 100, "quiet" => 25, "focused" => 45, _ => 70 };
+            if (Random.Shared.Next(100) < chance)
+            {
+                string? fallback = personality switch
+                {
+                    "lively" => L("准备好开启下一段冒险啦！", "Ready for our next adventure!"),
+                    "quiet" => L("我在这里陪着你。", "I am here with you."),
+                    "focused" => L("一步一个脚印，也要记得休息一下。", "One step at a time. Remember to take a break."),
+                    _ => null
+                };
+                SayQuote("idle", fallback);
+            }
             nextIdleQuote = now + Random.Shared.Next(120, 301);
         }
         bool left = motion.Direction < 0;
