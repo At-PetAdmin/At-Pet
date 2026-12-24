@@ -113,12 +113,14 @@ public sealed class TestApp : Application
             pet.ShowPreferences();
             await Task.Delay(350);
             var settings = desktop.Windows.OfType<Preferences>().Single();
-            var selects = settings.GetVisualDescendants().OfType<ComboBox>().ToList();
-            selects[0].SelectedIndex = 0;
-            selects[1].SelectedItem = "sleep";
-            var sliders = settings.GetVisualDescendants().OfType<Slider>().ToList();
-            sliders[0].Value = 125;
-            sliders[1].Value = 1;
+            var library = settings.GetVisualDescendants().OfType<ListBox>().Single();
+            Check(library.ItemCount == 5 && library.SelectedItem as string == "builtin-gemini", "library shows installed pets");
+            library.SelectedIndex = 0;
+            var clips = settings.GetVisualDescendants().OfType<ComboBox>().Single();
+            clips.SelectedItem = "sleep";
+            var sliders = settings.GetVisualDescendants().OfType<Slider>().ToDictionary(s => s.Name!);
+            sliders["PetSize"].Value = 125;
+            sliders["FrameRate"].Value = 1;
             int slowFrame = pet.Frame;
             await Task.Delay(1300);
             Check(pet.Frame != slowFrame, "one FPS playback");
@@ -131,16 +133,35 @@ public sealed class TestApp : Application
                 "new 30 FPS clip starts at zero after a long 1 FPS interval");
             pet.Settings.AnimationFps.Remove(fast);
             pet.Preview("sleep");
-            sliders[1].Value = 7;
+            sliders["FrameRate"].Value = 7;
             await Task.Delay(200);
             Check(pet.Pet.Id == "default" && pet.Current.Name == "sleep", "live preferences preview");
             CheckRender(settings, "preferences");
+            var tabs = settings.GetVisualDescendants().OfType<TabControl>().Single();
+            tabs.SelectedIndex = 1;
+            await Task.Delay(300);
+            Check(settings.GetVisualDescendants().OfType<CheckBox>().Count() == 2, "general settings tab");
+            CheckRender(settings, "general");
+            tabs.SelectedIndex = 0;
+            await Task.Delay(300);
+            Check(library.SelectedIndex == 0 && clips.SelectedItem as string == "sleep", "tab change retains selection");
             settings.Close();
             var stored = new SettingsStore(temp.FullName).Load(() => throw new Exception("reimported settings"));
             Check(stored.Size("default") == 125 && stored.Size("builtin-gemini") == 100 &&
                 stored.Fps("default", pet.Pet.Clips["sleep"]) == 7 &&
                 stored.Fps("default", pet.Pet.Clips["idle"]) == 8, "per-pet size and per-clip FPS");
             Check(pet.Current.Name == "idle", "preview ends on close");
+            pet.Settings.Language = "en";
+            pet.ShowPreferences();
+            var compact = desktop.Windows.OfType<Preferences>().Single();
+            compact.Width = compact.MinWidth;
+            compact.Height = compact.MinHeight;
+            await Task.Delay(350);
+            CheckRender(compact, "preferences-compact");
+            Check(compact.GetVisualDescendants().OfType<ListBox>().Single().Bounds.Width > 200,
+                "compact library keeps usable list width");
+            compact.Close();
+            pet.Settings.Language = "zh_CN";
             var resting = pet.Position;
             for (int i = 0; i < 48 && pet.Position == resting; i++) await Task.Delay(200);
             Check(pet.Current.Name == "walk" && pet.Position.X != resting.X, "native roaming");

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 
 namespace AtPet.Desktop;
@@ -11,8 +12,10 @@ namespace AtPet.Desktop;
 internal sealed class Preferences : Window
 {
     readonly PetWindow pet;
-    readonly Sprite preview = new() { Width = 80, Height = 84, Margin = new Thickness(0, 0, 16, 0) };
-    readonly ComboBox pets = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly Sprite preview = new() { Width = 170, Height = 180, VerticalAlignment = VerticalAlignment.Center };
+    readonly ListBox pets = new() { Name = "Library", MinHeight = 200 };
+    readonly Dictionary<string, (Pet Pet, Bitmap Sheet)> thumbnails = [];
+    readonly TextBlock details = new() { TextWrapping = TextWrapping.Wrap };
     readonly ComboBox clips = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly Slider size = Range(50, 200, 5);
     readonly Slider fps = Range(1, 30, 1);
@@ -37,51 +40,69 @@ internal sealed class Preferences : Window
     {
         pet = window;
         string L(string zh, string en) => pet.L(zh, en);
-        Title = L("At-Pet · 桌宠设置", "At-Pet · Preferences");
-        Width = 436;
-        Height = 680;
-        MinWidth = 360;
-        MinHeight = 380;
+        Title = L("At-Pet 设置与桌宠库", "At-Pet settings and library");
+        Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "assets", "logo.png"));
+        Width = 940;
+        Height = 760;
+        MinWidth = 720;
+        MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var panel = new StackPanel { Margin = new Thickness(24, 16, 24, 20), Spacing = 8 };
-        void Label(string text, Control? value = null)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            if (value != null)
-            {
-                DockPanel.SetDock(value, Dock.Right);
-                row.Children.Add(value);
-            }
-            row.Children.Add(new TextBlock { Text = text, FontWeight = FontWeight.SemiBold });
-            panel.Children.Add(row);
-        }
-        var header = new DockPanel();
-        DockPanel.SetDock(preview, Dock.Left);
-        header.Children.Add(preview);
-        header.Children.Add(new StackPanel
-        {
-            Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                new TextBlock { Text = L("当前桌宠", "Active pet"), FontWeight = FontWeight.SemiBold },
-                pets
-            }
-        });
-        panel.Children.Add(header);
 
+        static TextBlock Heading(string text) => new()
+        {
+            Text = text, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center
+        };
+        static void Place(Grid grid, Control control, int column, int row)
+        {
+            Grid.SetColumn(control, column);
+            Grid.SetRow(control, row);
+            grid.Children.Add(control);
+        }
+        static Button ActionButton(string label, Action action)
+        {
+            var button = new Button { Content = label, HorizontalContentAlignment = HorizontalAlignment.Center };
+            button.Click += (_, _) => action();
+            return button;
+        }
+        static Grid Adjust(string label, Slider slider, TextBlock value, Action restore)
+        {
+            var row = new Grid { ColumnDefinitions = new("88,*,64,Auto"), ColumnSpacing = 8 };
+            value.VerticalAlignment = VerticalAlignment.Center;
+            value.HorizontalAlignment = HorizontalAlignment.Center;
+            var reset = ActionButton("↺", restore);
+            ToolTip.SetTip(reset, label);
+            Avalonia.Automation.AutomationProperties.SetName(reset, label);
+            Place(row, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, 0, 0);
+            Place(row, slider, 1, 0);
+            Place(row, value, 2, 0);
+            Place(row, reset, 3, 0);
+            return row;
+        }
+
+        pets.ItemTemplate = new FuncDataTemplate<string>((id, _) => id == null ? null : LibraryRow(id));
+        var library = new Grid { RowDefinitions = new("36,*,Auto"), RowSpacing = 10 };
+        Place(library, Heading(L("已安装的桌宠", "Installed pets")), 0, 0);
+        Place(library, pets, 0, 1);
         var importFolder = new Button { Content = L("导入文件夹…", "Import folder…") };
         var importFiles = new Button { Content = L("导入配置+图…", "Import files…") };
         editJson.Content = L("编辑 pet.json…", "Edit pet.json…");
         deletePet.Content = L("删除桌宠", "Delete pet");
-        panel.Children.Add(new WrapPanel
+        var actions = new Grid { ColumnDefinitions = new("*,*"), RowDefinitions = new("Auto,Auto"), RowSpacing = 8, ColumnSpacing = 8 };
+        Button[] buttons = [importFiles, importFolder, editJson, deletePet];
+        for (int i = 0; i < buttons.Length; i++)
         {
-            Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6,
-            Children = { importFolder, importFiles, editJson, deletePet }
-        });
-        panel.Children.Add(status);
-        Label(L("显示大小", "Size"), sizeValue);
-        panel.Children.Add(size);
-        Label(L("动作预览", "Preview animation"));
+            buttons[i].HorizontalAlignment = HorizontalAlignment.Stretch;
+            buttons[i].HorizontalContentAlignment = HorizontalAlignment.Center;
+            Place(actions, buttons[i], i % 2, i / 2);
+        }
+        deletePet.Foreground = Brushes.IndianRed;
+        Place(library, actions, 0, 2);
+
+        fps.Name = "FrameRate";
+        size.Name = "PetSize";
+        var header = new Grid { ColumnDefinitions = new("*,160") };
+        Place(header, Heading(L("动作预览", "Animation preview")), 0, 0);
+        Place(header, clips, 1, 0);
         clips.ItemTemplate = new FuncDataTemplate<string>((name, _) => new TextBlock
         {
             Text = pet.Chinese ? name switch
@@ -97,12 +118,38 @@ internal sealed class Preferences : Window
                 "lookA" => "Look A", "lookB" => "Look B", _ => name
             }
         });
-        panel.Children.Add(clips);
-        Label(L("播放速度", "Frame rate"), fpsValue);
-        panel.Children.Add(fps);
-        var reset = new Button { Content = L("重置大小和当前动作帧率", "Reset size and current frame rate") };
-        panel.Children.Add(reset);
-        panel.Children.Add(new Separator { Margin = new Thickness(0, 6) });
+        var stage = new Grid { MinHeight = 218, Children = { new Checkerboard(), preview } };
+        var controls = new StackPanel { Spacing = 4, Margin = new Thickness(12, 8) };
+        controls.Children.Add(Adjust(L("播放帧率", "Frame rate"), fps, fpsValue, () =>
+        {
+            if (clips.SelectedItem is not string name) return;
+            pet.Settings.AnimationFps.Remove(DesktopSettings.Key(pet.Pet.Id, name));
+            RefreshValues();
+            pet.Save();
+        }));
+        controls.Children.Add(Adjust(L("桌宠大小", "Pet size"), size, sizeValue, () =>
+        {
+            pet.Settings.SizePercent.Remove(pet.Pet.Id);
+            RefreshValues();
+            pet.ResizePet();
+            pet.Save();
+        }));
+        var player = new Grid { RowDefinitions = new("*,Auto") };
+        Place(player, stage, 0, 0);
+        Place(player, controls, 0, 1);
+        var right = new Grid { RowDefinitions = new("36,*,Auto,Auto"), RowSpacing = 10 };
+        Place(right, header, 0, 0);
+        Place(right, new Border
+        {
+            BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.Parse("#40778BA0")),
+            CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = player
+        }, 0, 1);
+        Place(right, new Expander
+        {
+            Header = L("桌宠信息", "Pet details"), Content = details, HorizontalAlignment = HorizontalAlignment.Stretch
+        }, 0, 2);
+
+        var panel = new StackPanel { Spacing = 12, Width = 530, HorizontalAlignment = HorizontalAlignment.Left };
         void Toggle(string name, bool initial, Action<bool> set)
         {
             var toggle = new CheckBox { Content = name, IsChecked = initial };
@@ -115,27 +162,61 @@ internal sealed class Preferences : Window
         }
         Toggle(L("自由移动", "Roam freely"), pet.Settings.FreeMovement, on => pet.Settings.FreeMovement = on);
         Toggle(L("开启重力", "Gravity"), pet.Settings.Gravity, on => pet.Settings.Gravity = on);
-        Label(L("重力倍率", "Gravity scale"), gravityScaleValue);
-        panel.Children.Add(gravityScale);
-        Label(L("界面语言", "Language"));
+        panel.Children.Add(Adjust(L("重力倍率", "Gravity"), gravityScale, gravityScaleValue, () => gravityScale.Value = 1));
+        panel.Children.Add(Heading(L("界面语言", "Language")));
         panel.Children.Add(language);
-        panel.Children.Add(new Separator { Margin = new Thickness(0, 6) });
-        Label(L("语录包（5 类：poke/done/error/cancel/idle）", "Quote packs (poke/done/error/cancel/idle)"));
+        panel.Children.Add(Heading(L("全局语录", "Global quotes")));
         var importPetQuotes = new Button { Content = L("导入独立语录…", "Import pet quotes…") };
         var resetPetQuotes = new Button { Content = L("恢复全局语录", "Use global quotes") };
         var importGlobalQuotes = new Button { Content = L("导入全局语录…", "Import global quotes…") };
-        panel.Children.Add(new WrapPanel
+        panel.Children.Add(importGlobalQuotes);
+        Place(right, new StackPanel
         {
-            Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6,
-            Children = { importPetQuotes, resetPetQuotes, importGlobalQuotes }
-        });
-        panel.Children.Add(new TextBlock
+            Spacing = 8, Children =
+            {
+                Heading(L("独立语录", "Pet quotes")),
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { importPetQuotes, resetPetQuotes } }
+            }
+        }, 0, 3);
+        var columns = new Grid { ColumnDefinitions = new("2*,3*"), ColumnSpacing = 20, MinHeight = 530 };
+        Place(columns, library, 0, 0);
+        Place(columns, right, 1, 0);
+        var tabs = new TabControl
         {
-            Text = L("设置自动保存。关闭窗口后结束预览，恢复日常动作。",
-                "Changes save automatically. Close this window to resume normal activity."),
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .72
-        });
-        Content = new ScrollViewer { Content = panel };
+            Items =
+            {
+                new TabItem { FontSize = 16, Header = L("桌宠库与预览", "Library and preview"), Content = new ScrollViewer { Content = columns } },
+                new TabItem { FontSize = 16, Header = L("常规设置", "General"), Content = new ScrollViewer { Content = panel } }
+            }
+        };
+        var tools = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Children =
+            {
+                ActionButton(L("Agent 事件接入", "Agent connections"), pet.ShowAgents),
+                ActionButton(L("任务面板", "Tasks"), pet.ShowTasks)
+            }
+        };
+        var footer = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 12 };
+        var hint = new TextBlock
+        {
+            Text = L("选中即切换桌宠，设置自动保存。", "Selecting a pet switches immediately. Changes save automatically."),
+            VerticalAlignment = VerticalAlignment.Center, Opacity = .75, TextWrapping = TextWrapping.Wrap
+        };
+        Place(footer, hint, 0, 0);
+        Place(footer, status, 0, 0);
+        Place(footer, ActionButton(L("关闭", "Close"), Close), 1, 0);
+        var root = new Grid { Margin = new Thickness(18, 12), RowDefinitions = new("*,Auto"), RowSpacing = 12 };
+        Place(root, tabs, 0, 0);
+        Place(root, tools, 0, 0);
+        Place(root, footer, 0, 1);
+        Content = root;
+        status.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) hint.IsVisible = !status.IsVisible;
+        };
 
         void ShowNotice(string text, bool isError)
         {
@@ -308,22 +389,57 @@ internal sealed class Preferences : Window
             pet.Save();
             pet.NotifyLanguageChanged();
         };
-        reset.Click += (_, _) =>
-        {
-            pet.Settings.SizePercent.Remove(pet.Pet.Id);
-            pet.Settings.AnimationFps.Remove(DesktopSettings.Key(pet.Pet.Id, (string)clips.SelectedItem!));
-            RefreshValues();
-            pet.ResizePet();
-            pet.Save();
-        };
         pet.Updated += Refresh;
         Closed += (_, _) =>
         {
             saveTimer.Stop();
             if (dirty) { dirty = false; pet.Save(); }
             pet.Updated -= Refresh;
+            foreach (var thumb in thumbnails.Values) thumb.Sheet.Dispose();
         };
         Refresh();
+    }
+
+    Control LibraryRow(string id)
+    {
+        var thumb = new Sprite { Width = 36, Height = 38 };
+        if (PetLibrary.IsBundled(id))
+        {
+            if (!thumbnails.TryGetValue(id, out var item))
+            {
+                var model = pet.Library.Load(id, pet.Settings.Language, Sprite.Dimensions);
+                using var stream = File.OpenRead(model.Sprite);
+                var sheet = Bitmap.DecodeToWidth(stream, 40 * Sprite.Dimensions(model.Sprite).Item1 / model.Width);
+                item = (model with { Width = 40, Height = (int)Math.Round(40d * model.Height / model.Width) }, sheet);
+                thumbnails.Add(id, item);
+            }
+            var clip = item.Pet.Clips[item.Pet.Default];
+            thumb.ShowFrame(item.Sheet, item.Pet, clip.Frames[0], false);
+        }
+        var row = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(thumb, Dock.Left);
+        row.Children.Add(thumb);
+        row.Children.Add(new TextBlock
+        {
+            Text = PetWindow.DisplayName(id) + (PetLibrary.IsBundled(id) ? pet.L("（内置）", " (built-in)") : ""),
+            Margin = new Thickness(10, 0), VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        return row;
+    }
+
+    sealed class Checkerboard : Control
+    {
+        static readonly IBrush Light = new SolidColorBrush(Color.Parse("#0A789ABA"));
+        static readonly IBrush Dark = new SolidColorBrush(Color.Parse("#20789ABA"));
+        public override void Render(DrawingContext context)
+        {
+            const int tile = 16;
+            for (int y = 0; y < Bounds.Height; y += tile)
+                for (int x = 0; x < Bounds.Width; x += tile)
+                    context.FillRectangle(((x + y) / tile % 2 == 0) ? Light : Dark,
+                        new Rect(x, y, Math.Min(tile, Bounds.Width - x), Math.Min(tile, Bounds.Height - y)));
+        }
     }
 
     internal void UpdatePreview() => pet.DrawPreview(preview);
@@ -332,8 +448,14 @@ internal sealed class Preferences : Window
     {
         syncing = true;
         status.IsVisible = false;
-        ids = pet.Ids.ToList();
-        pets.ItemsSource = ids.Select(PetWindow.DisplayName).ToList();
+        var installed = pet.Ids;
+        if (!ids.SequenceEqual(installed))
+        {
+            ids = installed.ToList();
+            pets.ItemsSource = ids;
+        }
+        details.Text = $"{pet.Pet.Name}  ·  {pet.Pet.Width} × {pet.Pet.Height} px  ·  {pet.Pet.Clips.Count} " +
+            pet.L("个动作", "animations");
         pets.SelectedIndex = ids.IndexOf(pet.Pet.Id);
         clips.ItemsSource = pet.Pet.Clips.Keys.ToList();
         clips.SelectedItem = pet.Pet.Default;
