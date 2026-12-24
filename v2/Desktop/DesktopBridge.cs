@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AtPet.Gateway;
 using Avalonia.Threading;
 
@@ -20,23 +19,6 @@ internal sealed class DesktopBridge : IDisposable
     AgentWindow? agents;
     TasksWindow? tasks;
     bool hidden;
-
-    internal static DesktopBridge? Start(PetWindow main)
-    {
-        try
-        {
-            var options = ApiOptions.FromDesktop(main.Settings);
-            var api = Task.Run(() => LocalApi.Start(options)).GetAwaiter().GetResult();
-            return new DesktopBridge(main, api, options);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
-            InvalidDataException or InvalidOperationException or FormatException or ArgumentException or
-            System.Security.SecurityException or System.Net.Sockets.SocketException)
-        {
-            main.Say(main.L("本地 API 未启动，请检查端口和凭据", "Local API unavailable. Check port and credentials."));
-            return null;
-        }
-    }
 
     internal DesktopBridge(PetWindow main, LocalApi api, ApiOptions options)
     {

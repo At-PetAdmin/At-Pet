@@ -65,6 +65,9 @@ public sealed class TestApp : Application
             Check(pet.IsVisible && pet.Topmost && pet.ActualTransparencyLevel == WindowTransparencyLevel.Transparent,
                 $"transparent window ({pet.ActualTransparencyLevel})");
             Check(tray.IsVisible && tray.Menu?.Items.Count == 9, "tray and native menu");
+            Check(tray.Icon != null && pet.Icon != null && (!OperatingSystem.IsWindows() || pet.ShowInTaskbar),
+                "primary Windows taskbar and notification icons");
+            await VerifyRecovery(desktop, pet, tray, temp.FullName);
             Check(pet.Ids.Count == 5, "built-in catalog");
             int frame = pet.Frame;
             await Task.Delay(300);
@@ -153,6 +156,73 @@ public sealed class TestApp : Application
         {
             temp.Delete(true);
             desktop.Shutdown(result);
+        }
+    }
+
+    static async Task VerifyRecovery(IClassicDesktopStyleApplicationLifetime desktop, PetWindow pet, TrayIcon tray, string data)
+    {
+        var path = Path.Combine(data, "v2", "desktop.json");
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            pet.Settings.GravityScale = 1.4;
+            pet.Save();
+            pet.Settings.GravityScale = 1.7;
+            pet.Save();
+            await Task.Delay(150);
+        }
+        await Task.Delay(600);
+        Check(new SettingsStore(data).Load().GravityScale == 1.7, "latest settings survive transient file sharing conflict");
+        pet.Settings.GravityScale = 1;
+        var previous = Environment.GetEnvironmentVariable("AT_PET_PORT");
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        try
+        {
+            Environment.SetEnvironmentVariable("AT_PET_PORT", port.ToString());
+            using var host = new BridgeHost(pet, tray, Path.Combine(data, "recovery"));
+            Check(!host.Connected && pet.OpenAgents != null, "busy API port keeps recovery available");
+            pet.ShowAgents();
+            var dialog = desktop.Windows.OfType<ApiRecovery>().Single();
+            await Task.Delay(200);
+            CheckRender(dialog, "api-recovery");
+            Check(!dialog.Port.IsEnabled && dialog.Port.Text == port.ToString(), "environment port has priority");
+            listener.Stop();
+            dialog.Retry();
+            Check(host.Connected && !dialog.IsVisible && tray.ToolTipText == "At-Pet", "retry restores API without restarting");
+        }
+        finally { Environment.SetEnvironmentVariable("AT_PET_PORT", previous); }
+
+        var originalPort = pet.Settings.ApiPort;
+        try
+        {
+            Environment.SetEnvironmentVariable("AT_PET_PORT", null);
+            listener.Start();
+            pet.Settings.ApiPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            using var host = new BridgeHost(pet, tray, Path.Combine(data, "recovery"));
+            pet.ShowTasks();
+            var dialog = desktop.Windows.OfType<ApiRecovery>().Single();
+            await Task.Delay(200);
+            CheckRender(dialog, "api-port");
+            dialog.Port.Text = "80";
+            dialog.Retry();
+            Check(!host.Connected && dialog.IsVisible, "invalid replacement port rejected");
+            using var alternate = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            alternate.Start();
+            int replacement = ((System.Net.IPEndPoint)alternate.LocalEndpoint).Port;
+            alternate.Stop();
+            dialog.Port.Text = replacement.ToString();
+            dialog.Retry();
+            using var http = new HttpClient();
+            using var response = await http.GetAsync($"http://127.0.0.1:{replacement}/health");
+            Check(response.IsSuccessStatusCode && new SettingsStore(data).Load().ApiPort == replacement,
+                "replacement port serves health and persists");
+        }
+        finally
+        {
+            pet.Settings.ApiPort = originalPort;
+            pet.Save();
+            Environment.SetEnvironmentVariable("AT_PET_PORT", previous);
         }
     }
 

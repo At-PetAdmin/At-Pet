@@ -14,11 +14,12 @@ public record ApiOptions(int Port = 8765, bool AuthenticationRequired = true,
     public Dictionary<string, string> Bindings { get; } = new();
     public bool ShowSubagents { get; init; }
 
+    public static int? EnvironmentPort => int.TryParse(Environment.GetEnvironmentVariable("AT_PET_PORT"),
+        out int port) && port is > 0 and <= 65535 ? port : null;
+
     public static ApiOptions FromDesktop(DesktopSettings? settings = null)
     {
-        int.TryParse(Environment.GetEnvironmentVariable("AT_PET_PORT"), out int port);
-        if (port is < 1 or > 65535)
-            port = settings is { ApiPort: >= 1024 and <= 65535 } s ? s.ApiPort : 8765;
+        int port = EnvironmentPort ?? (settings is { ApiPort: >= 1024 and <= 65535 } s ? s.ApiPort : 8765);
         var options = new ApiOptions(
             port,
             settings?.AuthenticationRequired ?? true,

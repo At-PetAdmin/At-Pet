@@ -71,7 +71,8 @@ internal sealed class PetWindow : Window
 
         Title = "At-Pet";
         WindowDecorations = WindowDecorations.None;
-        ShowInTaskbar = false;
+        ShowInTaskbar = OperatingSystem.IsWindows() && !isCompanion;
+        if (!isCompanion) Icon = DesktopApp.LoadIcon();
         ShowActivated = false;
         CanResize = false;
         Topmost = true;
@@ -108,10 +109,20 @@ internal sealed class PetWindow : Window
             timer.Start();
         };
         timer.Tick += (_, _) => Tick();
+        retrySave.Tick += (_, _) =>
+        {
+            retrySave.Stop();
+            TrySave(retriesLeft);
+        };
         Closed += (_, _) =>
         {
             timer.Stop();
             preferences?.Close();
+            if (retrySave.IsEnabled)
+            {
+                retrySave.Stop();
+                TrySave(0);
+            }
             sheet.Dispose();
         };
     }
@@ -231,12 +242,27 @@ internal sealed class PetWindow : Window
         preferences.Activate();
     }
 
+    readonly DispatcherTimer retrySave = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    int retriesLeft;
+
     internal void Save()
     {
+        retrySave.Stop();
+        TrySave(5);
+    }
+
+    void TrySave(int remaining)
+    {
         try { store.Save(Settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException ex) when (remaining > 0 && (ex.HResult & 0xffff) is 32 or 33)
         {
-            Say(L("设置保存失败", "Could not save settings"));
+            // A reader may briefly block atomic replacement. Retry the latest state on the UI thread.
+            retriesLeft = remaining - 1;
+            retrySave.Start();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Say(L("设置保存失败，请检查目录权限或文件占用", "Cannot save settings. Check permissions or file locks."));
         }
     }
 
