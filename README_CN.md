@@ -7,6 +7,11 @@
 
 使用 C# 15、.NET 11 和 WinUI 3 编写。欢迎加入 [QQ 交流群](https://qm.qq.com/q/MnHKbgZ9ke)。
 
+<p>
+  <img src="docs/screenshots/pets-zh.png" width="560" alt="桌宠库：左侧是五只桌宠，右侧可以预览动作、调整播放速度和大小">
+  <img src="docs/screenshots/permission-zh.png" width="410" alt="权限请求：Claude Code 请求使用 Bash，并提示此操作可能有危险">
+</p>
+
 ## 功能
 
 - **桌面上的桌宠**：可以拖到任何位置、戳一戳，也可以让它自由移动或落到任务栏上。点击桌宠旁边的空白处会直接点到后面的窗口。

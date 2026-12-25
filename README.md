@@ -7,6 +7,11 @@ tool when they do, celebrates when a task is done, and brings permission request
 
 Written in C# 15 on .NET 11, with WinUI 3. Community: [QQ group](https://qm.qq.com/q/MnHKbgZ9ke).
 
+<p>
+  <img src="docs/screenshots/pets.png" width="560" alt="The pet library: five pets on the left, a preview with animation, speed and size on the right">
+  <img src="docs/screenshots/permission.png" width="410" alt="A permission request: Claude Code wants to use Bash, with a warning that this could do damage">
+</p>
+
 ## Features
 
 - **Pets on your desktop.** Drag them anywhere, poke them, let them roam or fall to the taskbar. Clicks beside the
