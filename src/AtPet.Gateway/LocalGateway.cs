@@ -39,7 +39,7 @@ public sealed class LocalGateway : IAsyncDisposable
         try
         {
             return new LocalGateway(state, await HttpServer.StartAsync(options.Port,
-                stopping => new ApiHandler(authenticator, state, time, stopping).HandleAsync, cancel).ConfigureAwait(false));
+                stopping => new ApiHandler(authenticator, state, time, stopping).HandleAsync, time, cancel).ConfigureAwait(false));
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {

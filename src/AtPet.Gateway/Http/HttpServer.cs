@@ -21,11 +21,12 @@ internal sealed class HttpServer : IAsyncDisposable
 
     readonly KestrelServer kestrel;
     readonly CancellationTokenSource stopping;
+    readonly TimeProvider time;
     readonly Lazy<Task> stop;
 
-    HttpServer(KestrelServer kestrel, CancellationTokenSource stopping)
+    HttpServer(KestrelServer kestrel, CancellationTokenSource stopping, TimeProvider time)
     {
-        (this.kestrel, this.stopping) = (kestrel, stopping);
+        (this.kestrel, this.stopping, this.time) = (kestrel, stopping, time);
         Address = new(kestrel.Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single());
         stop = new(StopAsync);
     }
@@ -33,7 +34,8 @@ internal sealed class HttpServer : IAsyncDisposable
     public Uri Address { get; }
 
     /// <param name="createHandler">Receives a token that ends long requests when the server stops.</param>
-    public static async Task<HttpServer> StartAsync(int port, Func<CancellationToken, RequestDelegate> createHandler, CancellationToken cancel)
+    public static async Task<HttpServer> StartAsync(int port, Func<CancellationToken, RequestDelegate> createHandler, TimeProvider time,
+        CancellationToken cancel)
     {
         var options = new KestrelServerOptions { AddServerHeader = false };
         options.Limits.MaxConcurrentConnections = 64;
@@ -50,7 +52,7 @@ internal sealed class HttpServer : IAsyncDisposable
         try
         {
             await kestrel.StartAsync(new Application(createHandler(stopping.Token)), cancel).ConfigureAwait(false);
-            return new(kestrel, stopping);
+            return new(kestrel, stopping, time);
         }
         catch
         {
@@ -65,7 +67,7 @@ internal sealed class HttpServer : IAsyncDisposable
     async Task StopAsync()
     {
         await stopping.CancelAsync().ConfigureAwait(false);
-        using var timeout = new CancellationTokenSource(StopTimeout);
+        using var timeout = new CancellationTokenSource(StopTimeout, time);
         await kestrel.StopAsync(timeout.Token).ConfigureAwait(false);
         kestrel.Dispose();
         stopping.Dispose();

@@ -77,10 +77,24 @@ internal sealed class TestGateway : IAsyncDisposable
         finally { Gateway.Changed -= Signal; }
     }
 
+    /// <summary>Stops the gateway and lets the time pass that it gives to connections before it cuts them off.</summary>
+    public async Task StopAsync()
+    {
+        var stopped = Gateway.DisposeAsync().AsTask();
+        // Counted, so that a busy PC gets more time. It has to be less than the ten seconds after which half a request ends by itself.
+        for (int i = 0; i < 250 && !stopped.IsCompleted; i++)
+        {
+            Time.Advance(TimeSpan.FromSeconds(1));
+            await Task.WhenAny(stopped, Task.Delay(20));
+        }
+        Assert.True(stopped.IsCompleted, "The gateway did not stop.");
+        await stopped;
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (var client in clients) client.Dispose();
-        if (Gateway is not null) await Gateway.DisposeAsync();
+        if (Gateway is not null) await StopAsync();
         files.Dispose();
     }
 }

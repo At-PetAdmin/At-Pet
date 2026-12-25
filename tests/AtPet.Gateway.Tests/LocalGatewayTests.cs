@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -67,9 +66,8 @@ public sealed class LocalGatewayTests : IDisposable
         var hook = test.PostAsync("claudecode", "agent-event/claudecode", new { session_id = "s", hook_event_name = "PermissionRequest", tool_name = "Bash" });
         await test.WaitForAsync(snapshot => snapshot.Prompts.Length > 0);
 
-        var watch = Stopwatch.StartNew();
-        await gateway.DisposeAsync();
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Stopping took {watch.Elapsed}.");
+        // The clock stands still. So this only ends if nobody has to be cut off, however busy the PC is.
+        await gateway.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10), Cancel);
         await gateway.DisposeAsync();
         Assert.Equal((HttpStatusCode.OK, "{}"), ((await hook).Status, (await hook).Body.GetRawText()));
         while (await reader.ReadLineAsync(Cancel) is { } line) Assert.True(line is "" || line.StartsWith("data: "));
@@ -78,6 +76,18 @@ public sealed class LocalGatewayTests : IDisposable
         Assert.Equal(gateway.Address, next.Address);
         await next.DisposeAsync();
         await test.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Half_a_request_does_not_hold_up_the_end()
+    {
+        await using var test = await TestGateway.StartAsync();
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, test.Gateway.Address.Port, Cancel);
+        await client.GetStream().WriteAsync("GET /health HTTP/1.1\r\n"u8.ToArray(), Cancel);
+        // Nothing tells when it has arrived. Before that, there would be nothing to wait for.
+        await Task.Delay(100, Cancel);
+        await test.StopAsync();
     }
 
     [Fact]

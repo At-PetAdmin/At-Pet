@@ -9,7 +9,8 @@ namespace AtPet.Companion.Tests.ViewModels;
 
 public sealed class TasksViewModelTests : IDisposable
 {
-    static readonly DateTimeOffset Noon = new(2026, 5, 4, 12, 0, 0, DateTimeOffset.Now.Offset);
+    // Local, because the offset of that day can differ from today's.
+    static readonly DateTimeOffset Noon = new DateTime(2026, 5, 4, 12, 0, 0, DateTimeKind.Local);
 
     readonly TestProfile profile = new();
     readonly SettingsService settings;

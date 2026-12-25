@@ -41,10 +41,12 @@ jobs:
       - name: Test
         shell: pwsh
         run: |
-          foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
-            dotnet test --project $project.FullName -c Release
-            if ($LASTEXITCODE) { throw "$($project.BaseName) failed." }
+          # All of them, so that one run shows everything that fails.
+          $failed = foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
+            dotnet test --project $project.FullName -c Release | Out-Host
+            if ($LASTEXITCODE) { $project.BaseName }
           }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
 
       - name: Package
         shell: pwsh
