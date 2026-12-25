@@ -44,6 +44,22 @@ public sealed class HookCommandTests
         Assert.Equal(expected, (await PostAsync(payload, "claude-code", hook))["eventId"].ToText());
 
     [Fact]
+    public async Task Codex_reports_one_outcome_per_turn_even_when_the_other_hook_arrives_late()
+    {
+        static async Task<string> EventId(string turn, string hook) =>
+            (await PostAsync($$"""{"session_id":"chat","turn_id":"{{turn}}"}""", "openai-codex", hook))["eventId"].ToText();
+
+        string start = await EventId("one", "UserPromptSubmit");
+        string end = await EventId("one", "Stop");
+        // Keep the same ids when a Node plugin and the installed bridge both report the turn.
+        Assert.Equal("b58f8097f13cc0d42ecb1611f010e22fe29f4e0db99663c8f9c52715e5cf3255", start);
+        Assert.Equal("eff4b565e8a5b858c59b97460122a8e85603ba7b55b32a4471af0db3c7e2beb3", end);
+        Assert.Equal(start, await EventId("one", "UserPromptSubmit"));
+        Assert.Equal(end, await EventId("one", "Interrupt"));
+        Assert.NotEqual(end, await EventId("two", "Interrupt"));
+    }
+
+    [Fact]
     public async Task Structured_values_are_not_mistaken_for_ids()
     {
         var body = await PostAsync("""{"session_id":"s","event_id":{"a":1},"tool_use_id":[1],"sequence":1}""", "claude-code", "Stop");

@@ -17,7 +17,7 @@ internal static partial class HookConfiguration
     /// <summary>Makes <paramref name="command"/> the only At-Pet sender, once for each event.</summary>
     /// <returns>The new content, or null when nothing has to change.</returns>
     /// <exception cref="SetupException">The content is not a configuration this can be merged into.</exception>
-    public static string? Merge(string? content, string command, IEnumerable<string> events)
+    public static string? Merge(string? content, string command, IEnumerable<string> events, string? agentKey = null)
     {
         var original = Parse(content);
         var merged = original.DeepClone().AsObject();
@@ -31,7 +31,7 @@ internal static partial class HookConfiguration
         {
             if (!hooks.ContainsKey(name)) hooks[name] = new JsonArray();
             if (hooks[name] is not JsonArray groups) throw new SetupException(SetupProblem.UnexpectedHooks);
-            groups.Insert(positions.GetValueOrDefault(name) ?? groups.Count, CreateGroup(command, name));
+            groups.Insert(positions.GetValueOrDefault(name) ?? groups.Count, CreateGroup(command, TimeoutOf(name, agentKey)));
         }
         return JsonNode.DeepEquals(original, merged) ? null : Format(merged, content?.Contains("\r\n") ?? false ? "\r\n" : "\n");
     }
@@ -47,18 +47,24 @@ internal static partial class HookConfiguration
         catch (JsonException error) { throw new SetupException(SetupProblem.InvalidConfiguration, inner: error); }
     }
 
-    static JsonObject CreateGroup(string command, string eventName) => new()
+    static JsonObject CreateGroup(string command, int timeout) => new()
     {
         ["hooks"] = new JsonArray(new JsonObject
         {
             ["type"] = "command",
             ["command"] = command,
-            ["timeout"] = TimeoutOf(eventName)
+            ["timeout"] = timeout
         })
     };
 
-    /// <summary>Seconds. A permission waits for the user; Codex accepts no more than 3 when a session ends.</summary>
-    public static int TimeoutOf(string eventName) => eventName switch { "PermissionRequest" => 600, "SessionEnd" => 3, _ => 10 };
+    /// <summary>Codex limits SessionEnd and Interrupt to three seconds.</summary>
+    public static int TimeoutOf(string eventName, string? agentKey = null) => eventName switch
+    {
+        "PermissionRequest" => 600,
+        "SessionEnd" => 3,
+        "Interrupt" when agentKey == "openaicodex" => 3,
+        _ => 10
+    };
 
     /// <returns>Where At-Pet's first own group was, so that repeating the setup does not reorder anything.</returns>
     static int? RemoveOwnHandlers(JsonArray groups)

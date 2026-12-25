@@ -23,6 +23,7 @@ const HOOK_NAMES = {
   permissionrequest: "PermissionRequest",
   notification: "Notification",
   stop: "Stop",
+  interrupt: "Interrupt",
   agentstop: "Stop",
   sessionend: "SessionEnd",
   subagentstart: "SubagentStart",
@@ -34,9 +35,10 @@ const EVENT_FOR_HOOK = {
   UserPromptSubmit: "thinking",
   PreToolUse: "tool_start",
   PostToolUse: "tool_end",
-  PostToolUseFailure: "error",
+  PostToolUseFailure: "tool_failed",
   ErrorOccurred: "error",
   Stop: "done",
+  Interrupt: "cancelled",
   SessionEnd: "session_end",
   SubagentStart: "thinking",
   SubagentStop: "done",
@@ -134,17 +136,23 @@ async function main() {
   }
 
   let event = EVENT_FOR_HOOK[hookName];
+  if (hookName === "PostToolUseFailure" && payload.is_interrupt === true) event = "tool_end";
   if (hookName === "Notification" && payload.notification_type === "permission_prompt") event = "permission";
   if (!event) return;
 
   const isSubagent = hookName.startsWith("Subagent");
+  // Use the same turn identities as the installed bridge so a late hook cannot announce a second outcome.
+  const codexTurn = typeof payload.turn_id === "string" && payload.turn_id && ["userpromptsubmit", "stop", "interrupt"].includes(key);
+  const call = codexTurn
+    ? [payload.turn_id, key === "userpromptsubmit" ? key : "turnend", "", sessionId]
+    : [payload.prompt_id, hookName, payload.tool_use_id || payload.toolCallId || "", sessionId];
   const body = {
     sessionId: isSubagent && payload.agent_id ? String(payload.agent_id) : sessionId,
     agentApp: AGENT_APP,
     event,
     occurredAt: new Date().toISOString(),
-    eventId: String(payload.event_id || payload.eventId || (payload.prompt_id
-      ? createHash("sha256").update(JSON.stringify([payload.prompt_id, hookName, payload.tool_use_id || payload.toolCallId || "", sessionId])).digest("hex")
+    eventId: String(payload.event_id || payload.eventId || (call[0]
+      ? createHash("sha256").update(JSON.stringify(call)).digest("hex")
       : randomUUID())).slice(0, 256),
     turnStart: ["SessionStart", "UserPromptSubmit", "SubagentStart"].includes(hookName),
     model: typeof payload.model === "string" ? payload.model : "",

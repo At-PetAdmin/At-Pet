@@ -36,6 +36,9 @@ Download the zip for your PC (`amd64` for Intel and AMD, `arm64` for Snapdragon)
 choice and start `AtPet.exe`. Nothing else has to be installed. Then connect your Agents under **Agents**, see
 [Connecting Agents](docs/integrations.md).
 
+If you already connected Codex, connect it again, restart Codex and trust the new `Interrupt` hook in `/hooks`.
+Declining a tool no longer triggers a cancellation quote. Codex versions with this hook report when you stop the turn.
+
 The files have no signature from a publisher that Windows trusts, so Windows may warn you when you download or start them.
 With the `.sha256` file next to each zip you can check that your download is complete and unchanged.
 

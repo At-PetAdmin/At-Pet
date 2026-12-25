@@ -74,12 +74,7 @@ internal static class EventMapper
     {
         body["occurredAt"] = JsText.Timestamp(now);
 
-        // The same hook can be configured twice, for the user and for the project. Deriving the id from what is
-        // unique about the call lets At-Pet drop the second report.
-        var prompt = payload["prompt_id"];
-        List<JsValue> call = [prompt, hook, Pick("tool_use_id", "toolCallId") ?? "", body["sessionId"]];
-        body["eventId"] = Id("event_id", "eventId")
-            ?? (prompt.IsTruthy ? Hash(SHA256.HashData, JsonText.Write(call)) : Guid.NewGuid().ToString());
+        body["eventId"] = Id("event_id", "eventId") ?? EventId();
         if (Id("tool_use_id", "toolCallId", "callID", "call_id") is { } toolCall) body["toolCallId"] = toolCall;
         if (Id("runId", "run_id", "prompt_id") is { } run)
         {
@@ -88,6 +83,21 @@ internal static class EventMapper
                 body["sequence"] = number;
         }
         if (TurnStarts.Contains(hook)) body["turnStart"] = true;
+
+        // A hook configured for both the user and the project can run twice.
+        string EventId()
+        {
+            // Stop and Interrupt compete for one outcome. A late copy must not finish the next turn.
+            // SessionEnd has no turn_id, so using it as runId would make the gateway ignore the disconnect.
+            List<JsValue> call;
+            if (body["agentApp"] is "openai-codex" && payload["turn_id"] is string { Length: > 0 } turn
+                && hook is "userpromptsubmit" or "stop" or "interrupt")
+                call = [turn, hook == "userpromptsubmit" ? hook : "turnend", "", body["sessionId"]];
+            else if (payload["prompt_id"].IsTruthy)
+                call = [payload["prompt_id"], hook, Pick("tool_use_id", "toolCallId") ?? "", body["sessionId"]];
+            else return Guid.NewGuid().ToString();
+            return Hash(SHA256.HashData, JsonText.Write(call));
+        }
 
         JsValue? Pick(params ReadOnlySpan<string> keys)
         {

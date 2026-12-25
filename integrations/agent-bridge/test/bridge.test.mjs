@@ -24,9 +24,9 @@ process.env.AT_PET_API_TOKEN = 'test-bridge-credential';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRIDGE = join(HERE, '..', 'bridge.mjs');
 
-function runBridge(args, payload, env = {}) {
+function runBridge(args, payload, env = {}, script = BRIDGE) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [BRIDGE, ...args], {
+    const child = spawn(process.execPath, [script, ...args], {
       env: { ...process.env, AT_PET_TIMEOUT_MS: '8000', ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -250,6 +250,40 @@ test('CLI posts the event body to /event', async () => {
       toolName: 'shell',
       message: 'shell',
     });
+  } finally {
+    fake.server.close();
+  }
+});
+
+test('Codex senders agree on one start and one outcome per turn', async () => {
+  const plugin = join(HERE, '..', '..', 'agent-plugins', 'openai-codex');
+  const { hooks } = JSON.parse(readFileSync(join(plugin, 'hooks', 'hooks.json'), 'utf8'));
+  assert.equal(hooks.Interrupt[0].hooks[0].timeout, 3);
+  const seen = [];
+  const fake = await startFakeAtPet((method, url, body) => {
+    seen.push(body);
+    return { status: 202 };
+  });
+  try {
+    for (const script of [BRIDGE, join(plugin, 'bridge.mjs')]) {
+      const send = async (hook, turn = 'one', extra = {}) => {
+        const result = await runBridge(['openai-codex'], { session_id: 'chat', turn_id: turn, hook_event_name: hook, ...extra },
+          { AT_PET_URL: fake.url }, script);
+        assert.equal(result.code, 0);
+        assert.equal(seen.length, 1, hook);
+        return seen.shift();
+      };
+      assert.equal((await send('UserPromptSubmit')).eventId, 'b58f8097f13cc0d42ecb1611f010e22fe29f4e0db99663c8f9c52715e5cf3255');
+      assert.equal((await send('PostToolUseFailure', 'one', { is_interrupt: true })).event, 'tool_end');
+      assert.equal((await send('PostToolUseFailure', 'one', { is_interrupt: false })).event, 'tool_failed');
+      const stop = await send('Stop');
+      const interrupt = await send('Interrupt');
+      assert.ok(['done', 'completed'].includes(stop.event));
+      assert.equal(interrupt.event, 'cancelled');
+      assert.equal(stop.eventId, 'eff4b565e8a5b858c59b97460122a8e85603ba7b55b32a4471af0db3c7e2beb3');
+      assert.equal(interrupt.eventId, stop.eventId);
+      assert.notEqual((await send('Interrupt', 'two')).eventId, stop.eventId);
+    }
   } finally {
     fake.server.close();
   }

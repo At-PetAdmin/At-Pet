@@ -2,5 +2,12 @@
   "id": "openai-codex",
   "extends": "_claude-hook-family",
   "agentApp": "openai-codex",
-  "description": "OpenAI Codex hooks (integrations/agent-plugins/openai-codex/hooks/hooks.json)."
+  "description": "OpenAI Codex hooks (integrations/agent-plugins/openai-codex/hooks/hooks.json).",
+  "events": {
+    "interrupt": { "event": "cancelled" },
+    "posttoolusefailure": [
+      { "event": "tool_end", "when": { "path": "is_interrupt", "equals": true } },
+      { "event": "tool_failed", "messageFrom": "message" }
+    ]
+  }
 }

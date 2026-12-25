@@ -114,14 +114,16 @@ public sealed class AgentSetup(string home, string runtime, string? codexHome = 
         List<string> events = key == "commandcode" ? ["SessionStart", "PreToolUse", "PostToolUse", "Stop"]
             : ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"];
         if (key is "claudecode" or "openaicodex" or "qwencode") events.Add("PermissionRequest");
+        if (key == "openaicodex") events.Add("Interrupt");
         bool changed = false;
         foreach (var name in events)
         {
             if (!hooks.ContainsKey(name)) hooks[name] = new JsonArray();
             if (hooks[name] is not JsonArray entries) throw new InvalidDataException("Invalid hook list");
+            int timeout = name switch { "PermissionRequest" => 600, "Interrupt" => 3, _ => 10 };
             var item = JsonSerializer.SerializeToNode(new
             {
-                hooks = new[] { new { type = "command", command = $"node \"{launcher}\"", timeout = name == "PermissionRequest" ? 600 : 10 } }
+                hooks = new[] { new { type = "command", command = $"node \"{launcher}\"", timeout } }
             });
             if (entries.Any(entry => JsonNode.DeepEquals(entry, item))) continue;
             entries.Add(item);
