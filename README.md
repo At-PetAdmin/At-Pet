@@ -32,12 +32,16 @@ Written in C# 15 on .NET 11, with WinUI 3. Community: [QQ group](https://qm.qq.c
 
 ## Install
 
-Download the zip for your PC (`amd64` for Intel and AMD, `arm64` for Snapdragon), unpack it to a folder of your
-choice and start `AtPet.exe`. Nothing else has to be installed. Then connect your Agents under **Agents**, see
-[Connecting Agents](docs/integrations.md).
+Download one installer from [Releases](https://github.com/At-PetAdmin/At-Pet/releases).
+Choose `At-Pet-windows-amd64-Setup.exe` for Intel or AMD, or `At-Pet-windows-arm64-Setup.exe` for Windows on Arm.
+Double-click it to install for your account. Choose a writable folder or keep `%LOCALAPPDATA%\Programs\At-Pet`.
+Open At-Pet from Start and [connect your Agents](docs/integrations.md).
 
-The files have no signature from a publisher that Windows trusts, so Windows may warn you when you download or start them.
-With the `.sha256` file next to each zip you can check that your download is complete and unchanged.
+To update, quit At-Pet from the tray and run the newer installer. It reuses your installation folder and keeps your
+settings and pets. Run the same installer again to repair missing files. Setup leaves old portable folders alone.
+For older releases that only offer ZIPs, follow the instructions in their release notes.
+
+Windows may warn you about the project's self-signed certificate. Check the SHA256 digest in the release notes.
 
 At-Pet runs on Windows 11 and on Windows 10 from version 1809. Microsoft supports .NET 11 only on some editions of
 Windows 10, and At-Pet has not been tested on a Windows 10 PC yet.
@@ -50,7 +54,10 @@ Settings and pets from the beta (V2) are taken over on first start. The old file
 | Keys and the bridge that Agents call | `%LOCALAPPDATA%\Ni-ShuWu\At-Pet` |
 | The bridge, if your user folder has a space in its name | `C:\ProgramData\At-Pet-<your user SID>` |
 
-To remove At-Pet, disconnect your Agents, then delete the app folder and these folders.
+Find **At-Pet** in **Settings → Apps → Installed apps** to uninstall. Setup keeps settings, imported pets and
+quotes by default. Clearing the checkbox and confirming deletes them, including pets shared with other clients.
+Agent hooks, plugins, the separate bridge copy, API keys and logs stay in place. If you no longer use At-Pet,
+[disconnect your Agents](docs/integrations.md).
 
 ## Build
 
@@ -63,7 +70,8 @@ dotnet test --solution AtPet.slnx
 pwsh eng/package.ps1
 ```
 
-The last one builds, checks and zips the app for this PC; add `-Arch x64` or `-Arch arm64` for the other kind.
+The last command downloads and verifies a portable copy of Inno Setup on first use and builds the installer
+in `artifacts/package`. Add `-Arch x64` or `-Arch arm64` to pick the target.
 
 To try a build without touching your own settings and the At-Pet you use, start it with a profile and a port of its own:
 
@@ -88,7 +96,7 @@ Documentation: [Connecting Agents](docs/integrations.md), [Local API](docs/local
 [Contributing](CONTRIBUTING.md).
 
 At-Pet is under the [MIT License](LICENSE). The licences of the software it is built with are in
-`THIRD-PARTY-NOTICES.txt` in every download. Octocat is a trademark of GitHub, Inc.; the pet is fan art and not endorsed
+`THIRD-PARTY-NOTICES.txt` in the installation folder. Octocat is a trademark of GitHub, Inc. The pet is fan art and not endorsed
 by GitHub.
 
 ## Avalonia compatibility client

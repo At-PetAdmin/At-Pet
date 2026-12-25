@@ -31,11 +31,13 @@
 
 ## 安装
 
-下载适合你电脑的压缩包（Intel 和 AMD 选 `amd64`，骁龙选 `arm64`），解压到任意文件夹，运行 `AtPet.exe`。无需安装其他软件。
-然后在 **Agent** 页接入你的 Agent，详见[接入 Agent](docs/integrations.md)（英文）。
+从 [Releases](https://github.com/At-PetAdmin/At-Pet/releases) 下载一个安装程序。Intel 和 AMD 电脑选 `At-Pet-windows-amd64-Setup.exe`，Windows on Arm 选 `At-Pet-windows-arm64-Setup.exe`。
+双击安装到当前账户，可选自己有写入权限的目录。默认位置是 `%LOCALAPPDATA%\Programs\At-Pet`。从开始菜单打开 At-Pet，在 **Agent** 页[接入 Agent](docs/integrations.md)（英文）。
 
-这些文件没有 Windows 信任的发布者签名，因此下载或启动时 Windows 可能会发出警告。每个压缩包旁都有一个 `.sha256` 文件，
-可用来核对下载的文件是否完整、未被改动。
+升级时从托盘退出 At-Pet，双击新版安装程序。安装程序会沿用原目录，保留设置和桌宠。再次运行同一版本可修复缺失的程序文件。
+安装版不接管旧的解压目录。仅提供 ZIP 的历史版本请按对应版本说明使用。
+
+Windows 可能不信任项目的自签名证书。请核对发布说明中的 SHA256，确认下载的文件完整。
 
 At-Pet 支持 Windows 11，以及 Windows 10 1809 及以上版本。微软只在部分 Windows 10 版本上支持 .NET 11，At-Pet 也尚未在 Windows 10 电脑上测试过。
 
@@ -47,7 +49,11 @@ At-Pet 支持 Windows 11，以及 Windows 10 1809 及以上版本。微软只在
 | 密钥，以及供 Agent 调用的桥接程序 | `%LOCALAPPDATA%\Ni-ShuWu\At-Pet` |
 | 用户文件夹名称含空格时的桥接程序 | `C:\ProgramData\At-Pet-<你的用户 SID>` |
 
-如需卸载，先断开 Agent，再删除程序文件夹和以上文件夹。
+卸载时从 Windows **设置 → 应用 → 已安装的应用** 中找到 **At-Pet**。默认保留设置、导入的桌宠和语录。
+取消勾选并确认后会删除这些数据，包括其他客户端共用的桌宠。卸载不改动 Agent 配置、插件、桥接副本、API 密钥和诊断日志。
+如不再使用，请按[接入指南](docs/integrations.md)断开 Agent。
+
+[安装完成界面](docs/screenshots/setup-zh.png) · [卸载时选择保留数据](docs/screenshots/uninstall-zh.png)
 
 ## 构建
 
@@ -59,7 +65,7 @@ dotnet test --solution AtPet.slnx
 pwsh eng/package.ps1
 ```
 
-最后一条命令会为当前电脑构建、检查并打包；加上 `-Arch x64` 或 `-Arch arm64` 可构建另一种架构。
+最后一条命令首次运行会下载并校验便携版 Inno Setup，在 `artifacts/package` 中生成安装程序。加上 `-Arch x64` 或 `-Arch arm64` 可指定架构。
 
 如需试运行而不影响自己的设置和平时使用的 At-Pet，请用单独的配置文件夹和端口启动：
 
@@ -82,7 +88,7 @@ dotnet run --project src/AtPet.WinUI
 文档（英文）：[接入 Agent](docs/integrations.md)、[本地 API](docs/local-api.md)、[制作自己的桌宠](docs/pets.md)、
 [内置桌宠](assets/default/README.md)。参与开发请看[贡献指南](CONTRIBUTING_CN.md)。
 
-At-Pet 使用 [MIT 许可证](LICENSE)。它所用软件的许可证见每个压缩包中的 `THIRD-PARTY-NOTICES.txt`。Octocat 是 GitHub, Inc. 的商标；
+At-Pet 使用 [MIT 许可证](LICENSE)。它所用软件的许可证见安装目录中的 `THIRD-PARTY-NOTICES.txt`。Octocat 是 GitHub, Inc. 的商标；
 内置的 Octocat 桌宠是同人作品，与 GitHub 无关。
 
 ## Avalonia 兼容客户端
