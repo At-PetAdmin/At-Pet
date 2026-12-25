@@ -1,5 +1,7 @@
 # At-Pet
 
+[2.0.0 release notes and upgrade guide](docs/releases/v2.0.0.md)
+
 English | [简体中文](README_CN.md)
 
 A desktop pet for Windows that shows what your AI coding Agents are doing. It thinks when they think, picks up a

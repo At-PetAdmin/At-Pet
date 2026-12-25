@@ -1,5 +1,7 @@
 # At-Pet
 
+[2.0.0 版本说明与升级指南](docs/releases/v2.0.0.md)
+
 [English](README.md) | 简体中文
 
 一只 Windows 桌宠，让你随时看到 AI 编程 Agent 在做什么。Agent 思考时它也思考，Agent 调用工具时它拿起工具，任务完成时它会庆祝，

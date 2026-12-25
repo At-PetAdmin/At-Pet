@@ -16,7 +16,7 @@ internal sealed class UpdatesTab : Border
         (typeof(UpdatesTab).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
-            .FirstOrDefault()?.InformationalVersion?.Split('+')[0]) ?? "2.0.0-dev";
+            .FirstOrDefault()?.InformationalVersion?.Split('+')[0]) ?? "2.0.0";
 
     static readonly Regex VersionPattern = new(
         @"^v?(\d+)\.(\d+)\.(\d+)(?:-?(alpha|beta-rc|beta|rc)(?:[.-]?(\d+))?)?(?:\+[^ ]+)?$",

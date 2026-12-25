@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version>2.0.0-dev</Version>
+    <Version>2.0.0</Version>
     <Product>At-Pet</Product>
     <Company>Ni-ShuWu</Company>
     <Copyright>Copyright (c) 2026 Ni-ShuWu</Copyright>
