@@ -3,6 +3,10 @@
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 $installer = Get-Item -LiteralPath $Setup
+$digest = (Get-FileHash -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
+if ([IO.File]::ReadAllText("$($installer.FullName).sha256") -cne "$digest  $($installer.Name)`n") {
+    throw 'Expected the installer SHA256 and filename with a single LF terminator.'
+}
 $package = $installer.FullName -replace '-Setup\.exe$', ''
 $appId = 'Ni-ShuWu.At-Pet'
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($appId)_is1"
@@ -32,10 +36,13 @@ function Assert-Installation {
             throw "Installed file differs: $file"
         }
     }
-    $shell = New-Object -ComObject WScript.Shell
+    $shell = New-Object -ComObject Shell.Application
     foreach ($path in $link, $desktop) {
-        if (!(Test-Path -LiteralPath $path) -or $shell.CreateShortcut($path).TargetPath -ne "$destination\AtPet.exe") {
-            throw "Missing or incorrect shortcut: $path"
+        if (!(Test-Path -LiteralPath $path)) { throw "Missing shortcut: $path" }
+        $item = $shell.NameSpace([IO.Path]::GetDirectoryName($path)).ParseName([IO.Path]::GetFileName($path))
+        $target = $item.GetLink.Path
+        if (!$target -or [IO.Path]::GetFullPath($target) -ne "$destination\AtPet.exe") {
+            throw "Shortcut $path targets '$target', expected '$destination\AtPet.exe'."
         }
     }
     $signer = (Get-AuthenticodeSignature -LiteralPath $installer.FullName).SignerCertificate
@@ -44,7 +51,9 @@ function Assert-Installation {
     }
 }
 
-$scratch = [IO.Directory]::CreateTempSubdirectory('AtPet-Setup-').FullName
+# TEMP can contain a DOS short name for the runner account. Shell links store the long path.
+$base = [Environment]::GetFolderPath('LocalApplicationData')
+$scratch = (New-Item -ItemType Directory -Path (Join-Path $base "AtPet-Setup-$([Guid]::NewGuid().ToString('N'))")).FullName
 $destination = Join-Path $scratch '自选目录 At-Pet'
 $uninstall = Join-Path $destination 'unins000.exe'
 try {
@@ -74,7 +83,7 @@ foreach ($path in $link, $desktop, $key, $uninstall, "$destination\AtPet.exe") {
 }
 if ((Get-Content -LiteralPath "$destination\user.txt") -ne 'user file') { throw 'Removed an unrelated file.' }
 Write-Host 'PASS uninstall preserves unrelated files and removes shortcuts, registration and app.'
-if ([IO.Path]::GetDirectoryName($scratch) -ne [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath())) {
+if ([IO.Path]::GetDirectoryName($scratch) -ne $base) {
     throw "Unexpected test directory: $scratch"
 }
 Remove-Item -LiteralPath $scratch -Recurse -Force

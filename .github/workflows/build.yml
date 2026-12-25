@@ -85,9 +85,20 @@ jobs:
             Write-Warning 'Defender is unavailable on this runner. Scan not run.'
             return
           }
-          $file = (Resolve-Path 'artifacts/package/${{ matrix.name }}-Setup.exe').Path
-          & $scanner -Scan -ScanType 3 -File $file
-          if ($LASTEXITCODE -or !(Test-Path -LiteralPath $file)) { throw 'Defender scan failed.' }
+          # Hosted runners may skip scanning the checkout. Check an identical copy separately.
+          $file = Get-Item -LiteralPath 'artifacts/package/${{ matrix.name }}-Setup.exe'
+          $copy = Join-Path $env:LOCALAPPDATA "$([Guid]::NewGuid())-$($file.Name)"
+          Copy-Item -LiteralPath $file.FullName -Destination $copy
+          try {
+            $messages = & $scanner -Scan -ScanType 3 -File $copy
+            $messages | Write-Host
+            if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+              throw 'Defender scan failed.'
+            }
+            if ($messages -match 'was skipped') { Write-Warning 'Defender skipped the installer scan.' }
+          } finally {
+            Remove-Item -LiteralPath $copy -ErrorAction SilentlyContinue
+          }
 
       - name: Check installation, repair and removal on the hosted runner
         shell: pwsh

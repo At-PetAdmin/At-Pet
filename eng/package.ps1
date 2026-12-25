@@ -127,6 +127,7 @@ else { Write-Host "Skipping the start check: $Arch does not run on this machine.
 
 & (Join-Path $PSScriptRoot 'installer.ps1') -Compiler $compiler -PackageDir $folder -Arch $Arch -Version $Version -PfxBase64 $pfxBase64 -PfxPassword $pfxPassword
 $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $name-Setup.exe" | Set-Content -LiteralPath "$setup.sha256" -Encoding ascii
+# The Linux release job reads these with sha256sum. A CR would become part of the filename.
+"$hash  $name-Setup.exe`n" | Set-Content -LiteralPath "$setup.sha256" -Encoding ascii -NoNewline
 $env:CERT_PFX_BASE64, $env:CERT_PASSWORD = $pfxBase64, $pfxPassword
 '{0}  {1:N1} MB' -f $setup, ((Get-Item -LiteralPath $setup).Length / 1MB)
