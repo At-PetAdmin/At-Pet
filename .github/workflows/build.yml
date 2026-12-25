@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Allow NuGet to recover from short network interruptions without rerunning tests.
+  NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: '8'
+  NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: '2000'
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
@@ -27,7 +32,7 @@ jobs:
       fail-fast: false
       matrix: &windows
         include:
-          - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
+          - { arch: x64, os: windows-2025-vs2026, name: At-Pet-windows-amd64 }
           - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
     steps:
       - uses: actions/checkout@v7
@@ -63,6 +68,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Only cache the original compiler installer. eng/inno.ps1 verifies its pinned hash.
+      - name: Cache the Inno Setup download
+        uses: actions/cache@v6
+        with:
+          path: artifacts/tools/innosetup-*-x64.exe
+          key: inno-${{ runner.arch }}-${{ hashFiles('eng/inno.ps1') }}
+
       - name: Build and smoke-test the Windows installer payload
         shell: pwsh
         env:
@@ -83,11 +95,19 @@ jobs:
           $file = Get-Item -LiteralPath $env:INSTALLER
           # This custom scan includes archives and paths excluded on hosted runners.
           # Report detections to CI without modifying the artifact or Defender settings.
-          $messages = & $scanner -Scan -ScanType 3 -File $file.FullName -DisableRemediation
-          $messages | Write-Host
-          if ($LASTEXITCODE -ne 0 -or !($messages -match 'found no threats')) {
-            throw 'Defender did not confirm a clean installer. Refusing to test or upload it.'
+          foreach ($attempt in 1..3) {
+            if (Test-Path -LiteralPath $scanner) {
+              $messages = & $scanner -Scan -ScanType 3 -File $file.FullName -DisableRemediation
+              $messages | Write-Host
+              if ($LASTEXITCODE -ne 0) { throw "Defender reported a detection or scan error ($LASTEXITCODE)." }
+              if ($messages -match 'found no threats') { return }
+            }
+            if ($attempt -lt 3) {
+              Write-Warning "Defender did not confirm a scan on attempt $attempt. Retrying."
+              Start-Sleep -Seconds (3 * $attempt)
+            }
           }
+          throw 'Runner error: no confirmed Defender scan after three attempts. Refusing to test or upload.'
 
       - name: Check installation, upgrade, repair and removal
         shell: pwsh

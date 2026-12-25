@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: integrations/at-pet-mcp/package-lock.json
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -31,7 +33,7 @@ jobs:
         run: ./v2/test-core.ps1 -Rid win-x64
 
       - name: Install MCP dependencies for gateway and integration tests
-        run: npm ci --prefix integrations/at-pet-mcp
+        run: npm ci --prefix integrations/at-pet-mcp --prefer-offline --fetch-retries=4 --fetch-retry-mintimeout=2000
 
       - name: Run Gateway tests
         shell: pwsh
