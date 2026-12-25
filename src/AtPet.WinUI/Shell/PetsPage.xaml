@@ -1,0 +1,135 @@
+<UserControl x:Class="AtPet.WinUI.Shell.PetsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary Source="ShellStyles.xaml" />
+  </UserControl.Resources>
+  <Grid Padding="24,12,0,0" ColumnSpacing="24" RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="232" />
+      <ColumnDefinition />
+    </Grid.ColumnDefinitions>
+
+    <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind Strings.Get('Shell_Pets')}" />
+    <StackPanel Grid.Column="1" Margin="0,0,24,0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+      <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.IsImporting}" />
+      <DropDownButton Content="{x:Bind Strings.Get('Pets_Import')}" IsEnabled="{x:Bind shell:When.Not(ViewModel.IsImporting)}">
+        <DropDownButton.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+            <MenuFlyoutItem Text="{x:Bind Strings.Get('Pets_ImportFolder')}" Command="{x:Bind ViewModel.ImportFolderCommand}">
+              <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B7;" /></MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Text="{x:Bind Strings.Get('Pets_ImportFiles')}" Command="{x:Bind ViewModel.ImportFilesCommand}">
+              <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;" /></MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+          </MenuFlyout>
+        </DropDownButton.Flyout>
+      </DropDownButton>
+    </StackPanel>
+
+    <shell:NoticeBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,24,0" Notice="{x:Bind ViewModel.Notice, Mode=TwoWay}" />
+
+    <ListView x:Name="Library" Grid.Row="2" Margin="-4,0,0,0"
+        ItemsSource="{x:Bind ViewModel.Pets}" SelectedItem="{x:Bind ViewModel.Selected, Mode=TwoWay}"
+        SelectionMode="Single" AutomationProperties.Name="{x:Bind Strings.Get('Pets_Library')}">
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="vm:PetItem">
+          <Grid ColumnSpacing="12" Padding="0,4" AutomationProperties.Name="{x:Bind Summary}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <shell:PetPicture Style="{StaticResource PetTileStyle}" Pose="{x:Bind Pose}" Failed="{x:Bind ReportUndrawable}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind Caption}" />
+            </StackPanel>
+            <FontIcon Grid.Column="2" Glyph="&#xE73E;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Visibility="{x:Bind IsCurrent}" />
+          </Grid>
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+
+    <ScrollViewer x:Name="Details" Grid.Row="2" Grid.Column="1">
+      <StackPanel Padding="0,0,24,24" Spacing="12">
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+              TextWrapping="NoWrap" AutomationProperties.HeadingLevel="Level2" Text="{x:Bind ViewModel.SelectedName}" />
+          <Button x:Name="More" Grid.Column="1" Style="{StaticResource IconButtonStyle}" Visibility="{x:Bind ViewModel.CanChange}"
+              AutomationProperties.Name="{x:Bind Strings.Get('Pets_More')}"
+              ToolTipService.ToolTip="{x:Bind Strings.Get('Pets_More')}">
+            <FontIcon FontSize="16" Glyph="&#xE712;" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuFlyoutItem Text="{x:Bind Strings.Get('Pets_Edit')}" Command="{x:Bind ViewModel.EditCommand}">
+                  <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="{x:Bind Strings.Get('Pets_Delete')}" Command="{x:Bind ViewModel.DeleteCommand}">
+                  <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button Grid.Column="2" Style="{ThemeResource AccentButtonStyle}" Command="{x:Bind ViewModel.UseCommand}"
+              Content="{x:Bind Strings.Get('Pets_Use')}" Visibility="{x:Bind shell:When.VisibleUnless(ViewModel.IsSelectedCurrent)}" />
+          <StackPanel Grid.Column="2" MinHeight="32" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.IsSelectedCurrent}">
+            <FontIcon Glyph="&#xE73E;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            <TextBlock VerticalAlignment="Center" Text="{x:Bind Strings.Get('Pets_OnDesktop')}" />
+          </StackPanel>
+        </Grid>
+        <InfoBar IsClosable="False" Severity="Error" IsOpen="True" Visibility="{x:Bind ViewModel.HasSelectedProblem}"
+            Title="{x:Bind Strings.Get('Pets_CannotBeShownTitle')}" Message="{x:Bind ViewModel.SelectedProblem}" />
+        <ContentPresenter x:Name="PreviewPlace" />
+
+        <StackPanel Margin="0,12,0,0">
+          <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0" Text="{x:Bind Strings.Get('Quotes_Title')}" />
+          <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind Strings.Get('Quotes_Hint')}" />
+        </StackPanel>
+        <Border Style="{StaticResource CardStyle}">
+          <Grid ColumnSpacing="8" RowSpacing="12">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{x:Bind Strings.Get('Quotes_Pet')}" />
+              <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind Quotes.PetText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Command="{x:Bind Quotes.ResetPetCommand}" Content="{x:Bind Strings.Get('Quotes_Reset')}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Quotes_ResetPet')}" />
+            <Button Grid.Column="2" Command="{x:Bind Quotes.ImportForPetCommand}" Content="{x:Bind Strings.Get('Quotes_Import')}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Quotes_ImportPet')}" />
+            <StackPanel Grid.Row="1" VerticalAlignment="Center">
+              <TextBlock Text="{x:Bind Strings.Get('Quotes_Shared')}" />
+              <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind Quotes.SharedText}" />
+            </StackPanel>
+            <Button Grid.Row="1" Grid.Column="1" Command="{x:Bind Quotes.ResetSharedCommand}" Content="{x:Bind Strings.Get('Quotes_Reset')}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Quotes_ResetShared')}" />
+            <Button Grid.Row="1" Grid.Column="2" Command="{x:Bind Quotes.ImportSharedCommand}" Content="{x:Bind Strings.Get('Quotes_Import')}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Quotes_ImportShared')}" />
+          </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

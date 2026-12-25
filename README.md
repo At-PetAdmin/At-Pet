@@ -1,85 +1,83 @@
 # At-Pet
 
-[![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white&style=flat-square)](https://isocpp.org/)
-[![.NET 11](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white&style=flat-square)](https://dotnet.microsoft.com/)
-[![Avalonia 12](https://img.shields.io/badge/Avalonia-12.2-8B44AC?style=flat-square)](https://avaloniaui.net/)
-[![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows_10%2F11-0078D6?logo=windows&logoColor=white&style=flat-square)](https://www.microsoft.com/windows)
-
 English | [简体中文](README_CN.md)
 
-Community: [Join the QQ group](https://qm.qq.com/q/MnHKbgZ9ke).
+A desktop pet for Windows that shows what your AI coding Agents are doing. It thinks when they think, picks up a
+tool when they do, celebrates when a task is done, and brings permission requests to you.
 
-A desktop companion built with a **C++17** native motion core (`atpet_core`), **.NET 11**, and **Avalonia 12**, tracking [#50](https://github.com/At-PetAdmin/At-Pet/issues/50). Windows x64 is built and verified; Windows ARM64 is cross-compiled and verified for PE architecture and signatures (pending ARM64 hardware testing); macOS build/signing/notarization is planned and not yet verified on Mac hardware.
+Written in C# 15 on .NET 11, with WinUI 3. Community: [QQ group](https://qm.qq.com/q/MnHKbgZ9ke).
 
 ## Features
 
-- **Transparent, frameless, always-on-top pet window**: drag to move across displays (preserving logical grab offset across DPI scales), click to poke, right-click or use the system tray for controls, show/hide pets without exiting, summon all pets at once, or toggle roaming and gravity.
-- **Native C++17 motion core (`v2/native/`)**: per-window state over a fixed C ABI (`ap_abi` / `ap_step`) handling frame timing, horizontal roaming, screen-work-area bounds, and gravity. Statically linked CRT on Windows (no VC++ Redistributable required).
-- **Built-in & custom pets**: ships with 5 built-in pets (Octocat, ChatGPT, Claude, DeepSeek, Gemini) plus full custom pet management in **Preferences** — import a pet folder or `pet.json` + sprite sheet, edit `pet.json` in-app with JSON validation and hot reload, delete custom pets, tune per-pet size (50%–200%), per-animation FPS (1–30), gravity scale (0.1–3.0×), and live language switching (`zh_CN` / `en`).
-- **5-category quote packs**: supports `poke`, `done`, `error`, `cancel`, and `idle` quotes (with category aliases and language fallback), resolved in order: per-pet quote pack → global `quotes.json` → bundled pet quotes → `pet.json` `quotes`/`pokeQuotes`. Import/reset directly from **Preferences**.
-- **Local HTTP API & Agent gateway (`v2/Gateway/`)**: binds to `127.0.0.1:8765` (configurable in **Agent connections** or via `AT_PET_PORT`), bearer authentication enabled by default (`clients.json` with owner-only ACLs), loopback `Host` & `Origin` protection, SSE `/events`, ordered event ingestion, 20 registered Agents, one-click setup with backups for 8 Agents, dedicated per-Agent & subagent companion windows (up to 16), local permission/question dialogs with dangerous-action warnings, and a live **Tasks** dashboard (active sessions, pending prompts, latest 50 results).
-- **Resilient settings & crash logs**: atomic `v2/desktop.json` saves with `.bak` recovery and `.corrupt-*` preservation, read-only memory fallback when the settings directory is not writable, and crash logs under `v2/logs/crash-*.log` (latest 10 retained).
+- **Pets on your desktop.** Drag them anywhere, poke them, let them roam or fall to the taskbar. Clicks beside the
+  pet go to the window behind it. Right-click a pet or the tray icon for everything else.
+- **Pet library.** Five pets are included. Preview every animation, set size and speed, and import
+  [your own](docs/pets.md) from a `pet.json` with a sprite sheet. Pets can have their own lines.
+- **20 known Agents**, among them Claude Code, Codex, Copilot, OpenCode and Qwen Code. Nine connect with one click.
+  An Agent can have a pet of its own. Subagents can have theirs while they work: switch on **Pets for subagents** under
+  **Agents** > **Local API**.
+- **Permissions and questions** appear next to the pet without taking the keyboard away from you.
+- **Tasks** lists running sessions, open requests and the latest results.
+- **Local and private.** The API listens on this PC only, needs a key and sends nothing anywhere.
+- English and Simplified Chinese, light and dark.
 
-## Build & Test (Windows)
+## Install
 
-Requires **.NET 11 SDK** (with ASP.NET Core 11 runtime), **CMake 3.21+**, **Visual Studio C++17 build tools**, and **Node.js 20+** (for integration tests).
+Download the zip for your PC (`amd64` for Intel and AMD, `arm64` for Snapdragon), unpack it to a folder of your
+choice and start `AtPet.exe`. Nothing else has to be installed. Then connect your Agents under **Agents**, see
+[Connecting Agents](docs/integrations.md).
 
-From a PowerShell 7 session with Visual Studio Developer Environment (`VsDevCmd.bat`) loaded:
+The files have no signature from a publisher that Windows trusts, so Windows may warn you when you download or start them.
+With the `.sha256` file next to each zip you can check that your download is complete and unchanged.
 
-```powershell
-# 1. Build native C++ core and run CTest + managed Core tests
-./v2/test-core.ps1 -Rid win-x64
+At-Pet runs on Windows 11 and on Windows 10 from version 1809. Microsoft supports .NET 11 only on some editions of
+Windows 10, and At-Pet has not been tested on a Windows 10 PC yet.
 
-# 2. Run Gateway & Desktop tests (DesktopTests opens temporary transparent windows)
-dotnet run --project v2/GatewayTests -c Release
-dotnet build v2/DesktopTests -c Release -r win-x64 -p:NativeRid=win-x64
-dotnet v2/DesktopTests/bin/Release/net11.0/win-x64/DesktopTests.dll
+Settings and pets from the beta (V2) are taken over on first start. The old file stays as it is.
 
-# 3. Run existing Agent Bridge & MCP integration tests
-node --test integrations/agent-bridge/test/*.test.mjs
-npm ci --prefix integrations/at-pet-mcp
-node --test integrations/at-pet-mcp/test/*.test.mjs
-```
-
-### Publish a self-contained Windows package
-
-```powershell
-# Windows x64
-./v2/test-core.ps1 -Rid win-x64
-dotnet publish v2/Desktop/AtPet.csproj -c Release -r win-x64 --self-contained true -p:NativeRid=win-x64 -o out/At-Pet-windows-amd64
-
-# Windows ARM64 (cross-compiled from x64)
-./v2/test-core.ps1 -Rid win-arm64
-dotnet publish v2/Desktop/AtPet.csproj -c Release -r win-arm64 --self-contained true -p:NativeRid=win-arm64 -o out/At-Pet-windows-arm64
-```
-
-Release publishes automatically strip `.pdb` debug symbols. Start `AtPet.exe` from the published folder.
-
-### CI artifacts, provenance & code signing
-
-The **Build Windows amd64 package** and **Build Windows ARM64 package** workflows build `v2/`, verify zero `.pdb` files and PE target architectures, sign every unsigned PE binary in the package via [`v2/sign-package.ps1`](v2/sign-package.ps1) when signing secrets are configured, verify `GET /health` (amd64), generate `.sha256` checksums, and attach GitHub build provenance attestations:
-
-```bash
-gh attestation verify At-Pet-windows-amd64.zip --repo At-PetAdmin/At-Pet
-```
-
-| Secret | Value |
+| What | Where |
 | --- | --- |
-| `WINDOWS_CERT_PFX_BASE64` | Base64 of the code-signing `.pfx` file |
-| `WINDOWS_CERT_PASSWORD` | Password for the `.pfx` file |
+| Settings, imported pets, lines, crash logs | `%APPDATA%\Ni-ShuWu\At-Pet` |
+| Keys and the bridge that Agents call | `%LOCALAPPDATA%\Ni-ShuWu\At-Pet` |
+| The bridge, if your user folder has a space in its name | `C:\ProgramData\At-Pet-<your user SID>` |
 
-`scripts/new-signing-cert.ps1` generates a self-signed Authenticode certificate (RSA 3072, SHA-256) for internal or pre-release signing; end-user public distribution without SmartScreen warnings requires a publicly trusted certificate.
+To remove At-Pet, disconnect your Agents, then delete the app folder and these folders.
 
-## Pet library, quote packs & Local API
+## Build
 
-- **Data locations**:
-  - Windows: settings & pets in `%APPDATA%\Ni-ShuWu\At-Pet\` (`v2\desktop.json`, `pets\`, `quotes.json`, `pet-quotes\`); credentials in `%LOCALAPPDATA%\Ni-ShuWu\At-Pet\api-security\clients.json`.
-  - macOS: `~/Library/Application Support/Ni-ShuWu/At-Pet/` (aligned with `integrations/agent-bridge/client-auth.mjs`).
-  - Linux: `$XDG_DATA_HOME/Ni-ShuWu/At-Pet/` or `~/.local/share/Ni-ShuWu/At-Pet/`.
-- **Local API & security contract**: see [`docs/local-api-security.md`](docs/local-api-security.md) for authentication, authorization scopes, `/agent/*` aliases, native Claude Code & OpenCode adapters, and event ordering rules.
-- **Migration notes**: see [`docs/v2-migration.md`](docs/v2-migration.md).
-- **Integrations**: all senders in `integrations/` (`agent-bridge`, `agent-plugins`, `at-pet-mcp`) continue to work against the v2 local API without protocol changes.
+You need Windows and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and
+[PowerShell 7](https://aka.ms/powershell) for the last command.
 
-## Contributing & License
+```powershell
+dotnet build AtPet.slnx
+dotnet test --solution AtPet.slnx
+pwsh eng/package.ps1
+```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) ([简体中文](CONTRIBUTING_CN.md)). Released under the [MIT License](LICENSE).
+The last one builds, checks and zips the app for this PC; add `-Arch x64` or `-Arch arm64` for the other kind.
+
+To try a build without touching your own settings and the At-Pet you use, start it with a profile and a port of its own:
+
+```powershell
+$env:AT_PET_HOME = "$env:TEMP\at-pet-dev"; $env:AT_PET_PORT = 8799
+dotnet run --project src/AtPet.WinUI
+```
+
+The two variables count only in this PowerShell window and for what you start from it.
+
+| Project | Contents |
+| --- | --- |
+| `src/AtPet.Core` | Pets, how they move and behave, settings |
+| `src/AtPet.Gateway` | The local API, sessions, prompts, keys, setting up Agents |
+| `src/AtPet.Companion` | Everything the app does, without any UI types |
+| `src/AtPet.WinUI` | Windows, tray icon and drawing |
+| `src/AtPet.Bridge` | `atpet-bridge.exe`, which Agents call |
+| `integrations` | The two plugins that have to be JavaScript, a [Claude Code plugin](integrations/claude-code/README.md) and a [skill for making pets](integrations/skills/at-pet-creator/SKILL.md) (in Chinese) |
+
+Documentation: [Connecting Agents](docs/integrations.md), [Local API](docs/local-api.md),
+[making your own pets](docs/pets.md), [included pets](assets/default/README.md). To change something, see
+[Contributing](CONTRIBUTING.md).
+
+At-Pet is under the [MIT License](LICENSE). The licences of the software it is built with are in
+`THIRD-PARTY-NOTICES.txt` in every download. Octocat is a trademark of GitHub, Inc.; the pet is fan art and not endorsed
+by GitHub.

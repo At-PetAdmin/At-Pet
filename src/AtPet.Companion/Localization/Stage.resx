@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Menu_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Menu_Tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="Menu_Agents" xml:space="preserve"><value>Agent connections</value></data>
+  <data name="Menu_SwitchPet" xml:space="preserve"><value>Switch pet</value></data>
+  <data name="Menu_SummonAll" xml:space="preserve"><value>Summon all pets</value></data>
+  <data name="Menu_DismissAll" xml:space="preserve"><value>Dismiss the others</value></data>
+  <data name="Menu_Roam" xml:space="preserve"><value>Roam freely</value></data>
+  <data name="Menu_Gravity" xml:space="preserve"><value>Gravity</value></data>
+  <data name="Menu_Sleep" xml:space="preserve"><value>Sleep</value></data>
+  <data name="Menu_Wake" xml:space="preserve"><value>Wake up</value></data>
+  <data name="Menu_Hide" xml:space="preserve"><value>Hide pets</value></data>
+  <data name="Menu_Show" xml:space="preserve"><value>Show pets</value></data>
+  <data name="Menu_Recall" xml:space="preserve"><value>Return to primary display</value></data>
+  <data name="Menu_Quit" xml:space="preserve"><value>Quit At-Pet</value></data>
+  <data name="Pet_PokeFallback" xml:space="preserve"><value>I'm here!</value></data>
+  <data name="Pet_LoadFailed" xml:space="preserve"><value>I couldn't load that pet.</value></data>
+  <data name="Pet_SettingsUnread" xml:space="preserve"><value>I couldn't read your settings. Open Settings to learn more.</value></data>
+  <data name="Pet_SaveFailed" xml:space="preserve"><value>I can't save your settings. I'll keep trying.</value></data>
+  <data name="Pet_GatewayOffline" xml:space="preserve"><value>The local API is offline. Open Agent connections to fix it.</value></data>
+  <data name="Tray_Ready" xml:space="preserve"><value>At-Pet</value></data>
+  <data name="Tray_Offline" xml:space="preserve"><value>At-Pet · Local API offline</value></data>
+</root>

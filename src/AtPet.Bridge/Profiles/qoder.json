@@ -1,0 +1,7 @@
+{
+  "id": "qoder",
+  "extends": "_claude-hook-family",
+  "agentApp": "qoder",
+  "description": "Qoder IDE, JetBrains plugin and CLI hooks (~/.qoder/settings.json). They share this file but read the answer to a PermissionRequest from different fields. Source: https://docs.qoder.com/extensions/hooks (checked 2026-12).",
+  "permission": { "response": { "style": "hookSpecificOutputAndPermissionDecision" } }
+}

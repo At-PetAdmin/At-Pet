@@ -1,0 +1,85 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>AtPet</AssemblyName>
+    <AssemblyTitle>At-Pet</AssemblyTitle>
+    <RootNamespace>AtPet.WinUI</RootNamespace>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' != 'AnyCPU'">win-$(Platform.ToLowerInvariant())</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- See Program.cs. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <SelfContained>true</SelfContained>
+    <!-- Unpackaged on purpose: MSIX redirects AppData writes to a private store, and the Node
+         senders must be able to read api-security\clients.json at its real path. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Despite its name, this is what puts the compiled XAML of an unpackaged app into the publish output. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Less than half the size. Also turns the trim analyzers on for every build. -->
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="Assets\AppIcon.ico;Assets\TitleIcon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../assets/default/**/*.json;../../assets/default/**/*.png"
+             Link="Assets/pets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    <PackageReference Include="H.NotifyIcon.WinUI" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" GeneratePathProperty="true" />
+    <!-- Parts of the Windows App SDK that At-Pet does not use, about 60 MB. -->
+    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.AI" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.ML" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Search" ExcludeAssets="all" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Widgets" ExcludeAssets="all" />
+    <ProjectReference Include="../AtPet.Companion/AtPet.Companion.csproj" />
+  </ItemGroup>
+  <!-- The libraries are the same for every platform. Without this, some are built twice at the same time, for two
+       platforms and into one folder. It also reaches the projects that are only referenced by AtPet.Companion. -->
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <SetPlatform>Platform=AnyCPU</SetPlatform>
+    </ProjectReference>
+  </ItemDefinitionGroup>
+
+  <!-- Agents start the bridge on every tool call, so it ships as a single, trimmed and precompiled file. It has
+       its own artifacts folder because it is restored for another configuration than in a solution build. -->
+  <ItemGroup>
+    <BridgeInput Include="../AtPet.Bridge/**/*.cs;../AtPet.Bridge/**/*.json;../AtPet.Bridge/*.csproj" />
+    <BridgeInput Include="../AtPet.Core/**/*.cs;../AtPet.Core/*.csproj;../../Directory.Build.props;../../Directory.Packages.props" />
+  </ItemGroup>
+  <Target Name="FindBridge">
+    <PropertyGroup>
+      <BridgeArtifacts>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)bridge'))</BridgeArtifacts>
+      <BridgeExecutable>$(BridgeArtifacts)\publish\atpet-bridge.exe</BridgeExecutable>
+      <BridgeProperties>Configuration=Release;RuntimeIdentifier=$(RuntimeIdentifier);ArtifactsPath=$(BridgeArtifacts);PublishDir=$(BridgeArtifacts)\publish\</BridgeProperties>
+    </PropertyGroup>
+  </Target>
+  <Target Name="PublishBridge" DependsOnTargets="FindBridge" Inputs="@(BridgeInput)" Outputs="$(BridgeExecutable)">
+    <MSBuild Projects="../AtPet.Bridge/AtPet.Bridge.csproj" Targets="Restore" RemoveProperties="Platform;TargetFramework"
+             Properties="$(BridgeProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="../AtPet.Bridge/AtPet.Bridge.csproj" Targets="Publish" RemoveProperties="Platform;TargetFramework"
+             Properties="$(BridgeProperties)" />
+    <Touch Files="$(BridgeExecutable)" />
+  </Target>
+  <Target Name="IncludeBridge" BeforeTargets="AssignTargetPaths" DependsOnTargets="PublishBridge" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <Content Include="$(BridgeExecutable)" Link="bridge\atpet-bridge.exe" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../Core/Core.csproj" />
-    <EmbeddedResource Include="../../integrations/agent-bridge/*.mjs;../../integrations/agent-bridge/profiles/*.json;../../integrations/agent-plugins/opencode/at-pet.ts;../../integrations/agent-plugins/mimo-code/at-pet.js;../../integrations/agent-plugins/mimoagent/at-pet-mimoagent.mjs"
-                      LogicalName="senders/%(Filename)%(Extension)" />
-  </ItemGroup>
-</Project>

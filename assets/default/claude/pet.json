@@ -1,10 +1,4 @@
 {
-  "animationGroups": {
-    "rest": [
-      "idle",
-      "rest"
-    ]
-  },
   "animations": {
     "cancelled": {
       "fps": 8,

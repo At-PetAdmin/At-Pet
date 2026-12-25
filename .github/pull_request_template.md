@@ -42,7 +42,7 @@ Closes #
 
 **简体中文:**
 
-- [ ] `cmake --build build` passes / 构建通过且未引入新警告
+- [ ] `dotnet build AtPet.slnx` and `dotnet test --solution AtPet.slnx` pass / 构建和测试通过且未引入新警告
 - [ ] App starts; tray icon and pet window render correctly / 应用可启动，托盘与桌宠窗口显示正常
 - [ ] The changed behavior was exercised manually / 已手动走通改动涉及的交互
 

@@ -1,0 +1,10 @@
+{
+  "id": "command-code",
+  "extends": "_claude-hook-family",
+  "agentApp": "command-code",
+  "description": "Command Code hooks (~/.commandcode/settings.json). There is no hook for a new prompt, so whatever comes after the end of a turn begins the next one. Source: https://commandcode.ai/docs/hooks/reference (checked 2026-12).",
+  "events": {
+    "pretooluse": { "turnStart": true },
+    "stop": { "turnStart": true }
+  }
+}

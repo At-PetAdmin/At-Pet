@@ -1,11 +1,10 @@
-/build/
-/out/
-/build-agent/
-/build-agent-default/
-CMakeUserPresets.json
+artifacts/
+bin/
+obj/
+node_modules/
+.vs/
 *.user
-
-# Code-signing material must never be committed; see scripts/new-signing-cert.ps1
+# Code-signing keys
 *.pfx
 *.pfx.base64
 *.cer

@@ -1,0 +1,26 @@
+{
+  "id": "kimi-code",
+  "agentApp": "kimi-code",
+  "description": "Kimi Code CLI hooks configured in ~/.kimi-code/config.toml (legacy: ~/.kimi/config.toml). Subagents report under the session of their parent; only agent_id tells them apart, and SubagentStart and SubagentStop do not have it. Source: https://www.kimi.com/code/docs/en/kimi-code-cli/customization/hooks.html (checked 2026-12).",
+  "hook": { "paths": ["hook_event_name", "hookEventName", "event"] },
+  "session": ["session_id", "sessionId"],
+  "model": ["model"],
+  "toolName": ["tool_name", "toolName"],
+  "message": ["session_title", "message"],
+  "cwd": ["cwd"],
+  "events": {
+    "sessionstart": { "event": "connected" },
+    "userpromptsubmit": { "event": "thinking" },
+    "turnstarted": { "event": "thinking" },
+    "pretooluse": { "event": "tool_start", "messageFrom": "toolName" },
+    "posttooluse": { "event": "tool_end" },
+    "posttoolusefailure": { "event": "tool_failed", "messageFrom": "message" },
+    "permissionrequest": { "event": "permission" },
+    "interrupt": { "event": "cancelled", "when": { "path": "agent_id", "in": ["", "main"] } },
+    "stopfailure": { "event": "error", "messageFrom": "message", "when": { "path": "agent_id", "in": ["", "main"] } },
+    "stop": { "event": "completed", "when": { "path": "agent_id", "in": ["", "main"] } },
+    "sessionend": { "event": "session_end" }
+  },
+  "limits": { "sessionId": 256, "toolName": 160, "message": 180 },
+  "notes": "No permission relay on purpose: Kimi Code has blocking PreToolUse hooks but no separate permission-request event, so prompting on every tool call would interrupt the user constantly."
+}
