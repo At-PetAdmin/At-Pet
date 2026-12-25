@@ -1,0 +1,4 @@
+# The same files on every PC, also with core.autocrlf, which Git for Windows turns on.
+* text=auto eol=lf
+*.ico binary
+*.png binary

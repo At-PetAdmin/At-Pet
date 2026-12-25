@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NativeRid Condition="'$(NativeRid)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</NativeRid>
+    <NativeRid Condition="'$(NativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</NativeRid>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="../native/out/$(NativeRid)/*atpet_core.*"
+             Condition="Exists('../native/out/$(NativeRid)')" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

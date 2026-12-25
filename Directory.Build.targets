@@ -1,0 +1,15 @@
+<Project>
+  <!-- Tells eng/package.ps1 which packages the published files come from, so that it can collect their licences.
+       Trimming replaces the files, so their origin is noted before it and listed after it, without what it removed. -->
+  <Target Name="NoteOrigins" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish>
+        <Origin>%(FullPath)</Origin>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+  <Target Name="ListOrigins" AfterTargets="ILLink" Condition="'$(OriginsFile)' != ''">
+    <!-- The Windows App SDK keeps the notices for all its parts in its main package, which has no files of its own. -->
+    <WriteLinesToFile File="$(OriginsFile)" Lines="@(ResolvedFileToPublish->'%(Origin)');$(PkgMicrosoft_WindowsAppSDK)" />
+  </Target>
+</Project>

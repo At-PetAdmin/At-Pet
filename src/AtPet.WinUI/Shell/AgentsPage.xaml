@@ -1,0 +1,121 @@
+<UserControl x:Class="AtPet.WinUI.Shell.AgentsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ShellStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="AgentTemplate" x:DataType="vm:AgentItem">
+        <controls:SettingsExpander Margin="0,0,0,4" Header="{x:Bind Name}" Description="{x:Bind State}"
+            AutomationProperties.Name="{x:Bind shell:AgentsPage.Spoken(Name, State)}">
+          <Ellipse Width="8" Height="8" Fill="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind IsConnected}" />
+          <controls:SettingsExpander.Items>
+            <controls:SettingsCard Header="{x:Bind Strings.Get('Agent_Activity')}" Description="{x:Bind Strings.Get('Agent_ActivityHint')}">
+              <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ShowsActivity, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Bind Strings.Get('Agent_Activity')}" />
+            </controls:SettingsCard>
+            <controls:SettingsCard Header="{x:Bind Strings.Get('Agent_Pet')}" Description="{x:Bind Strings.Get('Agent_PetHint')}">
+              <ComboBox MinWidth="160" MaxWidth="240" AutomationProperties.Name="{x:Bind Strings.Get('Agent_Pet')}"
+                  ItemsSource="{x:Bind Pets}" SelectedItem="{x:Bind Pet, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PetChoice">
+                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:SettingsCard>
+            <controls:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch"
+                Header="{x:Bind SetupTitle}" Description="{x:Bind SetupText}">
+              <!-- The card copies its header to this name only once, so it would keep the old language. -->
+              <StackPanel Spacing="12" AutomationProperties.Name="{x:Bind SetupTitle}">
+                <Border CornerRadius="{ThemeResource ControlCornerRadius}" Visibility="{x:Bind HasSnippet}"
+                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+                  <ScrollViewer Padding="12,8" MaxHeight="200">
+                    <TextBlock Text="{x:Bind Snippet}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                        TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                  </ScrollViewer>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="20">
+                  <Button Visibility="{x:Bind HasSnippet}" Command="{x:Bind CopyCommand}" Content="{x:Bind Strings.Get('Setup_Copy')}" />
+                  <Button Visibility="{x:Bind IsAutomatic}" Command="{x:Bind ConnectCommand}" Content="{x:Bind ConnectText}" />
+                  <!-- Without its padding, it lines up with the text above when it is alone. -->
+                  <HyperlinkButton Margin="-12,0,0,0" Visibility="{x:Bind HasGuide}" NavigateUri="{x:Bind Guide}" Content="{x:Bind Strings.Get('Setup_Guide')}" />
+                </StackPanel>
+                <shell:NoticeBar Notice="{x:Bind Notice, Mode=TwoWay}" />
+              </StackPanel>
+            </controls:SettingsCard>
+          </controls:SettingsExpander.Items>
+        </controls:SettingsExpander>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Padding="{StaticResource PagePadding}">
+      <TextBlock Style="{StaticResource PageTitleStyle}" Margin="0,0,0,12" Text="{x:Bind Strings.Get('Shell_Agents')}" />
+
+      <InfoBar x:Name="Offline" Margin="0,0,0,4" Severity="Error" IsClosable="False" IsOpen="{x:Bind Gateway.IsOffline}" Visibility="{x:Bind Gateway.IsOffline}"
+          Title="{x:Bind Strings.Get('Gateway_OfflineTitle')}" Message="{x:Bind Gateway.Problem}">
+        <InfoBar.ActionButton>
+          <Button Command="{x:Bind Gateway.RetryCommand}" Content="{x:Bind Strings.Get('Gateway_Retry')}" />
+        </InfoBar.ActionButton>
+      </InfoBar>
+      <shell:NoticeBar Margin="0,0,0,4" Notice="{x:Bind Gateway.Notice, Mode=TwoWay}" />
+
+      <controls:SettingsExpander x:Name="Api" Header="{x:Bind Strings.Get('Gateway_Title')}" Description="{x:Bind Gateway.Summary}"
+          AutomationProperties.Name="{x:Bind Gateway.SpokenSummary}">
+        <controls:SettingsExpander.HeaderIcon>
+          <FontIcon Glyph="&#xE968;" />
+        </controls:SettingsExpander.HeaderIcon>
+        <ProgressRing Width="20" Height="20" IsActive="{x:Bind Gateway.IsRestarting}" />
+        <controls:SettingsExpander.Items>
+          <controls:SettingsCard Header="{x:Bind Strings.Get('Gateway_Receive')}" Description="{x:Bind Strings.Get('Gateway_ReceiveHint')}">
+            <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind Gateway.ReceiveEvents, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Receive')}" />
+          </controls:SettingsCard>
+          <controls:SettingsCard Header="{x:Bind Strings.Get('Gateway_Forward')}" Description="{x:Bind Strings.Get('Gateway_ForwardHint')}"
+              IsEnabled="{x:Bind Gateway.ReceiveEvents}">
+            <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind Gateway.ForwardPermissions, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Forward')}" />
+          </controls:SettingsCard>
+          <controls:SettingsCard Header="{x:Bind Strings.Get('Gateway_Subagents')}" Description="{x:Bind Strings.Get('Gateway_SubagentsHint')}"
+              IsEnabled="{x:Bind Gateway.ReceiveEvents}">
+            <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind Gateway.ShowSubagents, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Subagents')}" />
+          </controls:SettingsCard>
+          <controls:SettingsCard Header="{x:Bind Strings.Get('Gateway_Key')}" Description="{x:Bind Strings.Get('Gateway_KeyHint')}">
+            <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind Gateway.RequireKey, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Key')}" />
+          </controls:SettingsCard>
+          <controls:SettingsCard Header="{x:Bind Strings.Get('Gateway_Port')}" Description="{x:Bind Gateway.PortHint}">
+            <!-- SettingsCard would name this once and not follow the language. -->
+            <StackPanel Spacing="4" AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Port')}">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <TextBox x:Name="PortBox" MinWidth="88" MaxLength="5" InputScope="Number" IsEnabled="{x:Bind Gateway.CanEditPort}"
+                    AutomationProperties.Name="{x:Bind Strings.Get('Gateway_Port')}"
+                    Text="{x:Bind Gateway.PortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnPortKeyDown" />
+                <Button Command="{x:Bind Gateway.ApplyPortCommand}" Content="{x:Bind Strings.Get('Gateway_Apply')}" />
+              </StackPanel>
+              <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                  Text="{x:Bind Gateway.PortProblem}" Visibility="{x:Bind Gateway.HasPortProblem}" />
+            </StackPanel>
+          </controls:SettingsCard>
+        </controls:SettingsExpander.Items>
+      </controls:SettingsExpander>
+
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,24,0,8" Text="{x:Bind Strings.Get('Agents_Installed')}" />
+        <ProgressRing Width="16" Height="16" Margin="0,16,0,0" IsActive="{x:Bind ViewModel.IsSearching}"
+            AutomationProperties.Name="{x:Bind Strings.Get('Agents_Searching')}" />
+      </StackPanel>
+      <!-- Not an ItemsRepeater: it reuses rows, and a reused expander keeps the accessible name and state of its last Agent. -->
+      <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Installed}" ItemTemplate="{StaticResource AgentTemplate}" />
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,24,0,8" Text="{x:Bind Strings.Get('Agents_Others')}" />
+      <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Others}" ItemTemplate="{StaticResource AgentTemplate}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

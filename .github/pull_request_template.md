@@ -1,4 +1,5 @@
 <!--
+Target main unless explicitly working on beta-V2. / 默认目标为 main，明确针对 beta-V2 的工作除外。
 Thanks for contributing to At-Pet! / 感谢为 At-Pet 贡献代码！
 Fill in both the English and the Simplified Chinese part of each section. / 请同时填写每一部分的中文与英文内容。
 Keep it short and delete these guidance comments before requesting review. / 保持简短，并在请求评审前删除这些说明注释。
@@ -42,7 +43,7 @@ Closes #
 
 **简体中文:**
 
-- [ ] `cmake --build build` passes / 构建通过且未引入新警告
+- [ ] `dotnet build AtPet.slnx` and `dotnet test --solution AtPet.slnx` pass / 构建和测试通过且未引入新警告
 - [ ] App starts; tray icon and pet window render correctly / 应用可启动，托盘与桌宠窗口显示正常
 - [ ] The changed behavior was exercised manually / 已手动走通改动涉及的交互
 

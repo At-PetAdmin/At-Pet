@@ -1,0 +1,12 @@
+{
+  "id": "openai-codex",
+  "extends": "_claude-hook-family",
+  "agentApp": "openai-codex",
+  "description": "Only Interrupt cancels the turn. An interrupted tool can be followed by Stop.",
+  "events": {
+    "posttoolusefailure": [
+      { "event": "tool_end", "when": { "path": "is_interrupt", "equals": true } },
+      { "event": "tool_failed", "messageFrom": "message" }
+    ]
+  }
+}
