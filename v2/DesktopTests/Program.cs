@@ -157,6 +157,13 @@ public sealed class TestApp : Application
                 Check(settings.ActiveTabIndex == tab, $"switch to settings tab {tab}");
                 if (tab is 2 or 4 or 5) CheckRender(settings, $"preferences-tab-{tab}");
             }
+            settings.SelectTab(0);
+            Check(settings.PreviewedPetId == "default" && settings.PreviewFpsSlider.Value == 7,
+                "tab changes preserve library selection and animation speed");
+            settings.Width = settings.MinWidth;
+            settings.Height = settings.MinHeight;
+            await Task.Delay(150);
+            CheckRender(settings, "preferences-compact");
             Check(UpdatesTab.CompareVersions("v1.4.0", "v1.4.0-beta-rc3") > 0 &&
                   UpdatesTab.CompareVersions("2.0.0-beta1", "1.4.0") > 0, "updates version comparison");
             pet.Settings.Theme = "dark";
