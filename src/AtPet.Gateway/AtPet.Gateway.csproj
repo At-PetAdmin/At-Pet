@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Required by source-generated COM interop, see Setup/ShellLink.cs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="AtPet.Gateway.Tests" />
+  </ItemGroup>
+  <!-- Senders installed into the user's Agents. Shipped as data, never executed by At-Pet. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../integrations/opencode/at-pet.ts;../../integrations/opencode/client-auth.mjs;../../integrations/mimo-code/at-pet.js"
+                      LogicalName="senders/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

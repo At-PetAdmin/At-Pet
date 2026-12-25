@@ -1,0 +1,75 @@
+<UserControl x:Class="AtPet.WinUI.Shell.TasksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ShellStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="TaskTemplate" x:DataType="vm:TaskItem">
+        <Grid ColumnSpacing="12" Padding="0,8" AutomationProperties.Name="{x:Bind Summary}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <shell:PetPicture Style="{StaticResource PetTileStyle}" Pose="{x:Bind Pose}" />
+          <StackPanel Grid.Column="1" MinHeight="48">
+            <TextBlock TextTrimming="CharacterEllipsis"><Run FontWeight="SemiBold" Text="{x:Bind Title}" /><Run Text="  " /><Run Text="{x:Bind State}" /></TextBlock>
+            <TextBlock TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{x:Bind Message}"
+                Visibility="{x:Bind HasMessage}" ToolTipService.ToolTip="{x:Bind Message}" />
+            <TextBlock Style="{StaticResource HintStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{x:Bind Detail}" />
+          </StackPanel>
+          <TextBlock Grid.Column="2" Style="{StaticResource HintStyle}" Margin="0,3,0,0" Text="{x:Bind Time}" />
+        </Grid>
+      </DataTemplate>
+      <Style x:Key="TaskListStyle" TargetType="ListView">
+        <Setter Property="SelectionMode" Value="None" />
+        <Setter Property="ItemTemplate" Value="{StaticResource TaskTemplate}" />
+        <Setter Property="Margin" Value="-16,0,-12,0" />
+        <!-- The page scrolls as a whole. -->
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      </Style>
+      <Style x:Key="EmptyStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,4,0,8" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid>
+    <ScrollViewer>
+      <StackPanel Padding="{StaticResource PagePadding}">
+        <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind Strings.Get('Shell_Tasks')}" />
+        <StackPanel Visibility="{x:Bind ViewModel.HasContent}">
+          <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,12,0,4" Text="{x:Bind Strings.Get('Tasks_Waiting')}" />
+          <ListView Style="{StaticResource TaskListStyle}" ItemsSource="{x:Bind ViewModel.Prompts}" Visibility="{x:Bind ViewModel.HasPrompts}"
+              AutomationProperties.Name="{x:Bind Strings.Get('Tasks_Waiting')}" />
+          <TextBlock Style="{StaticResource EmptyStyle}" Text="{x:Bind Strings.Get('Tasks_NoPrompts')}" Visibility="{x:Bind shell:When.VisibleUnless(ViewModel.HasPrompts)}" />
+
+          <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{x:Bind Strings.Get('Tasks_Working')}" />
+          <ListView Style="{StaticResource TaskListStyle}" ItemsSource="{x:Bind ViewModel.Sessions}" Visibility="{x:Bind ViewModel.HasSessions}"
+              AutomationProperties.Name="{x:Bind Strings.Get('Tasks_Working')}" />
+          <TextBlock Style="{StaticResource EmptyStyle}" Text="{x:Bind Strings.Get('Tasks_NoSessions')}" Visibility="{x:Bind shell:When.VisibleUnless(ViewModel.HasSessions)}" />
+
+          <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{x:Bind Strings.Get('Tasks_Recent')}" />
+          <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind Strings.Get('Tasks_RecentHint')}" Visibility="{x:Bind ViewModel.HasResults}" />
+          <ListView Style="{StaticResource TaskListStyle}" ItemsSource="{x:Bind ViewModel.Results}" Visibility="{x:Bind ViewModel.HasResults}"
+              AutomationProperties.Name="{x:Bind Strings.Get('Tasks_Recent')}" />
+          <TextBlock Style="{StaticResource EmptyStyle}" Text="{x:Bind Strings.Get('Tasks_NoResults')}" Visibility="{x:Bind shell:When.VisibleUnless(ViewModel.HasResults)}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.IsEmpty}">
+      <shell:PetPicture Width="120" Height="128" Pose="{x:Bind ViewModel.RestingPet}" />
+      <TextBlock Margin="0,16,0,4" Style="{StaticResource SubtitleTextBlockStyle}" TextAlignment="Center" Text="{x:Bind Strings.Get('Tasks_EmptyTitle')}" />
+      <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="{x:Bind Strings.Get('Tasks_EmptyText')}" />
+      <Button Margin="0,16,0,0" HorizontalAlignment="Center" Content="{x:Bind Strings.Get('Tasks_Connect')}" Click="OnConnect" />
+    </StackPanel>
+  </Grid>
+</UserControl>

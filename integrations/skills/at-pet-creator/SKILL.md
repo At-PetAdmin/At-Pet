@@ -5,7 +5,7 @@ description: 使用 Agent 自带的生图功能，根据文字设定或用户提
 
 # 制作 At-Pet 桌宠
 
-按用户要求决定角色和交付范围。默认做一个原创角色的完整动画包，用 12 张四格图输出 13 组动画，共 52 帧。只要概念图时停在定稿阶段。改已有桌宠时先读原配置和图，保留用户未要求变更的动作、帧布局、语录和设置。下方打包脚本用于新包，不能直接覆盖其他布局。
+按用户要求决定角色和交付范围。默认做一个原创角色的完整动画包，用 12 张四格图输出 13 组动画，共 52 帧。只要概念图时停在定稿阶段。改已有桌宠时先读原配置和图，保留用户未要求变更的动作、帧布局、语录和设置。下方打包命令用于新包，不能直接覆盖其他布局。
 
 ## 确定造型
 
@@ -40,20 +40,20 @@ description: 使用 Agent 自带的生图功能，根据文字设定或用户提
 
 ## 打包和验收
 
-使用 Python 3.9+ 和 Pillow 9.1+。在工作目录运行，将 SKILL_DIR 替换为本技能目录的实际路径。输出目录须尚不存在。
+使用 At-Pet 自带的 atpet-bridge.exe，无需安装其他软件。在工作目录用 PowerShell 运行。若该路径下没有此文件，改用 At-Pet 程序目录下 bridge 文件夹中的 atpet-bridge.exe。输出目录须尚不存在。
 
-```sh
-python "SKILL_DIR/scripts/pack.py" actions output --name "栗子"
+```powershell
+& "$env:LOCALAPPDATA\Ni-ShuWu\At-Pet\bridge\atpet-bridge.exe" pack-pet actions output --name "栗子"
 ```
 
-像素画加 `--pixel`。用户只要部分动作或检查中间稿时加 `--partial`，至少提供 idle.png。脚本检查空帧、触边和整组重复等问题。报错时修复对应素材再运行。
+像素画加 `--pixel`。用户只要部分动作或检查中间稿时加 `--partial`，至少提供 idle.png。命令检查空帧、触边和整组重复等问题。报错时修复对应素材再运行。
 
-无脚本执行环境时，可用等效工具按相同顺序将每个动作排成一行，每格 160×192，四格从左到右。每个方形原帧等比缩至 160×160，底对齐。保存透明 spritesheet.png。同目录写 UTF-8 pet.json，例如仅含待机时使用
+无法运行该命令时，可用等效工具按相同顺序将每个动作排成一行，每格 160×192，四格从左到右。每个方形原帧等比缩至 160×160，底对齐。保存透明 spritesheet.png。同目录写 UTF-8 pet.json，例如仅含待机时使用
 
 ```json
 {"name":"栗子","sprite":"spritesheet.png","cell":[160,192],"scale":1.25,"fps":6,"defaultAnimation":"idle","animations":{"idle":{"row":0,"frames":4,"fps":4}}}
 ```
 
-手动打包时将 walk.png 展开为相邻的 walkRight、walkLeft 两行，省略共用的 walk。每增加一行就在 animations 添加同名动作，row 从 0 连续递增。包含 sleep 时可添加顶层 `"animationGroups":{"rest":["idle","sleep"]}`。不能写文件时提供实际生成的素材和配置，明确剩余步骤。
+手动打包时将 walk.png 展开为相邻的 walkRight、walkLeft 两行，省略共用的 walk。每增加一行就在 animations 添加同名动作，row 从 0 连续递增。不能写文件时提供实际生成的素材和配置，明确剩余步骤。
 
-查看 output/pet/spritesheet.png，打开 output/preview.html 逐项看循环，悬停切换深色背景。并排检查左右行走，确认同一拍的姿势互为镜像。检查脚底滑动、边缘底色、残影、道具闪现和动作可读性。无法播放时逐格检查并说明。修复后用新输出目录重新打包。交付 output/pet.zip 和预览路径，预览依赖旁边的 pet/ 目录。告知用户解压后在 At-Pet 的“导入宠物文件夹…”中选择含 pet.json 的 pet 文件夹。说明实际包含的动作和验证范围。
+查看 output/pet/spritesheet.png，打开 output/preview.html 逐项看循环，悬停切换深色背景。并排检查左右行走，确认同一拍的姿势互为镜像。检查脚底滑动、边缘底色、残影、道具闪现和动作可读性。无法播放时逐格检查并说明。修复后用新输出目录重新打包。交付 output/pet.zip 和预览路径，预览依赖旁边的 pet/ 目录。告知用户解压后在 At-Pet 设置的“桌宠”页点击“导入”，选“包含 pet.json 和图片的文件夹”，再选择 pet 文件夹。说明实际包含的动作和验证范围。

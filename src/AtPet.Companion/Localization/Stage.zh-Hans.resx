@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Menu_Settings" xml:space="preserve"><value>设置</value></data>
+  <data name="Menu_Tasks" xml:space="preserve"><value>任务</value></data>
+  <data name="Menu_Agents" xml:space="preserve"><value>Agent 接入</value></data>
+  <data name="Menu_SwitchPet" xml:space="preserve"><value>切换桌宠</value></data>
+  <data name="Menu_SummonAll" xml:space="preserve"><value>召唤全部桌宠</value></data>
+  <data name="Menu_DismissAll" xml:space="preserve"><value>收回其他桌宠</value></data>
+  <data name="Menu_Roam" xml:space="preserve"><value>自由移动</value></data>
+  <data name="Menu_Gravity" xml:space="preserve"><value>重力</value></data>
+  <data name="Menu_Sleep" xml:space="preserve"><value>睡觉</value></data>
+  <data name="Menu_Wake" xml:space="preserve"><value>叫醒</value></data>
+  <data name="Menu_Hide" xml:space="preserve"><value>隐藏桌宠</value></data>
+  <data name="Menu_Show" xml:space="preserve"><value>显示桌宠</value></data>
+  <data name="Menu_Recall" xml:space="preserve"><value>移回主屏幕</value></data>
+  <data name="Menu_Quit" xml:space="preserve"><value>退出 At-Pet</value></data>
+  <data name="Pet_PokeFallback" xml:space="preserve"><value>我在呢！</value></data>
+  <data name="Pet_LoadFailed" xml:space="preserve"><value>无法载入这个桌宠。</value></data>
+  <data name="Pet_SettingsUnread" xml:space="preserve"><value>无法读取你的设置，请打开设置查看详情。</value></data>
+  <data name="Pet_SaveFailed" xml:space="preserve"><value>设置暂时无法保存，我会继续重试。</value></data>
+  <data name="Pet_GatewayOffline" xml:space="preserve"><value>本地 API 未启动，请打开 Agent 接入处理。</value></data>
+  <data name="Tray_Ready" xml:space="preserve"><value>At-Pet</value></data>
+  <data name="Tray_Offline" xml:space="preserve"><value>At-Pet · 本地 API 未启动</value></data>
+</root>

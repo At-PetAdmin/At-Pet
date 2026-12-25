@@ -1,0 +1,5 @@
+**/bin/
+**/obj/
+native/out/
+artifacts/
+**/.avalonia-build-tasks/

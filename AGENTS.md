@@ -1,17 +1,15 @@
 # AGENTS.md
 
-给 AI 编码代理的本仓库约定。
-
 ## 分支与发布
 
-- **beta 阶段的改动一律合进 `beta` 分支**——分支名就叫 `beta`，不加任何后缀（不是 `beta1`、`v1.3.0-beta`、`release/beta`）。
-- beta 阶段**不要**直接往 `main` 合。
-- **只有用户指名道姓要求发布正式版**时，才把 `beta` 上的改动合进 `main`。
-- 发版（包括 `v1.3.0beta1` 这类预发布）在 `beta` 分支上进行。
+- 从最新的 `main` 创建主题分支，默认向 `main` 提交 PR。旧的 `beta` 分支已停用，请勿重建。
+- 仅在任务明确指定时使用 `beta-V2`，注意大小写。
+- Windows 主应用位于 `src/AtPet.WinUI`。运行 `dotnet test --solution AtPet.slnx -c Release` 和 `pwsh eng/package.ps1` 验证测试、打包和启动。涉及 `v2/` 或集成的改动还要检查 Avalonia 兼容性。
+- 仅在用户明确要求发版时从 `main` 创建版本标签。推送 `v*` 标签会触发发布草稿。
 
-## Branching & releases
+## Branching and releases
 
-- Beta work merges into the **`beta`** branch — literally `beta`, with no suffix (`beta1`, `v1.3.0-beta`, `release/beta` are all wrong).
-- Do **not** merge into `main` while in beta.
-- Merge `beta` into `main` **only when the user explicitly asks for a formal release**.
-- Cut releases (including `v1.3.0beta1`) on `beta`.
+- Branch from the latest `main` and target it in pull requests. Keep the retired `beta` branch deleted.
+- Use `beta-V2` only when explicitly requested. Preserve the remote spelling.
+- The Windows app lives in `src/AtPet.WinUI`. Run `dotnet test --solution AtPet.slnx -c Release` and verify packaging and startup with `pwsh eng/package.ps1`. Check Avalonia compatibility for changes to `v2/` or integrations.
+- Tag releases from `main` only on explicit request. Pushing a `v*` tag triggers a draft release.

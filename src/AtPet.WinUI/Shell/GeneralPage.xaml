@@ -1,0 +1,43 @@
+<UserControl x:Class="AtPet.WinUI.Shell.GeneralPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary Source="ShellStyles.xaml" />
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Padding="{StaticResource PagePadding}" Spacing="4">
+      <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind Strings.Get('Shell_General')}" />
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Margin="0,8,0,4" Text="{x:Bind Strings.Get('General_Movement')}" />
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Roam')}" Description="{x:Bind Strings.Get('General_RoamHint')}">
+        <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ViewModel.Roams, Mode=TwoWay}"
+            AutomationProperties.Name="{x:Bind Strings.Get('General_Roam')}" />
+      </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Gravity')}" Description="{x:Bind Strings.Get('General_GravityHint')}">
+        <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ViewModel.HasGravity, Mode=TwoWay}"
+            AutomationProperties.Name="{x:Bind Strings.Get('General_Gravity')}" />
+      </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_GravityStrength')}" Visibility="{x:Bind ViewModel.HasGravity}">
+        <StackPanel Orientation="Horizontal" Spacing="12" AutomationProperties.Name="{x:Bind Strings.Get('General_GravityStrength')}">
+          <Slider Width="200" Minimum="0.1" Maximum="3" StepFrequency="0.1" SmallChange="0.1" LargeChange="0.5" VerticalAlignment="Center"
+              AutomationProperties.Name="{x:Bind Strings.Get('General_GravityStrength')}" Value="{x:Bind ViewModel.GravityStrength, Mode=TwoWay}" />
+          <TextBlock MinWidth="36" VerticalAlignment="Center" TextAlignment="Right" Text="{x:Bind ViewModel.GravityStrengthText}" />
+        </StackPanel>
+      </controls:SettingsCard>
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{x:Bind Strings.Get('General_App')}" />
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Language')}">
+        <ComboBox MinWidth="160" ItemsSource="{x:Bind ViewModel.Languages, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.Language, Mode=TwoWay}"
+            AutomationProperties.Name="{x:Bind Strings.Get('General_Language')}" />
+      </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Data')}" Description="{x:Bind ViewModel.DataFolder}">
+        <Button Command="{x:Bind ViewModel.OpenDataFolderCommand}" Content="{x:Bind Strings.Get('General_OpenFolder')}" />
+      </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('App_Name')}" Description="{x:Bind ViewModel.VersionText}">
+        <HyperlinkButton Margin="0,0,-12,0" NavigateUri="https://github.com/At-PetAdmin/At-Pet" Content="{x:Bind Strings.Get('General_Project')}" />
+      </controls:SettingsCard>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

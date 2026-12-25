@@ -1,0 +1,16 @@
+{
+  "id": "claude-code",
+  "extends": "_claude-hook-family",
+  "agentApp": "claude-code",
+  "description": "Claude Code command hooks. Claude Code can also call the gateway directly with HTTP hooks (integrations/claude-code). Here is_interrupt marks a tool that was aborted while the turn goes on; the user stopping the turn is an Interrupt. Source: https://code.claude.com/docs/en/hooks (checked 2026-12).",
+  "events": {
+    "posttoolusefailure": [
+      { "event": "tool_end", "when": { "path": "is_interrupt", "equals": true } },
+      { "event": "tool_failed", "messageFrom": "message" }
+    ]
+  },
+  "permission": {
+    "hook": "permissionrequest",
+    "description": ["tool_input"]
+  }
+}

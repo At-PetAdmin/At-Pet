@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Name" xml:space="preserve"><value>At-Pet</value></data>
+  <data name="App_StartFailed" xml:space="preserve"><value>At-Pet 无法启动。详细信息：</value></data>
+  <data name="Dialog_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Shell_Pets" xml:space="preserve"><value>桌宠</value></data>
+  <data name="Shell_Agents" xml:space="preserve"><value>Agent</value></data>
+  <data name="Shell_Tasks" xml:space="preserve"><value>任务</value></data>
+  <data name="Shell_General" xml:space="preserve"><value>通用</value></data>
+  <data name="Shell_Navigation" xml:space="preserve"><value>导航</value></data>
+  <data name="Shell_Search" xml:space="preserve"><value>搜索桌宠、Agent 和设置</value></data>
+  <data name="Shell_SearchNothing" xml:space="preserve"><value>没有找到“{0}”</value></data>
+  <data name="Shell_AgentsOffline" xml:space="preserve"><value>Agent，本地 API 未启动</value></data>
+  <data name="Shell_TasksWaiting" xml:space="preserve"><value>任务，{0} 项等待处理</value></data>
+  <data name="Shell_SettingsProblem" xml:space="preserve"><value>设置文件有问题</value></data>
+  <data name="Shell_SaveProblem" xml:space="preserve"><value>At-Pet 无法写入 {0}，会继续重试。退出之前，你的更改仍然有效。</value></data>
+  <data name="Shell_UnreadSettings" xml:space="preserve"><value>At-Pet 无法读取你的设置，已改用较早的设置或默认值。在你更改设置之前，每次启动都会重新尝试读取。无法读取的文件保留在：
+{0}</value></data>
+  <data name="Pets_Library" xml:space="preserve"><value>桌宠库</value></data>
+  <data name="Pets_Import" xml:space="preserve"><value>导入</value></data>
+  <data name="Pets_ImportFolder" xml:space="preserve"><value>包含 pet.json 和图片的文件夹</value></data>
+  <data name="Pets_ImportFiles" xml:space="preserve"><value>分别选择 pet.json 和图片</value></data>
+  <data name="Pets_PickFolder" xml:space="preserve"><value>选择包含 pet.json 的文件夹</value></data>
+  <data name="Pets_PickManifest" xml:space="preserve"><value>选择 pet.json</value></data>
+  <data name="Pets_PickPicture" xml:space="preserve"><value>选择精灵图</value></data>
+  <data name="Pets_ImportDone" xml:space="preserve"><value>已导入 {0}</value></data>
+  <data name="Pets_ImportFailed" xml:space="preserve"><value>无法导入桌宠</value></data>
+  <data name="Pets_ListFailed" xml:space="preserve"><value>无法读取桌宠文件夹</value></data>
+  <data name="Pets_OnDesktop" xml:space="preserve"><value>当前桌宠</value></data>
+  <data name="Pets_Included" xml:space="preserve"><value>内置</value></data>
+  <data name="Pets_Imported" xml:space="preserve"><value>已导入</value></data>
+  <data name="Pets_CannotBeShown" xml:space="preserve"><value>无法显示</value></data>
+  <data name="Pets_CannotBeShownTitle" xml:space="preserve"><value>无法显示这个桌宠</value></data>
+  <data name="Pets_Use" xml:space="preserve"><value>设为当前桌宠</value></data>
+  <data name="Pets_UseFailed" xml:space="preserve"><value>无法载入 {0}，已保留原来的桌宠</value></data>
+  <data name="Pets_Play" xml:space="preserve"><value>播放</value></data>
+  <data name="Pets_Pause" xml:space="preserve"><value>暂停</value></data>
+  <data name="Pets_Animation" xml:space="preserve"><value>动作</value></data>
+  <data name="Pets_Speed" xml:space="preserve"><value>播放速度</value></data>
+  <data name="Pets_SpeedValue" xml:space="preserve"><value>{0} 帧/秒</value></data>
+  <data name="Pets_ResetSpeed" xml:space="preserve"><value>恢复默认速度</value></data>
+  <data name="Pets_Size" xml:space="preserve"><value>大小</value></data>
+  <data name="Pets_SizeValue" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Pets_ResetSize" xml:space="preserve"><value>恢复默认大小</value></data>
+  <data name="Pets_More" xml:space="preserve"><value>更多</value></data>
+  <data name="Pets_Edit" xml:space="preserve"><value>编辑 pet.json</value></data>
+  <data name="Pets_Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Pets_DeleteTitle" xml:space="preserve"><value>删除 {0}？</value></data>
+  <data name="Pets_DeleteMessage" xml:space="preserve"><value>它的图片、语录和设置将从这台电脑上删除，且无法恢复。</value></data>
+  <data name="Pets_DeleteDone" xml:space="preserve"><value>已删除 {0}</value></data>
+  <data name="Pets_DeleteFailed" xml:space="preserve"><value>无法删除 {0}</value></data>
+  <data name="Editor_Title" xml:space="preserve"><value>{0} 的 pet.json</value></data>
+  <data name="Editor_Save" xml:space="preserve"><value>检查并保存</value></data>
+  <data name="Editor_NotSaved" xml:space="preserve"><value>未保存</value></data>
+  <data name="Editor_OpenFailed" xml:space="preserve"><value>无法打开 {0} 的 pet.json</value></data>
+  <data name="Editor_Saved" xml:space="preserve"><value>已更新 {0}</value></data>
+  <data name="Quotes_Title" xml:space="preserve"><value>语录</value></data>
+  <data name="Quotes_Hint" xml:space="preserve"><value>被戳、任务结束或空闲时，桌宠会说的话</value></data>
+  <data name="Quotes_Pet" xml:space="preserve"><value>这个桌宠</value></data>
+  <data name="Quotes_PetImported" xml:space="preserve"><value>使用为它单独导入的语录</value></data>
+  <data name="Quotes_PetUsesShared" xml:space="preserve"><value>使用为所有桌宠导入的语录</value></data>
+  <data name="Quotes_PetIncluded" xml:space="preserve"><value>使用自带的语录</value></data>
+  <data name="Quotes_Shared" xml:space="preserve"><value>所有桌宠</value></data>
+  <data name="Quotes_SharedImported" xml:space="preserve"><value>没有单独语录的桌宠都使用你导入的文件</value></data>
+  <data name="Quotes_SharedNone" xml:space="preserve"><value>未导入文件</value></data>
+  <data name="Quotes_Import" xml:space="preserve"><value>导入</value></data>
+  <data name="Quotes_Reset" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="Quotes_ImportPet" xml:space="preserve"><value>为这个桌宠导入语录</value></data>
+  <data name="Quotes_ImportShared" xml:space="preserve"><value>为所有桌宠导入语录</value></data>
+  <data name="Quotes_ResetPet" xml:space="preserve"><value>移除为这个桌宠导入的语录</value></data>
+  <data name="Quotes_ResetShared" xml:space="preserve"><value>移除为所有桌宠导入的语录</value></data>
+  <data name="Quotes_Pick" xml:space="preserve"><value>选择语录文件</value></data>
+  <data name="Quotes_PetDone" xml:space="preserve"><value>这个桌宠已使用导入的语录</value></data>
+  <data name="Quotes_SharedDone" xml:space="preserve"><value>导入的语录已应用于所有桌宠</value></data>
+  <data name="Quotes_PetReset" xml:space="preserve"><value>已移除为这个桌宠导入的语录</value></data>
+  <data name="Quotes_SharedReset" xml:space="preserve"><value>已移除为所有桌宠导入的语录</value></data>
+  <data name="Quotes_Failed" xml:space="preserve"><value>无法更改语录</value></data>
+  <data name="Problem_InvalidId" xml:space="preserve"><value>这个名称不能用作文件夹名。</value></data>
+  <data name="Problem_NotFound" xml:space="preserve"><value>找不到 pet.json 或所选文件。</value></data>
+  <data name="Problem_ReadOnly" xml:space="preserve"><value>At-Pet 内置的桌宠不能修改。</value></data>
+  <data name="Problem_InvalidJson" xml:space="preserve"><value>文件不是有效的 JSON。</value></data>
+  <data name="Problem_InvalidJsonAt" xml:space="preserve"><value>文件不是有效的 JSON，错误位于第 {0} 行或其前面。</value></data>
+  <data name="Problem_InvalidSpriteName" xml:space="preserve"><value>pet.json 中的 "sprite" 必须是同一文件夹内的图片名，例如 spritesheet.png。</value></data>
+  <data name="Problem_SpriteMissing" xml:space="preserve"><value>找不到 pet.json 指定的图片。</value></data>
+  <data name="Problem_UnsupportedImage" xml:space="preserve"><value>图片必须是 PNG、WebP、GIF、JPEG 或 BMP 文件。</value></data>
+  <data name="Problem_IncompleteImage" xml:space="preserve"><value>图片不完整，请重新复制或下载。</value></data>
+  <data name="Problem_InvalidAtlasSize" xml:space="preserve"><value>pet.json 中的单元格尺寸与图片不符，或图片超过 3200 万像素。</value></data>
+  <data name="Problem_TooLarge" xml:space="preserve"><value>文件过大。pet.json 和语录文件上限为 2 MB，图片上限为 64 MB。</value></data>
+  <data name="Problem_LinkedPath" xml:space="preserve"><value>该文件或文件夹是指向其他位置的链接。请复制实际文件后重试。</value></data>
+  <data name="Problem_NoQuotes" xml:space="preserve"><value>文件中没有可用的语录。需要 "zh_CN" 或 "en" 等语言，其中包含 poke、done、error、cancel 或 idle。</value></data>
+  <data name="Problem_AccessDenied" xml:space="preserve"><value>Windows 拒绝访问文件。</value></data>
+  <data name="Problem_File" xml:space="preserve"><value>无法读取或写入文件：{0}</value></data>
+  <data name="Problem_Picture" xml:space="preserve"><value>Windows 无法打开这张图片。</value></data>
+  <data name="Clip_idle" xml:space="preserve"><value>待机</value></data>
+  <data name="Clip_sleep" xml:space="preserve"><value>睡觉</value></data>
+  <data name="Clip_rest" xml:space="preserve"><value>休息</value></data>
+  <data name="Clip_interact" xml:space="preserve"><value>互动</value></data>
+  <data name="Clip_walk" xml:space="preserve"><value>行走</value></data>
+  <data name="Clip_walkLeft" xml:space="preserve"><value>向左走</value></data>
+  <data name="Clip_walkRight" xml:space="preserve"><value>向右走</value></data>
+  <data name="Clip_thinking" xml:space="preserve"><value>思考</value></data>
+  <data name="Clip_work" xml:space="preserve"><value>工作</value></data>
+  <data name="Clip_review" xml:space="preserve"><value>检查</value></data>
+  <data name="Clip_done" xml:space="preserve"><value>完成</value></data>
+  <data name="Clip_error" xml:space="preserve"><value>出错</value></data>
+  <data name="Clip_permission" xml:space="preserve"><value>等待授权</value></data>
+  <data name="Clip_tool" xml:space="preserve"><value>使用工具</value></data>
+  <data name="Clip_cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Clip_lookA" xml:space="preserve"><value>张望 A</value></data>
+  <data name="Clip_lookB" xml:space="preserve"><value>张望 B</value></data>
+  <data name="Gateway_Title" xml:space="preserve"><value>本地 API</value></data>
+  <data name="Gateway_Starting" xml:space="preserve"><value>正在启动</value></data>
+  <data name="Gateway_Online" xml:space="preserve"><value>已就绪：{0}</value></data>
+  <data name="Gateway_OnlineWithoutKey" xml:space="preserve"><value>已就绪：{0}，这台电脑上的任何程序都能访问</value></data>
+  <data name="Gateway_Offline" xml:space="preserve"><value>未启动</value></data>
+  <data name="Gateway_OfflineTitle" xml:space="preserve"><value>At-Pet 收不到 Agent 的消息</value></data>
+  <data name="Gateway_PortUnavailable" xml:space="preserve"><value>端口 {0} 被其他程序占用或被 Windows 保留。请关闭占用它的程序后重试，或换一个端口。</value></data>
+  <data name="Gateway_CredentialsUnusable" xml:space="preserve"><value>密钥文件 {0} 已损坏。请修复它，或退出 At-Pet 后删除该文件以重新生成密钥。</value></data>
+  <data name="Gateway_CredentialsInaccessible" xml:space="preserve"><value>At-Pet 无法读写 {0} 中的密钥文件。请确认你有权修改该文件夹，并且没有其他程序占用该文件，然后重试。</value></data>
+  <data name="Gateway_Unexpected" xml:space="preserve"><value>本地 API 无法启动：{0}</value></data>
+  <data name="Gateway_KeptOld" xml:space="preserve"><value>更改未成功，At-Pet 仍使用端口 {0}</value></data>
+  <data name="Gateway_Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="Gateway_Receive" xml:space="preserve"><value>接收 Agent 事件</value></data>
+  <data name="Gateway_ReceiveHint" xml:space="preserve"><value>桌宠会对 Agent 的活动做出反应</value></data>
+  <data name="Gateway_Forward" xml:space="preserve"><value>显示权限请求</value></data>
+  <data name="Gateway_ForwardHint" xml:space="preserve"><value>在 At-Pet 窗口中允许或拒绝。关闭后由 Agent 自己询问。</value></data>
+  <data name="Gateway_Subagents" xml:space="preserve"><value>显示子代理桌宠</value></data>
+  <data name="Gateway_SubagentsHint" xml:space="preserve"><value>每个子代理工作时都有自己的桌宠</value></data>
+  <data name="Gateway_Key" xml:space="preserve"><value>需要密钥</value></data>
+  <data name="Gateway_KeyHint" xml:space="preserve"><value>只接受持有 At-Pet 密钥的 Agent</value></data>
+  <data name="Gateway_KeyOffTitle" xml:space="preserve"><value>关闭密钥？</value></data>
+  <data name="Gateway_KeyOffMessage" xml:space="preserve"><value>关闭后，这台电脑上的任何程序（包括其他 Windows 用户的程序）都能查看 Agent 的活动、冒充 Agent 并控制桌宠。权限请求仍然只能由你处理。</value></data>
+  <data name="Gateway_KeyOffConfirm" xml:space="preserve"><value>关闭</value></data>
+  <data name="Gateway_Port" xml:space="preserve"><value>端口</value></data>
+  <data name="Gateway_PortHint" xml:space="preserve"><value>更改后需要重新接入 Agent</value></data>
+  <data name="Gateway_PortLocked" xml:space="preserve"><value>由环境变量 AT_PET_PORT 设为 {0}</value></data>
+  <data name="Gateway_PortInvalid" xml:space="preserve"><value>请输入 {0} 到 {1} 之间的数字</value></data>
+  <data name="Gateway_Apply" xml:space="preserve"><value>应用</value></data>
+  <data name="Agents_Installed" xml:space="preserve"><value>已安装</value></data>
+  <data name="Agents_Others" xml:space="preserve"><value>其他 Agent</value></data>
+  <data name="Agents_Searching" xml:space="preserve"><value>正在检测已安装的 Agent</value></data>
+  <data name="Agent_Connected" xml:space="preserve"><value>已接入</value></data>
+  <data name="Agent_Searching" xml:space="preserve"><value>正在检测</value></data>
+  <data name="Agent_NotFound" xml:space="preserve"><value>未检测到</value></data>
+  <data name="Agent_Installed" xml:space="preserve"><value>已安装，尚未收到消息</value></data>
+  <data name="Agent_LastMessage" xml:space="preserve"><value>上次收到消息：{0:HH:mm}</value></data>
+  <data name="Agent_LastMessageOn" xml:space="preserve"><value>上次收到消息：{0:M} {0:HH:mm}</value></data>
+  <data name="Agent_Activity" xml:space="preserve"><value>显示活动</value></data>
+  <data name="Agent_ActivityHint" xml:space="preserve"><value>桌宠会对这个 Agent 做出反应</value></data>
+  <data name="Agent_Muted" xml:space="preserve"><value>{0}，不显示活动</value></data>
+  <data name="Agent_Pet" xml:space="preserve"><value>桌宠</value></data>
+  <data name="Agent_PetHint" xml:space="preserve"><value>由哪个桌宠显示它的活动</value></data>
+  <data name="Agent_MainPet" xml:space="preserve"><value>主桌宠</value></data>
+  <data name="Setup_Automatic" xml:space="preserve"><value>接入</value></data>
+  <data name="Setup_Manual" xml:space="preserve"><value>通过钩子接入</value></data>
+  <data name="Setup_Launcher" xml:space="preserve"><value>通过 At-Pet 启动</value></data>
+  <data name="Setup_External" xml:space="preserve"><value>自行接入</value></data>
+  <data name="Setup_AutomaticChanges" xml:space="preserve"><value>At-Pet 会在 {0} 中添加自己的条目，并先备份该文件。你原有的条目会保留。完成后请重启 {1}。</value></data>
+  <data name="Setup_AutomaticCreates" xml:space="preserve"><value>At-Pet 会创建 {0}。完成后请重启 {1}。</value></data>
+  <data name="Setup_AutomaticUpdates" xml:space="preserve"><value>At-Pet 会更新自己的文件 {0}。完成后请重启 {1}。</value></data>
+  <data name="Setup_ManualText" xml:space="preserve"><value>请复制这些钩子并添加到 {0}。说明文档会告诉你应放入哪个文件，以及还需要做什么。</value></data>
+  <data name="Setup_LauncherText" xml:space="preserve"><value>{0} 没有钩子。用此命令启动它，桌宠会显示它的开始和结束。</value></data>
+  <data name="Setup_ExternalText" xml:space="preserve"><value>At-Pet 没有现成的 {0} 接入方式。它可以通过 MCP 或本地 API 上报，两种方式都在说明文档中。</value></data>
+  <data name="Setup_Connect" xml:space="preserve"><value>接入</value></data>
+  <data name="Setup_ConnectAgain" xml:space="preserve"><value>重新配置</value></data>
+  <data name="Setup_Copy" xml:space="preserve"><value>复制</value></data>
+  <data name="Setup_Guide" xml:space="preserve"><value>在 GitHub 上打开说明文档（英文）</value></data>
+  <data name="Setup_Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="Setup_CopyFailed" xml:space="preserve"><value>剪贴板正被其他程序使用，请重试。</value></data>
+  <data name="Setup_Done" xml:space="preserve"><value>{0} 已配置，请重启它以完成接入。</value></data>
+  <data name="Setup_Version" xml:space="preserve"><value>如果你的 {0} 低于 {1} 版本，请先更新。旧版本不认识其中部分钩子，可能会忽略整个设置文件。</value></data>
+  <data name="Setup_Trust" xml:space="preserve"><value>然后在 {0} 中输入 /hooks 并信任新的钩子，否则它会跳过这些钩子。</value></data>
+  <data name="Setup_Backups" xml:space="preserve"><value>原文件的备份：
+{0}</value></data>
+  <data name="Setup_Failed" xml:space="preserve"><value>配置未成功</value></data>
+  <data name="Setup_Problem_InvalidConfiguration" xml:space="preserve"><value>{0} 不是有效的 JSON 设置文件，因此未被修改。</value></data>
+  <data name="Setup_Problem_UnexpectedHooks" xml:space="preserve"><value>{0} 中钩子的格式不符合 {1} 的要求，因此未被修改。</value></data>
+  <data name="Setup_Problem_Link" xml:space="preserve"><value>{0} 是指向其他位置的链接，因此未被修改。</value></data>
+  <data name="Setup_Problem_Inaccessible" xml:space="preserve"><value>At-Pet 无法读写 {0}。它可能正被其他程序使用或被写保护，也可能是磁盘已满。</value></data>
+  <data name="Setup_Problem_UnusablePath" xml:space="preserve"><value>你的用户文件夹路径包含命令行无法处理的字符。</value></data>
+  <data name="Tasks_Waiting" xml:space="preserve"><value>等待你处理</value></data>
+  <data name="Tasks_Working" xml:space="preserve"><value>进行中</value></data>
+  <data name="Tasks_Recent" xml:space="preserve"><value>最近结果</value></data>
+  <data name="Tasks_RecentHint" xml:space="preserve"><value>At-Pet 启动以来最多 50 条</value></data>
+  <data name="Tasks_NoPrompts" xml:space="preserve"><value>没有待处理的请求</value></data>
+  <data name="Tasks_NoSessions" xml:space="preserve"><value>没有正在工作的 Agent</value></data>
+  <data name="Tasks_NoResults" xml:space="preserve"><value>还没有完成的任务</value></data>
+  <data name="Tasks_EmptyTitle" xml:space="preserve"><value>还没有任务</value></data>
+  <data name="Tasks_EmptyText" xml:space="preserve"><value>已接入的 Agent 开始工作后，你可以在这里查看进展。</value></data>
+  <data name="Tasks_Connect" xml:space="preserve"><value>接入 Agent</value></data>
+  <data name="Tasks_Question" xml:space="preserve"><value>提问</value></data>
+  <data name="Tasks_Permission" xml:space="preserve"><value>请求授权</value></data>
+  <data name="Tasks_PermissionFor" xml:space="preserve"><value>请求使用 {0}</value></data>
+  <data name="Tasks_Subagent" xml:space="preserve"><value>子代理</value></data>
+  <data name="Tasks_Session" xml:space="preserve"><value>会话 {0}</value></data>
+  <data name="State_thinking" xml:space="preserve"><value>思考中</value></data>
+  <data name="State_tool" xml:space="preserve"><value>正在使用工具</value></data>
+  <data name="State_tools" xml:space="preserve"><value>正在使用 {0} 个工具</value></data>
+  <data name="State_permission" xml:space="preserve"><value>等待授权</value></data>
+  <data name="State_work" xml:space="preserve"><value>工作中</value></data>
+  <data name="State_review" xml:space="preserve"><value>检查中</value></data>
+  <data name="State_done" xml:space="preserve"><value>已完成</value></data>
+  <data name="State_cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="State_error" xml:space="preserve"><value>出错</value></data>
+  <data name="General_Movement" xml:space="preserve"><value>移动</value></data>
+  <data name="General_Roam" xml:space="preserve"><value>自由移动</value></data>
+  <data name="General_RoamHint" xml:space="preserve"><value>桌宠会不时走动</value></data>
+  <data name="General_Gravity" xml:space="preserve"><value>重力</value></data>
+  <data name="General_GravityHint" xml:space="preserve"><value>桌宠会落到任务栏上</value></data>
+  <data name="General_GravityStrength" xml:space="preserve"><value>重力强度</value></data>
+  <data name="General_GravityValue" xml:space="preserve"><value>{0:0.0}×</value></data>
+  <data name="General_App" xml:space="preserve"><value>应用</value></data>
+  <data name="General_Language" xml:space="preserve"><value>语言</value></data>
+  <data name="General_Data" xml:space="preserve"><value>设置和导入的桌宠</value></data>
+  <data name="General_OpenFolder" xml:space="preserve"><value>打开文件夹</value></data>
+  <data name="General_Version" xml:space="preserve"><value>版本 {0}，MIT 许可证</value></data>
+  <data name="General_Project" xml:space="preserve"><value>GitHub 项目主页</value></data>
+  <data name="Prompt_PermissionTitle" xml:space="preserve"><value>权限请求</value></data>
+  <data name="Prompt_QuestionTitle" xml:space="preserve"><value>提问</value></data>
+  <data name="Prompt_WantsTool" xml:space="preserve"><value>{0} 请求使用 {1}</value></data>
+  <data name="Prompt_WantsPermission" xml:space="preserve"><value>{0} 请求授权</value></data>
+  <data name="Prompt_Asks" xml:space="preserve"><value>{0} 有一个问题</value></data>
+  <data name="Prompt_DangerTitle" xml:space="preserve"><value>此操作可能有危险</value></data>
+  <data name="Prompt_DangerText" xml:space="preserve"><value>请完整阅读内容后再决定是否允许。</value></data>
+  <data name="Prompt_CutTitle" xml:space="preserve"><value>内容未完整显示</value></data>
+  <data name="Prompt_CutText" xml:space="preserve"><value>这里只显示了 {1:N0} 个字符中的前 {0:N0} 个。请仅在了解其余内容的情况下允许。</value></data>
+  <data name="Prompt_HiddenTitle" xml:space="preserve"><value>包含隐藏字符</value></data>
+  <data name="Prompt_HiddenText" xml:space="preserve"><value>隐藏字符以 [U+202E] 这样的代码显示。它们可能让命令看起来无害。</value></data>
+  <data name="Prompt_NoDetails" xml:space="preserve"><value>Agent 没有说明要执行的操作。</value></data>
+  <data name="Prompt_Details" xml:space="preserve"><value>Agent 要执行的操作</value></data>
+  <data name="Prompt_Question" xml:space="preserve"><value>Agent 的问题</value></data>
+  <data name="Prompt_More" xml:space="preserve"><value>向下滚动可查看其余内容</value></data>
+  <data name="Prompt_Scope" xml:space="preserve"><value>仅对本次请求有效</value></data>
+  <data name="Prompt_Client" xml:space="preserve"><value>客户端 {0}</value></data>
+  <data name="Prompt_ClientAndSession" xml:space="preserve"><value>客户端 {0} · 会话 {1}</value></data>
+  <data name="Prompt_AllowOnce" xml:space="preserve"><value>允许一次</value></data>
+  <data name="Prompt_Deny" xml:space="preserve"><value>拒绝</value></data>
+  <data name="Prompt_Send" xml:space="preserve"><value>回答</value></data>
+  <data name="Prompt_Cancel" xml:space="preserve"><value>不回答</value></data>
+  <data name="Prompt_Choices" xml:space="preserve"><value>选择回答</value></data>
+  <data name="Prompt_OwnAnswer" xml:space="preserve"><value>其他回答</value></data>
+  <data name="Prompt_Answer" xml:space="preserve"><value>你的回答</value></data>
+  <data name="Prompt_AnswerLength" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Shell_Tokens" xml:space="preserve"><value>Tokens 上传</value></data>
+  <data name="Shell_Plugins" xml:space="preserve"><value>插件</value></data>
+  <data name="Plugins_Hint" xml:space="preserve"><value>安装或更新插件后，请重启对应的 Agent。替换已有文件前，At-Pet 会先备份。</value></data>
+  <data name="Plugins_Install" xml:space="preserve"><value>安装或更新</value></data>
+  <data name="Tokens_Hint" xml:space="preserve"><value>预览受支持编程客户端的用量。上传目标为你配置的 Tokens 服务，公开账号的用量可能显示在排行榜上。</value></data>
+  <data name="Tokens_Detect" xml:space="preserve"><value>重新检测</value></data>
+  <data name="Tokens_Login" xml:space="preserve"><value>登录</value></data>
+  <data name="Tokens_Preview" xml:space="preserve"><value>预览用量</value></data>
+  <data name="Tokens_Send" xml:space="preserve"><value>上传用量</value></data>
+  <data name="Tokens_Stop" xml:space="preserve"><value>停止</value></data>
+  <data name="Tokens_Docs" xml:space="preserve"><value>Tokens 文档</value></data>
+  <data name="Tokens_Missing" xml:space="preserve"><value>请运行以下命令安装 tokens-cli，然后重新检测。</value></data>
+  <data name="Tokens_Confirm" xml:space="preserve"><value>将用量汇总上传到已配置的 Tokens 服务吗？提交时会重新统计用量。</value></data>
+  <data name="Tokens_Running" xml:space="preserve"><value>正在统计用量…</value></data>
+  <data name="Tokens_Signing" xml:space="preserve"><value>请在浏览器中完成登录。</value></data>
+  <data name="Tokens_Uploading" xml:space="preserve"><value>正在上传用量…</value></data>
+  <data name="Tokens_Stopped" xml:space="preserve"><value>已停止。如正在上传，请先检查 Tokens 账号再重试。</value></data>
+  <data name="Tokens_Failed" xml:space="preserve"><value>命令失败，请查看下方输出。</value></data>
+  <data name="Tokens_Done" xml:space="preserve"><value>已完成</value></data>
+  <data name="Tokens_Output" xml:space="preserve"><value>命令输出</value></data>
+</root>
