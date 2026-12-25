@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Allow NuGet to recover from short network interruptions without rerunning tests.
+  NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT: '8'
+  NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS: '2000'
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
@@ -25,9 +30,9 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &windows
         include:
-          - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
+          - { arch: x64, os: windows-2025-vs2026, name: At-Pet-windows-amd64 }
           - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
     steps:
       - uses: actions/checkout@v7
@@ -52,10 +57,9 @@ jobs:
       artifact-metadata: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
-          - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
+      matrix: *windows
+    env:
+      INSTALLER: artifacts/package/${{ matrix.name }}-Setup.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,7 +68,14 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Package
+      # Only cache the original compiler installer. eng/inno.ps1 verifies its pinned hash.
+      - name: Cache the Inno Setup download
+        uses: actions/cache@v6
+        with:
+          path: artifacts/tools/innosetup-*-x64.exe
+          key: inno-${{ runner.arch }}-${{ hashFiles('eng/inno.ps1') }}
+
+      - name: Build and smoke-test the Windows installer payload
         shell: pwsh
         env:
           # Only trusted pushes may sign packages.
@@ -72,23 +83,63 @@ jobs:
           CERT_PASSWORD: ${{ github.event_name == 'push' && secrets.WINDOWS_CERT_PASSWORD || '' }}
         run: |
           $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : ''
+          if ($version -and (!$env:CERT_PFX_BASE64 -or !$env:CERT_PASSWORD)) {
+            throw 'A release tag requires the Windows signing certificate and password.'
+          }
           ./eng/package.ps1 -Arch ${{ matrix.arch }} -Version $version
 
-      - uses: actions/upload-artifact@v7
+      - name: Require a clean Defender scan of the installer
+        shell: pwsh
+        run: |
+          $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          $file = Get-Item -LiteralPath $env:INSTALLER
+          # This custom scan includes archives and paths excluded on hosted runners.
+          # Report detections to CI without modifying the artifact or Defender settings.
+          foreach ($attempt in 1..3) {
+            if (Test-Path -LiteralPath $scanner) {
+              $messages = & $scanner -Scan -ScanType 3 -File $file.FullName -DisableRemediation
+              $messages | Write-Host
+              if ($LASTEXITCODE -ne 0) { throw "Defender reported a detection or scan error ($LASTEXITCODE)." }
+              if ($messages -match 'found no threats') { return }
+            }
+            if ($attempt -lt 3) {
+              Write-Warning "Defender did not confirm a scan on attempt $attempt. Retrying."
+              Start-Sleep -Seconds (3 * $attempt)
+            }
+          }
+          throw 'Runner error: no confirmed Defender scan after three attempts. Refusing to test or upload.'
+
+      - name: Check installation, upgrade, repair and removal
+        shell: pwsh
+        run: ./eng/test-installer.ps1 -Setup $env:INSTALLER
+
+      - name: Upload the tested installer without a ZIP wrapper
+        id: upload
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
-          path: |
-            artifacts/package/${{ matrix.name }}.zip
-            artifacts/package/${{ matrix.name }}.zip.sha256
+          path: ${{ env.INSTALLER }}
+          archive: false
           if-no-files-found: error
           retention-days: 14
+
+      - name: Match the uploaded digest and link the installer
+        shell: pwsh
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+          DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          $name = Split-Path -Leaf $env:INSTALLER
+          $expected = Get-Content -LiteralPath "$env:INSTALLER.sha256" -Raw
+          if ($expected -cne "$env:DIGEST  $name`n") { throw "Uploaded installer differs from $name." }
+          "### [$name]($env:URL)" >> $env:GITHUB_STEP_SUMMARY
+          "SHA256 ``$env:DIGEST``" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Attest build provenance
         if: github.event_name == 'push'
         uses: actions/attest@v4
         with:
           subject-path: |
-            artifacts/package/${{ matrix.name }}.zip
+            ${{ env.INSTALLER }}
             artifacts/package/${{ matrix.name }}/AtPet.exe
 
   release:
@@ -100,9 +151,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: At-Pet-windows-*
+          pattern: At-Pet-windows-*-Setup.exe
           path: packages
           merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,4 +163,9 @@ jobs:
         run: |
           flags=(--draft --generate-notes)
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || flags+=(--prerelease --latest=false)
-          gh release create "$TAG" --verify-tag packages/* --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" "${flags[@]}"
+          installers=(At-Pet-windows-{amd64,arm64}-Setup.exe)
+          cd packages
+          printf '### SHA256\n\n~~~text\n' > checksums.md
+          sha256sum "${installers[@]}" >> checksums.md
+          printf '~~~\n' >> checksums.md
+          gh release create "$TAG" --verify-tag "${installers[@]}" --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" --notes-file checksums.md "${flags[@]}"

@@ -1,5 +1,4 @@
-# Builds the portable At-Pet package for one architecture: publish, check, optionally sign,
-# start it once, then zip. CI and local builds use this same script.
+# Builds a Windows installer for one architecture. CI and local builds use this same script.
 #
 #   pwsh eng/package.ps1                  # this machine's architecture
 #   pwsh eng/package.ps1 -Arch x64
@@ -11,7 +10,7 @@
 param(
     [ValidateSet('x64', 'arm64')]
     [string]$Arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant(),
-    # Without it, the app calls itself a development build.
+    # Defaults to the same version as dotnet publish.
     [string]$Version,
     [string]$Output = (Join-Path $PSScriptRoot '..' 'artifacts' 'package')
 )
@@ -20,9 +19,10 @@ $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $name = 'At-Pet-windows-' + ($Arch -eq 'x64' ? 'amd64' : 'arm64')
 $folder = Join-Path $Output $name
-$zip = "$folder.zip"
+$setup = "$folder-Setup.exe"
+if (-not $Version) { $Version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).Project.PropertyGroup.Version }
 
-# Nothing that runs during the build, or the app itself, gets to see the signing key.
+# Hide signing credentials from restore, publish and the app's startup check.
 $pfxBase64, $pfxPassword = $env:CERT_PFX_BASE64, $env:CERT_PASSWORD
 $env:CERT_PFX_BASE64 = $env:CERT_PASSWORD = $null
 # But it is still there for the next run in this shell.
@@ -31,9 +31,9 @@ trap { $env:CERT_PFX_BASE64, $env:CERT_PASSWORD = $pfxBase64, $pfxPassword; brea
 # The bridge is only rebuilt when a source file is newer, which does not notice deleted files or a new SDK.
 $intermediate = Join-Path $root "artifacts/obj/AtPet.WinUI/release_win-$Arch"
 $oldBridge, $origins = (Join-Path $intermediate 'bridge'), (Join-Path $intermediate 'origins.txt')
-Remove-Item $folder, $zip, "$zip.sha256", $oldBridge, $origins -Recurse -Force -ErrorAction Ignore
-$publish = @('-c', 'Release', '-r', "win-$Arch", "-p:Platform=$($Arch -eq 'x64' ? 'x64' : 'ARM64')", '-o', $folder, "-p:OriginsFile=$origins")
-if ($Version) { $publish += "-p:Version=$Version" }
+Remove-Item -LiteralPath $folder, $setup, "$setup.sha256", $oldBridge, $origins -Recurse -Force -ErrorAction Ignore
+$compiler = & (Join-Path $PSScriptRoot 'inno.ps1')
+$publish = @('-c', 'Release', '-r', "win-$Arch", "-p:Platform=$($Arch -eq 'x64' ? 'x64' : 'ARM64')", '-o', $folder, "-p:OriginsFile=$origins", "-p:Version=$Version")
 dotnet publish (Join-Path $root 'src/AtPet.WinUI/AtPet.WinUI.csproj') @publish
 if ($LASTEXITCODE) { throw "Publish failed with exit code $LASTEXITCODE." }
 Copy-Item (Join-Path $root 'LICENSE') $folder
@@ -125,8 +125,9 @@ if ($runsHere) {
 }
 else { Write-Host "Skipping the start check: $Arch does not run on this machine." }
 
-Compress-Archive (Join-Path $folder '*') $zip
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $name.zip" | Set-Content "$zip.sha256" -Encoding ascii
+& (Join-Path $PSScriptRoot 'installer.ps1') -Compiler $compiler -PackageDir $folder -Arch $Arch -Version $Version -PfxBase64 $pfxBase64 -PfxPassword $pfxPassword
+$hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+# The Linux release job reads these with sha256sum. A CR would become part of the filename.
+"$hash  $name-Setup.exe`n" | Set-Content -LiteralPath "$setup.sha256" -Encoding ascii -NoNewline
 $env:CERT_PFX_BASE64, $env:CERT_PASSWORD = $pfxBase64, $pfxPassword
-'{0}  {1:N1} MB' -f $zip, ((Get-Item $zip).Length / 1MB)
+'{0}  {1:N1} MB' -f $setup, ((Get-Item -LiteralPath $setup).Length / 1MB)

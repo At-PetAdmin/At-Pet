@@ -24,6 +24,8 @@ internal static class Program
 
         using var instance = SingleInstance.TryStart(paths.DataDirectory);
         if (instance == null) return;
+        // Setup and Uninstall need to wait for the tray process, even when no window is open.
+        using var installerGuard = new Mutex(false, @"Local\Ni-ShuWu.At-Pet.Running");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(parameters =>
         {
