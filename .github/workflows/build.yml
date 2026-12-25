@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &windows
         include:
           - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
           - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
@@ -52,10 +52,9 @@ jobs:
       artifact-metadata: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
-          - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
+      matrix: *windows
+    env:
+      INSTALLER: artifacts/package/${{ matrix.name }}-Setup.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,7 +63,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Package
+      - name: Build and smoke-test the Windows installer payload
         shell: pwsh
         env:
           # Only trusted pushes may sign packages.
@@ -77,48 +76,50 @@ jobs:
           }
           ./eng/package.ps1 -Arch ${{ matrix.arch }} -Version $version
 
-      - name: Scan the installer when Defender is available
+      - name: Require a clean Defender scan of the installer
         shell: pwsh
         run: |
           $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          if (!(Test-Path -LiteralPath $scanner) -or !(Get-MpComputerStatus -ErrorAction SilentlyContinue).AntivirusEnabled) {
-            Write-Warning 'Defender is unavailable on this runner. Scan not run.'
-            return
-          }
-          # Hosted runners may skip scanning the checkout. Check an identical copy separately.
-          $file = Get-Item -LiteralPath 'artifacts/package/${{ matrix.name }}-Setup.exe'
-          $copy = Join-Path $env:LOCALAPPDATA "$([Guid]::NewGuid())-$($file.Name)"
-          Copy-Item -LiteralPath $file.FullName -Destination $copy
-          try {
-            $messages = & $scanner -Scan -ScanType 3 -File $copy
-            $messages | Write-Host
-            if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
-              throw 'Defender scan failed.'
-            }
-            if ($messages -match 'was skipped') { Write-Warning 'Defender skipped the installer scan.' }
-          } finally {
-            Remove-Item -LiteralPath $copy -ErrorAction SilentlyContinue
+          $file = Get-Item -LiteralPath $env:INSTALLER
+          # This custom scan includes archives and paths excluded on hosted runners.
+          # Report detections to CI without modifying the artifact or Defender settings.
+          $messages = & $scanner -Scan -ScanType 3 -File $file.FullName -DisableRemediation
+          $messages | Write-Host
+          if ($LASTEXITCODE -ne 0 -or !($messages -match 'found no threats')) {
+            throw 'Defender did not confirm a clean installer. Refusing to test or upload it.'
           }
 
-      - name: Check installation, repair and removal on the hosted runner
+      - name: Check installation, upgrade, repair and removal
         shell: pwsh
-        run: ./eng/test-installer.ps1 -Setup 'artifacts/package/${{ matrix.name }}-Setup.exe'
+        run: ./eng/test-installer.ps1 -Setup $env:INSTALLER
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload the tested installer without a ZIP wrapper
+        id: upload
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
-          path: |
-            artifacts/package/${{ matrix.name }}-Setup.exe
-            artifacts/package/${{ matrix.name }}-Setup.exe.sha256
+          path: ${{ env.INSTALLER }}
+          archive: false
           if-no-files-found: error
           retention-days: 14
+
+      - name: Match the uploaded digest and link the installer
+        shell: pwsh
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+          DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          $name = Split-Path -Leaf $env:INSTALLER
+          $expected = Get-Content -LiteralPath "$env:INSTALLER.sha256" -Raw
+          if ($expected -cne "$env:DIGEST  $name`n") { throw "Uploaded installer differs from $name." }
+          "### [$name]($env:URL)" >> $env:GITHUB_STEP_SUMMARY
+          "SHA256 ``$env:DIGEST``" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Attest build provenance
         if: github.event_name == 'push'
         uses: actions/attest@v4
         with:
           subject-path: |
-            artifacts/package/${{ matrix.name }}-Setup.exe
+            ${{ env.INSTALLER }}
             artifacts/package/${{ matrix.name }}/AtPet.exe
 
   release:
@@ -130,9 +131,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: At-Pet-windows-*
+          pattern: At-Pet-windows-*-Setup.exe
           path: packages
           merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,11 +143,9 @@ jobs:
         run: |
           flags=(--draft --generate-notes)
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || flags+=(--prerelease --latest=false)
-          installers=(packages/At-Pet-windows-{amd64,arm64}-Setup.exe)
+          installers=(At-Pet-windows-{amd64,arm64}-Setup.exe)
+          cd packages
           printf '### SHA256\n\n~~~text\n' > checksums.md
-          for file in "${installers[@]}"; do
-            (cd packages && sha256sum --check "$(basename "$file").sha256")
-            cat "$file.sha256" >> checksums.md
-          done
+          sha256sum "${installers[@]}" >> checksums.md
           printf '~~~\n' >> checksums.md
           gh release create "$TAG" --verify-tag "${installers[@]}" --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" --notes-file checksums.md "${flags[@]}"

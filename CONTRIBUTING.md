@@ -39,7 +39,9 @@ $env:AT_PET_HOME = "$env:TEMP\at-pet-dev"; $env:AT_PET_PORT = 8799
 dotnet run --project src/AtPet.WinUI
 ```
 
-`pwsh eng/package.ps1` starts the published app with a disposable profile, sends an event and builds a per-user installer. On first use it downloads a pinned Inno Setup compiler to `artifacts/tools` and verifies the download. The `Build` workflow also tests installation, upgrade, repair and uninstall on clean amd64 and arm64 runners. Both installers are available under **Checks**. Only run `eng/test-installer.ps1` in a disposable Windows account as it creates real shortcuts and an uninstall entry.
+`pwsh eng/package.ps1` starts the published app with a disposable profile, sends an event and builds a per-user installer. On first use it downloads a pinned Inno Setup compiler to `artifacts/tools` and verifies the download. Only run `eng/test-installer.ps1` in a disposable Windows account as it creates real shortcuts and an uninstall entry.
+
+Each PR's **Build** workflow tests installation, upgrade, repair and removal on clean x64 and ARM64 Windows runners. Open the run's **Summary** to download `At-Pet-windows-amd64-Setup.exe` or `At-Pet-windows-arm64-Setup.exe` directly and check its SHA256. These unsigned test installers are available for 14 days.
 
 ## Manual verification checklist
 

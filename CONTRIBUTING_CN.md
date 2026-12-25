@@ -39,7 +39,9 @@ $env:AT_PET_HOME = "$env:TEMP\at-pet-dev"; $env:AT_PET_PORT = 8799
 dotnet run --project src/AtPet.WinUI
 ```
 
-`pwsh eng/package.ps1` 会用临时配置启动应用，发送一个事件并生成当前用户安装程序。首次运行时会下载指定版本的 Inno Setup 到 `artifacts/tools` 并校验。GitHub 上的 `Build` 工作流还会在全新的 amd64 和 arm64 环境中验证安装、升级、修复和卸载。可在 **Checks** 中下载两个安装程序。`eng/test-installer.ps1` 会创建真实快捷方式和卸载记录，请仅在独立测试账户下运行。
+`pwsh eng/package.ps1` 会用临时配置启动应用，发送一个事件并生成当前用户安装程序。首次运行时会下载指定版本的 Inno Setup 到 `artifacts/tools` 并校验。`eng/test-installer.ps1` 会创建真实快捷方式和卸载记录，请仅在独立测试账户下运行。
+
+每个 PR 的 **Build** 都会在全新的 x64 和 ARM64 Windows 环境中验证安装、升级、修复和卸载。打开该次运行的 **Summary**，按架构直接下载 `At-Pet-windows-amd64-Setup.exe` 或 `At-Pet-windows-arm64-Setup.exe`。摘要列出 SHA256，安装程序保留 14 天。PR 构建未经签名，仅供测试。
 
 ## 手动验证清单
 
