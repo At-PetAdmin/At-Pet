@@ -245,4 +245,24 @@
   <data name="Prompt_OwnAnswer" xml:space="preserve"><value>其他回答</value></data>
   <data name="Prompt_Answer" xml:space="preserve"><value>你的回答</value></data>
   <data name="Prompt_AnswerLength" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Shell_Tokens" xml:space="preserve"><value>Tokens 上传</value></data>
+  <data name="Shell_Plugins" xml:space="preserve"><value>插件</value></data>
+  <data name="Plugins_Hint" xml:space="preserve"><value>安装或更新插件后，请重启对应的 Agent。替换已有文件前，At-Pet 会先备份。</value></data>
+  <data name="Plugins_Install" xml:space="preserve"><value>安装或更新</value></data>
+  <data name="Tokens_Hint" xml:space="preserve"><value>预览受支持编程客户端的用量。上传目标为你配置的 Tokens 服务，公开账号的用量可能显示在排行榜上。</value></data>
+  <data name="Tokens_Detect" xml:space="preserve"><value>重新检测</value></data>
+  <data name="Tokens_Login" xml:space="preserve"><value>登录</value></data>
+  <data name="Tokens_Preview" xml:space="preserve"><value>预览用量</value></data>
+  <data name="Tokens_Send" xml:space="preserve"><value>上传用量</value></data>
+  <data name="Tokens_Stop" xml:space="preserve"><value>停止</value></data>
+  <data name="Tokens_Docs" xml:space="preserve"><value>Tokens 文档</value></data>
+  <data name="Tokens_Missing" xml:space="preserve"><value>请运行以下命令安装 tokens-cli，然后重新检测。</value></data>
+  <data name="Tokens_Confirm" xml:space="preserve"><value>将用量汇总上传到已配置的 Tokens 服务吗？提交时会重新统计用量。</value></data>
+  <data name="Tokens_Running" xml:space="preserve"><value>正在统计用量…</value></data>
+  <data name="Tokens_Signing" xml:space="preserve"><value>请在浏览器中完成登录。</value></data>
+  <data name="Tokens_Uploading" xml:space="preserve"><value>正在上传用量…</value></data>
+  <data name="Tokens_Stopped" xml:space="preserve"><value>已停止。如正在上传，请先检查 Tokens 账号再重试。</value></data>
+  <data name="Tokens_Failed" xml:space="preserve"><value>命令失败，请查看下方输出。</value></data>
+  <data name="Tokens_Done" xml:space="preserve"><value>已完成</value></data>
+  <data name="Tokens_Output" xml:space="preserve"><value>命令输出</value></data>
 </root>

@@ -17,6 +17,17 @@ public sealed class ShellSearchTests
     public void Suggests_nothing_without_a_text(string text) => Run(shell => Assert.Empty(shell.Search(text)));
 
     [Fact]
+    public void Finds_usage_and_bundled_plugins_in_both_languages() => Run(shell =>
+    {
+        Assert.Equal(ShellPage.Tokens, shell.Search("Tokens").First().Page);
+        Assert.Equal(ShellPage.Plugins, shell.Search("Plugins").First().Page);
+        Assert.Equal(["mimocode", "opencode"], shell.Agents.Plugins.Select(item => item.Key).Order());
+        shell.General.Language = (int)AppLanguage.Chinese;
+        Assert.Equal(ShellPage.Tokens, shell.Search("上传").First().Page);
+        Assert.Equal(ShellPage.Plugins, shell.Search("插件").First().Page);
+    });
+
+    [Fact]
     public void Finds_every_agent_on_its_page() => Run(shell =>
     {
         foreach (var agent in AgentCatalog.All)

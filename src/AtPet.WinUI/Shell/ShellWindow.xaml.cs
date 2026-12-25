@@ -64,7 +64,11 @@ public sealed partial class ShellWindow : Window
             e.Cancel = true;
             Leave();
         });
-        Closed += (_, _) => ViewModel.Dispose();
+        Closed += (_, _) =>
+        {
+            if (pages.GetValueOrDefault(ShellPage.Tokens) is TokensPage tokens) tokens.Stop();
+            ViewModel.Dispose();
+        };
     }
 
     public ShellViewModel ViewModel { get; }
@@ -198,6 +202,8 @@ public sealed partial class ShellWindow : Window
         ShellPage.Pets => new PetsPage(ViewModel.Pets),
         ShellPage.Agents => new AgentsPage(ViewModel.Agents),
         ShellPage.Tasks => new TasksPage(ViewModel.Tasks, () => Open(ShellPage.Agents)),
+        ShellPage.Tokens => new TokensPage(Strings, dialogs),
+        ShellPage.Plugins => new PluginsPage(ViewModel.Agents),
         _ => new GeneralPage(ViewModel.General)
     };
 
@@ -206,6 +212,8 @@ public sealed partial class ShellWindow : Window
         ShellPage.Pets => PetsItem,
         ShellPage.Agents => AgentsItem,
         ShellPage.Tasks => TasksItem,
+        ShellPage.Tokens => TokensItem,
+        ShellPage.Plugins => PluginsItem,
         _ => GeneralItem
     };
 

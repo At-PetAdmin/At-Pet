@@ -76,6 +76,12 @@
             <InfoBadge Value="{x:Bind Tasks.Waiting}" Visibility="{x:Bind Tasks.HasPrompts}" />
           </NavigationViewItem.InfoBadge>
         </NavigationViewItem>
+        <NavigationViewItem x:Name="TokensItem" Content="{x:Bind Strings.Get('Shell_Tokens')}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xE898;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="PluginsItem" Content="{x:Bind Strings.Get('Shell_Plugins')}">
+          <NavigationViewItem.Icon><FontIcon Glyph="&#xEA86;" /></NavigationViewItem.Icon>
+        </NavigationViewItem>
         <NavigationViewItem x:Name="GeneralItem" Content="{x:Bind Strings.Get('Shell_General')}">
           <NavigationViewItem.Icon>
             <FontIcon Glyph="&#xE713;" />

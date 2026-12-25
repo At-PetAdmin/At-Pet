@@ -26,6 +26,8 @@ public sealed partial class AgentsViewModel : ObservableObject
 
     public UiStrings Strings { get; }
     public GatewayViewModel Gateway { get; }
+    public AgentItem[] Plugins => [.. all.Where(item => AgentSetup.UsesPlugin(item.Key))];
+
     internal IEnumerable<AgentItem> All => all;
 
     /// <summary>Agents that are installed or have reported something, and the rest. Sorted by name.</summary>

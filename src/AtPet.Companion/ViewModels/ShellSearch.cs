@@ -42,6 +42,8 @@ internal static class ShellSearch
     {
         var strings = shell.Strings;
         string pets = strings.Get("Shell_Pets"), agents = strings.Get("Shell_Agents"), general = strings.Get("Shell_General");
+        yield return new(strings.Get("Shell_Tokens"), "", ShellPage.Tokens);
+        yield return new(strings.Get("Shell_Plugins"), "", ShellPage.Plugins);
         foreach (var pet in shell.Pets.Pets) yield return new(pet.Name, pets, ShellPage.Pets, pet);
         foreach (var agent in shell.Agents.All) yield return new(agent.Name, agents, ShellPage.Agents);
         foreach (string key in GatewaySettings) yield return new(strings.Get(key), agents, ShellPage.Agents);

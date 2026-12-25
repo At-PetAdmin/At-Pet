@@ -55,6 +55,9 @@ public sealed class AgentSetup(string userProfile, string bridgeSource, string b
     /// <summary>Unknown Agents are <see cref="SetupKind.External"/>.</summary>
     public SetupKind KindOf(string agentKey) => AgentCatalog.Find(agentKey)?.Setup ?? SetupKind.External;
 
+    public static bool UsesPlugin(string key) =>
+        AgentCatalog.Find(key) is { Setup: SetupKind.Automatic, BridgeProfile: "" };
+
     /// <summary>The file automatic setup writes, otherwise null.</summary>
     public string? TargetFile(string agentKey) => agentKey switch
     {

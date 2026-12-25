@@ -23,7 +23,9 @@ Written in C# 15 on .NET 11, with WinUI 3. Community: [QQ group](https://qm.qq.c
   **Agents** > **Local API**.
 - **Permissions and questions** appear next to the pet without taking the keyboard away from you.
 - **Tasks** lists running sessions, open requests and the latest results.
-- **Local and private.** The API listens on this PC only, needs a key and sends nothing anywhere.
+- **Local API** listens only on this PC and requires a key.
+- **Tokens upload** uses the local `tokens-cli`. If missing, run `npm install -g tokens-cli` and choose **Check again**. Sign in to preview usage. Submitting usage requires confirmation. Public profiles may appear on the leaderboard.
+- **Plugins** installs or updates the OpenCode and MiMo Code plugins. Review the target path first and restart the corresponding Agent afterwards.
 - English and Simplified Chinese, light and dark.
 
 ## Install

@@ -23,7 +23,7 @@ public sealed partial class ShellTextsTests
     private static partial Regex XamlKey();
 
     /// <summary>In code, any literal that looks like a key, because keys are often chosen by a condition.</summary>
-    [GeneratedRegex(@"""((?:App|Shell|Dialog|Pets|Editor|Quotes|Problem|Clip|Gateway|Agents|Agent|Setup|Tasks|State|General|Prompt|Menu|Pet|Tray)_\w*)""")]
+    [GeneratedRegex(@"""((?:App|Shell|Dialog|Pets|Editor|Quotes|Problem|Clip|Gateway|Agents|Agent|Setup|Tasks|Tokens|Plugins|State|General|Prompt|Menu|Pet|Tray)_\w*)""")]
     private static partial Regex CodeKey();
 
     static Dictionary<string, string> Read(string file, string culture)
