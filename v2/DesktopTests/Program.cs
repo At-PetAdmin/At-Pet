@@ -174,6 +174,14 @@ public sealed class TestApp : Application
                 "compact library keeps preview and both sliders in view");
             Check(UpdatesTab.CompareVersions("v1.4.0", "v1.4.0-beta-rc3") > 0 &&
                   UpdatesTab.CompareVersions("2.0.0-beta1", "1.4.0") > 0, "updates version comparison");
+            var installers = new Dictionary<string, string>
+            {
+                ["At-Pet-windows-amd64-Setup.exe"] = "x64",
+                ["At-Pet-windows-arm64-Setup.exe"] = "arm"
+            };
+            Check(UpdatesTab.FindInstaller(installers, "amd64") == "x64" &&
+                  UpdatesTab.FindInstaller(installers, "arm64") == "arm" &&
+                  UpdatesTab.FindInstaller([], "arm64") == null, "download the selected Windows installer only");
             pet.Settings.Theme = "dark";
             pet.Settings.Material = "mica";
             pet.Settings.Language = "en";

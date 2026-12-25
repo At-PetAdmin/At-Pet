@@ -273,13 +273,15 @@ internal sealed class UpdatesTab : Border
         return best;
     }
 
+    internal static string? FindInstaller(Dictionary<string, string> assets, string arch) =>
+        assets.GetValueOrDefault($"At-Pet-windows-{arch}-Setup.exe");
+
     string? SelectedAssetUrl()
     {
         var latest = LatestForSelectedChannel();
         if (latest == null) return null;
         string arch = archCombo.SelectedIndex == 1 ? "arm64" : "amd64";
-        string assetName = $"At-Pet-windows-{arch}.zip";
-        return latest.Value.Assets.GetValueOrDefault(assetName);
+        return FindInstaller(latest.Value.Assets, arch);
     }
 
     void RenderState()
@@ -331,8 +333,8 @@ internal sealed class UpdatesTab : Border
         channelCombo.SelectedIndex = prevChannel;
         currentLabel.Text = L($"当前版本：{CurrentVersion}", $"Current version: {CurrentVersion}");
         descLabel.Text = L(
-            "从 At-PetAdmin/At-Pet 获取正式版和测试版。点击下载后通过浏览器获取便携包，退出 At-Pet 再解压替换程序，原有设置与桌宠会保留。",
-            "Get official stable and beta builds from At-PetAdmin/At-Pet. Downloads open in your browser; close At-Pet before extracting a new portable package. Keep your existing settings and pets.");
+            "下载 Windows 主客户端（WinUI）。退出 At-Pet 后双击安装，升级时保留设置和桌宠。此安装包不会更新 Avalonia 版。",
+            "Download the Windows (WinUI) installer. Quit At-Pet and run it to install or upgrade in place, keeping your settings and pets. This does not update the Avalonia client.");
         checkBtn.Content = L("检查更新", "Check for updates");
         releasePageBtn.Content = L("查看发布说明", "Release notes on GitHub");
         downloadBtn.Content = L("下载此版本", "Download this version");
