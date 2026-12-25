@@ -72,14 +72,33 @@ jobs:
           CERT_PASSWORD: ${{ github.event_name == 'push' && secrets.WINDOWS_CERT_PASSWORD || '' }}
         run: |
           $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : ''
+          if ($version -and (!$env:CERT_PFX_BASE64 -or !$env:CERT_PASSWORD)) {
+            throw 'A release tag requires the Windows signing certificate and password.'
+          }
           ./eng/package.ps1 -Arch ${{ matrix.arch }} -Version $version
+
+      - name: Scan the installer when Defender is available
+        shell: pwsh
+        run: |
+          $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (!(Test-Path -LiteralPath $scanner) -or !(Get-MpComputerStatus -ErrorAction SilentlyContinue).AntivirusEnabled) {
+            Write-Warning 'Defender is unavailable on this runner. Scan not run.'
+            return
+          }
+          $file = (Resolve-Path 'artifacts/package/${{ matrix.name }}-Setup.exe').Path
+          & $scanner -Scan -ScanType 3 -File $file
+          if ($LASTEXITCODE -or !(Test-Path -LiteralPath $file)) { throw 'Defender scan failed.' }
+
+      - name: Check installation, repair and removal on the hosted runner
+        shell: pwsh
+        run: ./eng/test-installer.ps1 -Setup 'artifacts/package/${{ matrix.name }}-Setup.exe'
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: |
-            artifacts/package/${{ matrix.name }}.zip
-            artifacts/package/${{ matrix.name }}.zip.sha256
+            artifacts/package/${{ matrix.name }}-Setup.exe
+            artifacts/package/${{ matrix.name }}-Setup.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -88,7 +107,7 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: |
-            artifacts/package/${{ matrix.name }}.zip
+            artifacts/package/${{ matrix.name }}-Setup.exe
             artifacts/package/${{ matrix.name }}/AtPet.exe
 
   release:
@@ -110,4 +129,11 @@ jobs:
         run: |
           flags=(--draft --generate-notes)
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || flags+=(--prerelease --latest=false)
-          gh release create "$TAG" --verify-tag packages/* --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" "${flags[@]}"
+          installers=(packages/At-Pet-windows-{amd64,arm64}-Setup.exe)
+          printf '### SHA256\n\n~~~text\n' > checksums.md
+          for file in "${installers[@]}"; do
+            (cd packages && sha256sum --check "$(basename "$file").sha256")
+            cat "$file.sha256" >> checksums.md
+          done
+          printf '~~~\n' >> checksums.md
+          gh release create "$TAG" --verify-tag "${installers[@]}" --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" --notes-file checksums.md "${flags[@]}"

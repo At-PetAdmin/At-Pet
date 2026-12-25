@@ -1,17 +1,16 @@
-# Signs every unsigned .exe and .dll in a published At-Pet folder and verifies the result.
+# Signs a published folder or a single file supplied by Inno Setup, then verifies the result.
 # Files already signed by their vendor are left untouched.
+[CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$PackageDir,
+    [Parameter(Mandatory, ParameterSetName='Package')][string]$PackageDir,
+    [Parameter(Mandatory, ParameterSetName='Installer')][string]$FilePath,
     [string]$CertThumbprint,
-    [string]$PfxPath,
-    [string]$PfxPassword
+    [string]$PfxPath = $env:ATPET_SIGN_PFX,
+    [string]$PfxPassword = $env:ATPET_SIGN_PASSWORD
 )
 
 $ErrorActionPreference = 'Stop'
 
-if (-not (Test-Path -LiteralPath $PackageDir)) {
-    throw "Package directory not found: $PackageDir"
-}
 if (-not $CertThumbprint -and (-not $PfxPath -or -not $PfxPassword)) {
     throw 'Supply either -CertThumbprint or both -PfxPath and -PfxPassword.'
 }
@@ -30,12 +29,14 @@ if (-not $expectedThumbprint) {
     $certObj.Dispose()
 }
 
-$targets = @(Get-ChildItem -LiteralPath $PackageDir -Recurse -File |
-    Where-Object { $_.Extension -in '.exe', '.dll' } |
-    Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -eq 'NotSigned' } |
-    Sort-Object FullName)
+$files = if ($FilePath) {
+    Get-Item -LiteralPath $FilePath
+} else {
+    Get-ChildItem -LiteralPath $PackageDir -Recurse -File | Where-Object Extension -In '.exe', '.dll'
+}
+$targets = @($files | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -eq 'NotSigned' } | Sort-Object FullName)
 
-Write-Host "Found $($targets.Count) unsigned PE file(s) in $PackageDir."
+Write-Host "Found $($targets.Count) unsigned PE file(s)."
 
 $timestamps = @('http://timestamp.digicert.com', 'http://timestamp.sectigo.com')
 $signedFiles = [System.Collections.Generic.List[string]]::new()
@@ -83,8 +84,7 @@ foreach ($path in $signedFiles) {
 }
 
 # Final gate: zero unsigned or corrupted PEs anywhere in package.
-$bad = @(Get-ChildItem -LiteralPath $PackageDir -Recurse -File |
-    Where-Object { $_.Extension -in '.exe', '.dll' } |
+$bad = @($files |
     ForEach-Object {
         $s = Get-AuthenticodeSignature -LiteralPath $_.FullName
         if ($s.Status -eq 'NotSigned') {
@@ -99,4 +99,4 @@ if ($bad.Count -gt 0) {
     throw "Signature verification failed for: $($bad -join ', ')"
 }
 
-Write-Host "Signed and verified $($signedFiles.Count) file(s); zero unsigned or invalid PEs remain in $PackageDir."
+Write-Host "Signed and verified $($signedFiles.Count) file(s)."
