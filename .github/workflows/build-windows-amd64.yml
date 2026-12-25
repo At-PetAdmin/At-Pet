@@ -2,10 +2,10 @@ name: Build Windows amd64 package
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, beta-V2]
     tags: ['v*']
   pull_request:
-    branches: [main, beta]
+    branches: [main, beta, beta-V2]
   workflow_dispatch:
 
 concurrency:
@@ -45,6 +45,9 @@ jobs:
         shell: pwsh
         run: ./v2/test-core.ps1 -Rid win-x64
 
+      - name: Install MCP dependencies for gateway and integration tests
+        run: npm ci --prefix integrations/at-pet-mcp
+
       - name: Run Gateway tests
         shell: pwsh
         run: |
@@ -52,14 +55,20 @@ jobs:
           dotnet run --project v2/GatewayTests -c Release
           if ($LASTEXITCODE -ne 0) { throw "GatewayTests failed with exit code $LASTEXITCODE." }
 
+      - name: Run desktop tests
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project v2/DesktopTests -c Release -r win-x64 -p:NativeRid=win-x64
+          if ($LASTEXITCODE -ne 0) { throw "DesktopTests failed with exit code $LASTEXITCODE." }
+
       - name: Run integration tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           node --test integrations/agent-bridge/test/*.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "agent-bridge tests failed with exit code $LASTEXITCODE." }
-          npm ci --prefix integrations/at-pet-mcp
-          if ($LASTEXITCODE -ne 0) { throw "MCP npm ci failed with exit code $LASTEXITCODE." }
           node --test integrations/at-pet-mcp/test/*.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "MCP tests failed with exit code $LASTEXITCODE." }
 

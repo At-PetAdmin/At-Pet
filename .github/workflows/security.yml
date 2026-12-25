@@ -2,9 +2,9 @@ name: Repository security
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, beta-V2]
   pull_request:
-    branches: [main, beta]
+    branches: [main, beta, beta-V2]
   schedule:
     - cron: '23 2 * * 1'
   workflow_dispatch:
@@ -45,20 +45,27 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           ./v2/test-core.ps1 -Rid win-x64
+      - name: Install MCP dependencies for gateway and integration tests
+        run: npm ci --prefix integrations/at-pet-mcp
       - name: Test local API authentication, ownership and event ordering
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet run --project v2/GatewayTests -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Gateway security regression failed.' }
+      - name: Run desktop tests
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project v2/DesktopTests -c Release -r win-x64 -p:NativeRid=win-x64
+          if ($LASTEXITCODE -ne 0) { throw "DesktopTests failed with exit code $LASTEXITCODE." }
       - name: Test authenticated Agent bridges and MCP
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           node --test integrations/agent-bridge/test/*.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Agent bridge security regression failed.' }
-          npm ci --prefix integrations/at-pet-mcp
-          if ($LASTEXITCODE -ne 0) { throw 'MCP npm ci failed.' }
           node --test integrations/at-pet-mcp/test/*.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'MCP security regression failed.' }
       - uses: github/codeql-action/analyze@v4

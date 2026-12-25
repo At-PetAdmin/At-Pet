@@ -30,7 +30,7 @@ try {
     Invoke-CoreCheck dotnet @('build','Tests','-c','Release','-r',$Rid,"-p:NativeRid=$Rid")
     if ($hostRid -eq $Rid) {
         Invoke-CoreCheck ctest @('--test-dir',$build,'-C','Release','--output-on-failure','--no-tests=error')
-        Invoke-CoreCheck dotnet @("Tests/bin/Release/net11.0/$Rid/Tests.dll")
+        Invoke-CoreCheck dotnet @('run','--project','Tests','--no-build','-c','Release','-r',$Rid,"-p:NativeRid=$Rid")
     } else {
         Write-Host "Cross-build only. Run tests on $Rid hardware."
     }
