@@ -44,7 +44,7 @@ internal sealed class Preferences : Window
     readonly TextBlock previewHeaderLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly ComboBox animCombo = new() { MinWidth = 158 };
     readonly Border previewPanelFrame = new() { BorderThickness = new Thickness(1), ClipToBounds = true };
-    readonly PetPreviewCanvas previewCanvas = new();
+    readonly PetPreviewCanvas previewCanvas = new() { MinHeight = 160 };
     readonly TextBlock fpsLabel = new() { VerticalAlignment = VerticalAlignment.Center };
     readonly Slider fpsSlider = new() { Minimum = 1, Maximum = 30, TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center, MinHeight = 28 };
     readonly TextBox fpsInput = new() { Width = 78, Height = 28, MinHeight = 28, Padding = new Thickness(6, 3), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, FontWeight = FontWeight.SemiBold };
@@ -680,11 +680,12 @@ internal sealed class Preferences : Window
         Grid.SetRow(installedPetsLabel, 0); Grid.SetColumn(installedPetsLabel, 0);
         Grid.SetRow(leftCol, 1); Grid.SetColumn(leftCol, 0);
         Grid.SetRow(rightHeader, 0); Grid.SetColumn(rightHeader, 1);
-        Grid.SetRow(rightCol, 1); Grid.SetColumn(rightCol, 1);
+        var previewScroll = new ScrollViewer { Content = rightCol };
+        Grid.SetRow(previewScroll, 1); Grid.SetColumn(previewScroll, 1);
         page.Children.Add(installedPetsLabel);
         page.Children.Add(leftCol);
         page.Children.Add(rightHeader);
-        page.Children.Add(rightCol);
+        page.Children.Add(previewScroll);
 
         WireLibraryEvents();
         return page;

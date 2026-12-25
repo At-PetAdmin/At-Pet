@@ -167,6 +167,11 @@ public sealed class TestApp : Application
             settings.Height = settings.MinHeight;
             await Task.Delay(150);
             CheckRender(settings, "preferences-compact");
+            var canvas = settings.GetVisualDescendants().OfType<PetPreviewCanvas>().Single();
+            Check(canvas.Bounds.Height >= 159 && settings.PreviewSizeSlider.Bounds.Height > 0 &&
+                settings.PreviewSizeSlider.TranslatePoint(new Point(0, settings.PreviewSizeSlider.Bounds.Height), settings)
+                    is { } bottom && bottom.Y < settings.Bounds.Height - 45,
+                "compact library keeps preview and both sliders in view");
             Check(UpdatesTab.CompareVersions("v1.4.0", "v1.4.0-beta-rc3") > 0 &&
                   UpdatesTab.CompareVersions("2.0.0-beta1", "1.4.0") > 0, "updates version comparison");
             pet.Settings.Theme = "dark";
