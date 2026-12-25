@@ -51,9 +51,9 @@ jobs:
       - name: Package
         shell: pwsh
         env:
-          # Pull requests from forks have no secrets and produce unsigned packages.
-          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          # Only trusted push and manual runs may sign packages.
+          CERT_PFX_BASE64: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : ''
           ./eng/package.ps1 -Arch ${{ matrix.arch }} -Version $version

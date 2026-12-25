@@ -81,6 +81,9 @@ public sealed class TestApp : Application
                       pet.Pet.Walk(false).Name == (id == "default" ? "walk" : "walkRight"), "walk directions");
             }
             Check(!pet.SelectPet("../invalid") && pet.Pet.Id == "builtin-gemini", "failed switch keeps prior pet");
+            // Re-anchor after switching sprite sizes so dragging starts inside the work area at any DPI.
+            pet.Recall();
+            await Task.Delay(200);
             var before = pet.Position;
             var start = new PixelPoint(before.X + 80, before.Y + 120);
             pet.BeginPress(start);
@@ -91,7 +94,7 @@ public sealed class TestApp : Application
             pet.EndPress();
             await Task.Delay(190);
             Check(pet.Position.X == before.X - 48 && pet.Position.Y == before.Y - 90 &&
-                pet.Current.Name == "idle", "drag without triggering poke");
+                pet.Current.Name == "idle", $"drag without triggering poke ({before} -> {pet.Position}, {pet.Current.Name})");
             pet.Settings.Gravity = true;
             await Task.Delay(700);
             Check(pet.Position.Y > before.Y - 90, "gravity after drag");
