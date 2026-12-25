@@ -66,17 +66,18 @@ public sealed class DesktopApp : Application
             window.Closed += (_, _) => desktop.Shutdown();
             desktop.MainWindow = window;
             var tray = CreateTray(window);
-            var bridge = DesktopBridge.Start(window);
-            if (bridge == null)
-                tray.ToolTipText = window.L("At-Pet · 本地 API 未启动，请检查端口和凭据", "At-Pet · API unavailable, check port and credentials");
+            var bridge = new BridgeHost(window, tray);
             desktop.Exit += (_, _) =>
             {
-                bridge?.Dispose();
+                bridge.Dispose();
                 tray.Dispose();
             };
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    internal static WindowIcon LoadIcon() => new(Path.Combine(AppContext.BaseDirectory, "assets",
+        OperatingSystem.IsWindows() ? "app-icon.ico" : "logo.png"));
 
     internal static TrayIcon CreateTray(PetWindow window)
     {
@@ -122,7 +123,7 @@ public sealed class DesktopApp : Application
         window.Closed += (_, _) => window.LanguageChanged -= RefreshLabels;
         var icon = new TrayIcon
         {
-            Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "assets", "logo.png")),
+            Icon = window.Icon,
             ToolTipText = "At-Pet", Menu = menu, IsVisible = true
         };
         icon.Clicked += (_, _) =>
