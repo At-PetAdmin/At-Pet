@@ -42,6 +42,11 @@ settings and pets. Run the same installer again to repair missing files. Setup l
 For older releases that only offer ZIPs, follow the instructions in their release notes.
 
 Windows may warn you about the project's self-signed certificate. Check the SHA256 digest in the release notes.
+If you already connected Codex, connect it again, restart Codex and trust the new `Interrupt` hook in `/hooks`.
+Declining a tool no longer triggers a cancellation quote. Codex versions with this hook report when you stop the turn.
+
+The files have no signature from a publisher that Windows trusts, so Windows may warn you when you download or start them.
+With the `.sha256` file next to each zip you can check that your download is complete and unchanged.
 
 At-Pet runs on Windows 11 and on Windows 10 from version 1809. Microsoft supports .NET 11 only on some editions of
 Windows 10, and At-Pet has not been tested on a Windows 10 PC yet.

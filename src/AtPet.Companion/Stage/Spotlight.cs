@@ -41,8 +41,9 @@ internal sealed class Spotlight(TimeProvider time)
         var id = SessionId.Of(next);
         var before = shown.GetValueOrDefault(id);
         shown[id] = next;
+        var quote = QuoteFor(next);
         return new(next.Animation, next.Message != "" && next.Message != before?.Message ? next.Message : null,
-            next.Animation != before?.Animation ? QuoteFor(next.Animation) : null);
+            quote != QuoteFor(before) ? quote : null);
     }
 
     /// <summary>Shows the current session again, for pets that were just told to do something else.</summary>
@@ -64,10 +65,12 @@ internal sealed class Spotlight(TimeProvider time)
         return isEarly && urgency <= Casting.UrgencyOf(Current!) ? Current : candidates[index];
     }
 
-    static QuoteCategory? QuoteFor(string animation) => animation switch
+    static QuoteCategory? QuoteFor(AgentSession? session) => session?.Animation switch
     {
         "done" => QuoteCategory.Done,
         "error" => QuoteCategory.Error,
+        // A denied Codex tool uses the cancellation animation, but the turn can still finish or be interrupted.
+        "cancelled" when session.IsRefused && session.AgentKey == "openaicodex" => null,
         "cancelled" => QuoteCategory.Cancel,
         _ => null
     };

@@ -119,6 +119,18 @@ static async Task Verify(string directory)
     pid = api.State.ReadDesktop().Prompt!.RequestId;
     api.State.Decide(pid, false);
     Check((await codex.GetFromJsonAsync<JsonElement>("permission/" + pid)).GetProperty("status").GetString() == "denied", "deny once");
+    await Expect(codex.PostAsJsonAsync("event", new { sessionId = "B", @event = "completed" }), 202);
+    Check(api.State.ReadDashboard().Recent.Single(r => r.SessionId == "B").Animation == "done",
+        "refusing a Codex tool leaves the turn open for Stop");
+    foreach (var reason in new[] { "tool_failed", "permission_denied", "approval_denied" })
+    {
+        await Expect(codex.PostAsJsonAsync("event", new { sessionId = reason, @event = "tool_start", toolCallId = "x" }), 202);
+        await Expect(codex.PostAsJsonAsync("event", new { sessionId = reason, @event = reason, toolCallId = "x" }), 202);
+        Check(api.State.ReadDesktop().Sessions.Single(s => s.SessionId == reason) is { ActiveToolCount: 0, Terminal: false },
+            $"Codex {reason} ends only the tool");
+        await Expect(codex.PostAsJsonAsync("event", new { sessionId = reason, @event = "completed" }), 202);
+        Check(api.State.ReadDashboard().Recent.Single(r => r.SessionId == reason).Animation == "done", "Codex Stop after " + reason);
+    }
     for (int i = 0; i < 16; i++) await Expect(codex.PostAsJsonAsync("question", question), 202);
     await Expect(codex.PostAsJsonAsync("permission", permission), 429);
     clock.Advance(601);
@@ -148,7 +160,7 @@ static async Task Verify(string directory)
         throw new Exception("No pending prompt");
     }
 
-    async Task<string> Bridge(string script, string hookName, bool standalone = false)
+    async Task<string> Bridge(string script, string hookName, bool standalone = false, string? turnId = null)
     {
         var node = new ProcessStartInfo("node") { RedirectStandardInput = true, RedirectStandardOutput = true,
             RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
@@ -159,7 +171,8 @@ static async Task Verify(string directory)
         node.Environment["AT_PET_CREDENTIALS"] = file;
         node.Environment["AT_PET_URL"] = api.Address.GetLeftPart(UriPartial.Authority);
         using var child = Process.Start(node)!;
-        await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { session_id = script, hook_event_name = hookName, tool_name = "Read" }));
+        await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new
+            { session_id = script, hook_event_name = hookName, tool_name = "Read", turn_id = turnId }));
         child.StandardInput.Close();
         try
         {
@@ -190,6 +203,7 @@ static async Task Verify(string directory)
     Check(backups.Count == 1 && File.ReadAllText(backups[0]) == existing &&
         merged["hooks"]!["Stop"]!.AsArray().Count == 2 && merged["other"]!.GetValue<int>() == 9,
         "backup and merge without overwriting third-party hooks");
+    Check((int?)merged["hooks"]!["Interrupt"]?[0]?["hooks"]?[0]?["timeout"] == 3, "Codex Interrupt hook timeout");
     Check(setup.Configure("openaicodex", api.Address.Port).Count == 0, "idempotent setup");
     foreach (var key in new[] { "claudecode", "qwencode", "workbuddy", "commandcode", "mimocode", "opencode", "xiaomimimoagent" })
     {
@@ -202,6 +216,15 @@ static async Task Verify(string directory)
     var generated = Path.Combine(directory, "runtime", "agent-bridge", "at-pet-openai-codex.mjs");
     await Bridge(generated, "PreToolUse", true);
     Check(api.State.ReadDesktop().Sessions.Any(s => s.SessionId == generated && s.Animation == "tool"), "installed bridge");
+    await Bridge(generated, "UserPromptSubmit", true, "a");
+    await Bridge(generated, "Stop", true, "a");
+    await Bridge(generated, "UserPromptSubmit", true, "b");
+    await Bridge(generated, "Interrupt", true, "a");
+    Check(api.State.ReadDesktop().Sessions.Single(s => s.SessionId == generated).Animation == "thinking",
+        "a late Codex Interrupt cannot cancel the next turn after Stop");
+    await Bridge(generated, "Interrupt", true, "b");
+    Check(api.State.ReadDashboard().Recent.Where(r => r.SessionId == generated).Select(r => r.Animation)
+        .SequenceEqual(["cancelled", "done"]), "one result per Codex turn");
     await Expect(codex.PostAsJsonAsync("agent/permission", permission), 202);
     var queued = api.State.ReadDesktop().Prompt!.RequestId;
     api.State.SetForwarding(false, false);

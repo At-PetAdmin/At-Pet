@@ -36,7 +36,10 @@ node "D:\code\At-Pet_Agent-plugin\Agent-plugin\openai-codex\bridge.mjs" openai-c
 | `PostToolUse` | `tool_end` |
 | `PermissionRequest` | 在桌宠上弹出「允许一次 / 拒绝」，结果回传给 Codex |
 | `Stop` | `done` |
+| `Interrupt` | `cancelled`（手动停止整轮任务） |
 | `SessionEnd` | `session_end` |
+
+已有手动配置的用户需补上 `Interrupt`，重启 Codex 并在 `/hooks` 中确认。对于同一个 `turn_id`，At-Pet 只记录先收到的完成或取消结果。单次工具中断不会取消整轮任务。
 
 ## 权限
 

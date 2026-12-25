@@ -139,7 +139,7 @@ public sealed class AgentSetup(string userProfile, string bridgeSource, string b
     {
         // Everything that can be wrong with the user's file is found before anything is installed.
         string? content = Access(target, () => File.Exists(target) ? File.ReadAllText(target) : null);
-        string? merged = HookConfiguration.Merge(content, HookCommandFor(profile, port), profile.HookEvents);
+        string? merged = HookConfiguration.Merge(content, HookCommandFor(profile, port), profile.HookEvents, profile.Key);
         InstallBridge();
         return merged is not null && Write(target, merged) is { } backup ? [backup] : [];
     }

@@ -51,7 +51,8 @@ public static class AgentCatalog
         },
         new("openaicodex", "OpenAI Codex", SetupKind.Automatic)
         {
-            BridgeProfile = "openai-codex", HookEvents = [.. TurnEvents, "PermissionRequest"], Commands = ["codex"], Aliases = ["codex", "codexcli", "openaicli"]
+            BridgeProfile = "openai-codex", HookEvents = [.. TurnEvents, "PermissionRequest", "Interrupt"],
+            Commands = ["codex"], Aliases = ["codex", "codexcli", "openaicli"]
         },
         new("geminicli", "Gemini CLI", SetupKind.External) { Commands = ["gemini"], Aliases = ["gemini", "googlegemini"] },
         new("grokbuild", "Grok Build", SetupKind.External) { Commands = ["grok"], Aliases = ["grok"] },
