@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>atpet-bridge</AssemblyName>
+    <AssemblyTitle>At-Pet bridge</AssemblyTitle>
+    <ApplicationIcon>../../assets/branding/app-icon.ico</ApplicationIcon>
+    <RootNamespace>AtPet.Bridge</RootNamespace>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <!-- "dotnet publish -r win-arm64" (or win-x64) makes one executable that needs nothing installed. Agents start
+       it on every tool call, so everything here is about starting quickly. -->
+  <PropertyGroup>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>false</TieredPGO>
+    <EventSourceSupport>false</EventSourceSupport>
+    <MetricsSupport>false</MetricsSupport>
+    <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" />
+    <ProjectReference Include="../AtPet.Core/AtPet.Core.csproj" />
+    <EmbeddedResource Include="Profiles/*.json" LogicalName="profiles/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="AtPet.Bridge.Tests" />
+  </ItemGroup>
+</Project>

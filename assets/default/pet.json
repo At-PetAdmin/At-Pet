@@ -18,8 +18,5 @@
     "error": { "frames": [75, 76, 77], "fps": 6 },
     "cancelled": { "frames": [78, 79, 80], "fps": 6 },
     "permission": { "frames": [81, 82, 83], "fps": 6 }
-  },
-  "animationGroups": {
-    "rest": ["idle", "sleep"]
   }
 }

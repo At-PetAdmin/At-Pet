@@ -1,0 +1,61 @@
+name: Avalonia compatibility
+
+on:
+  push:
+    branches: [main, beta, beta-V2]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      - name: Build native core and run core tests
+        shell: pwsh
+        run: ./v2/test-core.ps1 -Rid win-x64
+
+      - name: Install MCP dependencies for gateway and integration tests
+        run: npm ci --prefix integrations/at-pet-mcp
+
+      - name: Run Gateway tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project v2/GatewayTests -c Release
+          if ($LASTEXITCODE -ne 0) { throw "GatewayTests failed with exit code $LASTEXITCODE." }
+
+      - name: Run desktop tests
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project v2/DesktopTests -c Release -r win-x64 -p:NativeRid=win-x64
+          if ($LASTEXITCODE -ne 0) { throw "DesktopTests failed with exit code $LASTEXITCODE." }
+
+      - name: Run integration tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --test integrations/agent-bridge/test/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "agent-bridge tests failed with exit code $LASTEXITCODE." }
+          node --test integrations/at-pet-mcp/test/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "MCP tests failed with exit code $LASTEXITCODE." }

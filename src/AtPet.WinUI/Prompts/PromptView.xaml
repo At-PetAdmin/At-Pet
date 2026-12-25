@@ -1,0 +1,83 @@
+<UserControl x:Class="AtPet.WinUI.Prompts.PromptView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary Source="../Shell/ShellStyles.xaml" />
+  </UserControl.Resources>
+  <ScrollViewer Language="{x:Bind Strings.LanguageTag}" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+    <StackPanel x:Name="Body" VerticalAlignment="Top" Padding="24,16,24,24" Spacing="12" SizeChanged="OnBodySizeChanged">
+      <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <shell:PetPicture Style="{StaticResource PetTileStyle}" Width="64" Height="64" Pose="{x:Bind ViewModel.Pose}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+          <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" Text="{x:Bind ViewModel.Heading}" />
+          <TextBlock TextWrapping="Wrap" Text="{x:Bind ViewModel.Topic}" Visibility="{x:Bind ViewModel.HasTopic}" />
+          <TextBlock Style="{StaticResource HintStyle}" Text="{x:Bind ViewModel.Origin}" />
+        </StackPanel>
+      </Grid>
+
+      <InfoBar Severity="Error" IsClosable="False" IsOpen="True" Visibility="{x:Bind ViewModel.IsDangerous}"
+          Title="{x:Bind Strings.Get('Prompt_DangerTitle')}" Message="{x:Bind Strings.Get('Prompt_DangerText')}" />
+      <InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Visibility="{x:Bind ViewModel.IsCut}"
+          Title="{x:Bind Strings.Get('Prompt_CutTitle')}" Message="{x:Bind ViewModel.CutText}" />
+      <InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Visibility="{x:Bind ViewModel.HasHiddenCharacters}"
+          Title="{x:Bind Strings.Get('Prompt_HiddenTitle')}" Message="{x:Bind Strings.Get('Prompt_HiddenText')}" />
+
+      <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.HasDescription}">
+        <Border Style="{StaticResource CardStyle}" Padding="0">
+          <ScrollViewer x:Name="DescriptionScroller" MaxHeight="240" IsTabStop="True" UseSystemFocusVisuals="True"
+              ViewChanged="OnDescriptionScrolled" SizeChanged="OnDescriptionResized"
+              AutomationProperties.Name="{x:Bind ViewModel.DescriptionName}">
+            <TextBlock x:Name="Description" Margin="12,8" TextWrapping="Wrap" IsTextSelectionEnabled="True" SizeChanged="OnDescriptionResized" />
+          </ScrollViewer>
+        </Border>
+        <TextBlock x:Name="Emphasis" Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+        <TextBlock x:Name="MoreHint" Style="{StaticResource HintStyle}" Visibility="Collapsed" Text="{x:Bind Strings.Get('Prompt_More')}" />
+      </StackPanel>
+      <TextBlock TextWrapping="Wrap" Text="{x:Bind Strings.Get('Prompt_NoDetails')}" Visibility="{x:Bind ViewModel.HasNoDetails}" />
+
+      <ListView Margin="-4,0" ItemsSource="{x:Bind ViewModel.Choices}" SelectedItem="{x:Bind ViewModel.Choice, Mode=TwoWay}" Visibility="{x:Bind ViewModel.HasChoices}"
+          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+          AutomationProperties.Name="{x:Bind Strings.Get('Prompt_Choices')}">
+        <ListView.Resources>
+          <!-- Shows where one answer ends and the next begins. -->
+          <StaticResource x:Key="ListViewItemBackground" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+        </ListView.Resources>
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="vm:PromptChoice">
+            <TextBlock Margin="0,8" TextWrapping="Wrap" Text="{x:Bind Label, Mode=OneTime}" />
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+      <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.IsOwnAnswer}">
+        <TextBox x:Name="Answer" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="160" MaxLength="4000"
+            Header="{x:Bind Strings.Get('Prompt_Answer')}" ScrollViewer.VerticalScrollBarVisibility="Auto"
+            Text="{x:Bind ViewModel.Answer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Style="{StaticResource HintStyle}" HorizontalAlignment="Right" Text="{x:Bind ViewModel.AnswerLength}" />
+      </StackPanel>
+
+      <Grid Margin="0,4,0,0" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource HintStyle}" VerticalAlignment="Center" Visibility="{x:Bind ViewModel.IsPermission}"
+            Text="{x:Bind Strings.Get('Prompt_Scope')}" />
+        <Button x:Name="Accept" Grid.Column="1" MinWidth="112" Command="{x:Bind ViewModel.AcceptCommand}" Content="{x:Bind ViewModel.AcceptText}" />
+        <Button Grid.Column="2" MinWidth="112" Command="{x:Bind ViewModel.RefuseCommand}" Content="{x:Bind ViewModel.RefuseText}"
+            KeyboardAcceleratorPlacementMode="Hidden">
+          <Button.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" IsEnabled="{x:Bind ViewModel.IsPermission}" />
+          </Button.KeyboardAccelerators>
+        </Button>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

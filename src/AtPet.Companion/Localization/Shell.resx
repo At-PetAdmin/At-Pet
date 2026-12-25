@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Name" xml:space="preserve"><value>At-Pet</value></data>
+  <data name="App_StartFailed" xml:space="preserve"><value>At-Pet can't start. Details:</value></data>
+  <data name="Dialog_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Shell_Pets" xml:space="preserve"><value>Pets</value></data>
+  <data name="Shell_Agents" xml:space="preserve"><value>Agents</value></data>
+  <data name="Shell_Tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="Shell_General" xml:space="preserve"><value>General</value></data>
+  <data name="Shell_Navigation" xml:space="preserve"><value>Navigation</value></data>
+  <data name="Shell_Search" xml:space="preserve"><value>Search pets, Agents and settings</value></data>
+  <data name="Shell_SearchNothing" xml:space="preserve"><value>Nothing found for "{0}"</value></data>
+  <data name="Shell_AgentsOffline" xml:space="preserve"><value>Agents, local API offline</value></data>
+  <data name="Shell_TasksWaiting" xml:space="preserve"><value>Tasks, {0} waiting for you</value></data>
+  <data name="Shell_SettingsProblem" xml:space="preserve"><value>There is a problem with your settings</value></data>
+  <data name="Shell_SaveProblem" xml:space="preserve"><value>At-Pet can't write {0}. It keeps trying, and your changes stay in effect until you quit.</value></data>
+  <data name="Shell_UnreadSettings" xml:space="preserve"><value>At-Pet couldn't read your settings, so it started with older ones or the defaults. It tries again at every start until you change a setting. What it couldn't read is kept here:
+{0}</value></data>
+  <data name="Pets_Library" xml:space="preserve"><value>Pet library</value></data>
+  <data name="Pets_Import" xml:space="preserve"><value>Import</value></data>
+  <data name="Pets_ImportFolder" xml:space="preserve"><value>Folder with pet.json and its picture</value></data>
+  <data name="Pets_ImportFiles" xml:space="preserve"><value>pet.json and a separate picture</value></data>
+  <data name="Pets_PickFolder" xml:space="preserve"><value>Choose a folder that contains pet.json</value></data>
+  <data name="Pets_PickManifest" xml:space="preserve"><value>Choose pet.json</value></data>
+  <data name="Pets_PickPicture" xml:space="preserve"><value>Choose the sprite sheet</value></data>
+  <data name="Pets_ImportDone" xml:space="preserve"><value>{0} was imported</value></data>
+  <data name="Pets_ImportFailed" xml:space="preserve"><value>The pet could not be imported</value></data>
+  <data name="Pets_ListFailed" xml:space="preserve"><value>The folder with your pets could not be read</value></data>
+  <data name="Pets_OnDesktop" xml:space="preserve"><value>On your desktop</value></data>
+  <data name="Pets_Included" xml:space="preserve"><value>Included</value></data>
+  <data name="Pets_Imported" xml:space="preserve"><value>Imported</value></data>
+  <data name="Pets_CannotBeShown" xml:space="preserve"><value>Can't be shown</value></data>
+  <data name="Pets_CannotBeShownTitle" xml:space="preserve"><value>This pet can't be shown</value></data>
+  <data name="Pets_Use" xml:space="preserve"><value>Use on desktop</value></data>
+  <data name="Pets_UseFailed" xml:space="preserve"><value>{0} could not be loaded, so your pet stays the same</value></data>
+  <data name="Pets_Play" xml:space="preserve"><value>Play</value></data>
+  <data name="Pets_Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Pets_Animation" xml:space="preserve"><value>Animation</value></data>
+  <data name="Pets_Speed" xml:space="preserve"><value>Speed</value></data>
+  <data name="Pets_SpeedValue" xml:space="preserve"><value>{0} fps</value></data>
+  <data name="Pets_ResetSpeed" xml:space="preserve"><value>Reset speed</value></data>
+  <data name="Pets_Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Pets_SizeValue" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Pets_ResetSize" xml:space="preserve"><value>Reset size</value></data>
+  <data name="Pets_More" xml:space="preserve"><value>More</value></data>
+  <data name="Pets_Edit" xml:space="preserve"><value>Edit pet.json</value></data>
+  <data name="Pets_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Pets_DeleteTitle" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="Pets_DeleteMessage" xml:space="preserve"><value>Its picture, its lines and its settings are removed from this PC. This can't be undone.</value></data>
+  <data name="Pets_DeleteDone" xml:space="preserve"><value>{0} was deleted</value></data>
+  <data name="Pets_DeleteFailed" xml:space="preserve"><value>{0} could not be deleted</value></data>
+  <data name="Editor_Title" xml:space="preserve"><value>pet.json of {0}</value></data>
+  <data name="Editor_Save" xml:space="preserve"><value>Check and save</value></data>
+  <data name="Editor_NotSaved" xml:space="preserve"><value>Not saved</value></data>
+  <data name="Editor_OpenFailed" xml:space="preserve"><value>The pet.json of {0} could not be opened</value></data>
+  <data name="Editor_Saved" xml:space="preserve"><value>{0} was updated</value></data>
+  <data name="Quotes_Title" xml:space="preserve"><value>Lines</value></data>
+  <data name="Quotes_Hint" xml:space="preserve"><value>What pets say when you poke them, when a task ends and now and then in between</value></data>
+  <data name="Quotes_Pet" xml:space="preserve"><value>This pet</value></data>
+  <data name="Quotes_PetImported" xml:space="preserve"><value>Says the lines you imported for it</value></data>
+  <data name="Quotes_PetUsesShared" xml:space="preserve"><value>Says the lines you imported for all pets</value></data>
+  <data name="Quotes_PetIncluded" xml:space="preserve"><value>Says the lines it came with</value></data>
+  <data name="Quotes_Shared" xml:space="preserve"><value>All pets</value></data>
+  <data name="Quotes_SharedImported" xml:space="preserve"><value>Your file applies to every pet without lines of its own</value></data>
+  <data name="Quotes_SharedNone" xml:space="preserve"><value>No file imported</value></data>
+  <data name="Quotes_Import" xml:space="preserve"><value>Import</value></data>
+  <data name="Quotes_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Quotes_ImportPet" xml:space="preserve"><value>Import lines for this pet</value></data>
+  <data name="Quotes_ImportShared" xml:space="preserve"><value>Import lines for all pets</value></data>
+  <data name="Quotes_ResetPet" xml:space="preserve"><value>Remove the lines imported for this pet</value></data>
+  <data name="Quotes_ResetShared" xml:space="preserve"><value>Remove the lines imported for all pets</value></data>
+  <data name="Quotes_Pick" xml:space="preserve"><value>Choose a quote file</value></data>
+  <data name="Quotes_PetDone" xml:space="preserve"><value>This pet now says the imported lines</value></data>
+  <data name="Quotes_SharedDone" xml:space="preserve"><value>The imported lines now apply to all pets</value></data>
+  <data name="Quotes_PetReset" xml:space="preserve"><value>The lines imported for this pet were removed</value></data>
+  <data name="Quotes_SharedReset" xml:space="preserve"><value>The lines imported for all pets were removed</value></data>
+  <data name="Quotes_Failed" xml:space="preserve"><value>The lines could not be changed</value></data>
+  <data name="Problem_InvalidId" xml:space="preserve"><value>This name can't be used for a folder.</value></data>
+  <data name="Problem_NotFound" xml:space="preserve"><value>pet.json or the chosen file was not found.</value></data>
+  <data name="Problem_ReadOnly" xml:space="preserve"><value>Pets that come with At-Pet can't be changed.</value></data>
+  <data name="Problem_InvalidJson" xml:space="preserve"><value>The file is not valid JSON.</value></data>
+  <data name="Problem_InvalidJsonAt" xml:space="preserve"><value>The file is not valid JSON. The mistake is in line {0} or just before it.</value></data>
+  <data name="Problem_InvalidSpriteName" xml:space="preserve"><value>"sprite" in pet.json must name a picture in the same folder, for example spritesheet.png.</value></data>
+  <data name="Problem_SpriteMissing" xml:space="preserve"><value>The picture named in pet.json was not found.</value></data>
+  <data name="Problem_UnsupportedImage" xml:space="preserve"><value>The picture must be a PNG, WebP, GIF, JPEG or BMP file.</value></data>
+  <data name="Problem_IncompleteImage" xml:space="preserve"><value>A part of the picture is missing. Copy or download it again.</value></data>
+  <data name="Problem_InvalidAtlasSize" xml:space="preserve"><value>The cell size in pet.json does not fit the picture, or the picture has more than 32 million pixels.</value></data>
+  <data name="Problem_TooLarge" xml:space="preserve"><value>The file is too large. The limit is 2 MB for pet.json and quote files and 64 MB for pictures.</value></data>
+  <data name="Problem_LinkedPath" xml:space="preserve"><value>The file or folder is a link to another place. Copy the real files and try again.</value></data>
+  <data name="Problem_NoQuotes" xml:space="preserve"><value>The file has no lines At-Pet understands. It needs a language such as "en" that contains poke, done, error, cancel or idle.</value></data>
+  <data name="Problem_AccessDenied" xml:space="preserve"><value>Windows denied access to a file.</value></data>
+  <data name="Problem_File" xml:space="preserve"><value>A file could not be read or written: {0}</value></data>
+  <data name="Problem_Picture" xml:space="preserve"><value>Windows can't open this picture.</value></data>
+  <data name="Clip_idle" xml:space="preserve"><value>Idle</value></data>
+  <data name="Clip_sleep" xml:space="preserve"><value>Sleep</value></data>
+  <data name="Clip_rest" xml:space="preserve"><value>Rest</value></data>
+  <data name="Clip_interact" xml:space="preserve"><value>Poked</value></data>
+  <data name="Clip_walk" xml:space="preserve"><value>Walk</value></data>
+  <data name="Clip_walkLeft" xml:space="preserve"><value>Walk left</value></data>
+  <data name="Clip_walkRight" xml:space="preserve"><value>Walk right</value></data>
+  <data name="Clip_thinking" xml:space="preserve"><value>Thinking</value></data>
+  <data name="Clip_work" xml:space="preserve"><value>Working</value></data>
+  <data name="Clip_review" xml:space="preserve"><value>Reviewing</value></data>
+  <data name="Clip_done" xml:space="preserve"><value>Done</value></data>
+  <data name="Clip_error" xml:space="preserve"><value>Error</value></data>
+  <data name="Clip_permission" xml:space="preserve"><value>Waiting for permission</value></data>
+  <data name="Clip_tool" xml:space="preserve"><value>Using a tool</value></data>
+  <data name="Clip_cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Clip_lookA" xml:space="preserve"><value>Look A</value></data>
+  <data name="Clip_lookB" xml:space="preserve"><value>Look B</value></data>
+  <data name="Gateway_Title" xml:space="preserve"><value>Local API</value></data>
+  <data name="Gateway_Starting" xml:space="preserve"><value>Starting</value></data>
+  <data name="Gateway_Online" xml:space="preserve"><value>Ready on {0}</value></data>
+  <data name="Gateway_OnlineWithoutKey" xml:space="preserve"><value>Ready on {0}, open to every program on this PC</value></data>
+  <data name="Gateway_Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Gateway_OfflineTitle" xml:space="preserve"><value>At-Pet can't hear your Agents</value></data>
+  <data name="Gateway_PortUnavailable" xml:space="preserve"><value>Port {0} is used by another program or reserved by Windows. Close that program and try again, or choose another port.</value></data>
+  <data name="Gateway_CredentialsUnusable" xml:space="preserve"><value>The key file {0} is damaged. Repair it, or quit At-Pet and delete it to get new keys.</value></data>
+  <data name="Gateway_CredentialsInaccessible" xml:space="preserve"><value>At-Pet can't read or write its key file in {0}. Check that you may change this folder and that no other program is using the file, then try again.</value></data>
+  <data name="Gateway_Unexpected" xml:space="preserve"><value>The local API could not start: {0}</value></data>
+  <data name="Gateway_KeptOld" xml:space="preserve"><value>That did not work, so At-Pet still uses port {0}</value></data>
+  <data name="Gateway_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Gateway_Receive" xml:space="preserve"><value>Receive events</value></data>
+  <data name="Gateway_ReceiveHint" xml:space="preserve"><value>Pets react to what your Agents do</value></data>
+  <data name="Gateway_Forward" xml:space="preserve"><value>Show permission requests</value></data>
+  <data name="Gateway_ForwardHint" xml:space="preserve"><value>Allow or deny in an At-Pet window. When this is off, the Agent asks you itself.</value></data>
+  <data name="Gateway_Subagents" xml:space="preserve"><value>Pets for subagents</value></data>
+  <data name="Gateway_SubagentsHint" xml:space="preserve"><value>Each subagent gets its own pet while it works</value></data>
+  <data name="Gateway_Key" xml:space="preserve"><value>Require a key</value></data>
+  <data name="Gateway_KeyHint" xml:space="preserve"><value>Only Agents that have a key from At-Pet are heard</value></data>
+  <data name="Gateway_KeyOffTitle" xml:space="preserve"><value>Turn the key off?</value></data>
+  <data name="Gateway_KeyOffMessage" xml:space="preserve"><value>Every program on this PC, also those of other Windows users, could then read what your Agents do, pretend to be one of them and control your pets. Permission requests can still only be answered by you.</value></data>
+  <data name="Gateway_KeyOffConfirm" xml:space="preserve"><value>Turn off</value></data>
+  <data name="Gateway_Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Gateway_PortHint" xml:space="preserve"><value>After a change, connect your Agents again</value></data>
+  <data name="Gateway_PortLocked" xml:space="preserve"><value>The environment variable AT_PET_PORT sets it to {0}</value></data>
+  <data name="Gateway_PortInvalid" xml:space="preserve"><value>Enter a number from {0} to {1}</value></data>
+  <data name="Gateway_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Agents_Installed" xml:space="preserve"><value>On this PC</value></data>
+  <data name="Agents_Others" xml:space="preserve"><value>Other Agents</value></data>
+  <data name="Agents_Searching" xml:space="preserve"><value>Looking for installed Agents</value></data>
+  <data name="Agent_Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Agent_Searching" xml:space="preserve"><value>Looking for it</value></data>
+  <data name="Agent_NotFound" xml:space="preserve"><value>Not found on this PC</value></data>
+  <data name="Agent_Installed" xml:space="preserve"><value>Installed, no messages so far</value></data>
+  <data name="Agent_LastMessage" xml:space="preserve"><value>Last message at {0:HH:mm}</value></data>
+  <data name="Agent_LastMessageOn" xml:space="preserve"><value>Last message on {0:M} at {0:HH:mm}</value></data>
+  <data name="Agent_Activity" xml:space="preserve"><value>Show activity</value></data>
+  <data name="Agent_ActivityHint" xml:space="preserve"><value>The pet reacts to this Agent</value></data>
+  <data name="Agent_Muted" xml:space="preserve"><value>{0}, activity hidden</value></data>
+  <data name="Agent_Pet" xml:space="preserve"><value>Pet</value></data>
+  <data name="Agent_PetHint" xml:space="preserve"><value>Which pet shows what this Agent does</value></data>
+  <data name="Agent_MainPet" xml:space="preserve"><value>Main pet</value></data>
+  <data name="Setup_Automatic" xml:space="preserve"><value>Connect</value></data>
+  <data name="Setup_Manual" xml:space="preserve"><value>Connect with hooks</value></data>
+  <data name="Setup_Launcher" xml:space="preserve"><value>Start through At-Pet</value></data>
+  <data name="Setup_External" xml:space="preserve"><value>Connect it yourself</value></data>
+  <data name="Setup_AutomaticChanges" xml:space="preserve"><value>At-Pet adds its entries to {0} and first saves a copy of that file. Your own entries stay. Restart {1} afterwards.</value></data>
+  <data name="Setup_AutomaticCreates" xml:space="preserve"><value>At-Pet creates {0}. Restart {1} afterwards.</value></data>
+  <data name="Setup_AutomaticUpdates" xml:space="preserve"><value>At-Pet updates its own file {0}. Restart {1} afterwards.</value></data>
+  <data name="Setup_ManualText" xml:space="preserve"><value>Copy these hooks and add them to {0}. The guide says which file they belong in and what else to do.</value></data>
+  <data name="Setup_LauncherText" xml:space="preserve"><value>{0} has no hooks. Start it with this command, and your pet shows when it starts and ends.</value></data>
+  <data name="Setup_ExternalText" xml:space="preserve"><value>At-Pet has no ready-made connection for {0}. It can report through MCP or the local API. The guide explains both.</value></data>
+  <data name="Setup_Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Setup_ConnectAgain" xml:space="preserve"><value>Set up again</value></data>
+  <data name="Setup_Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Setup_Guide" xml:space="preserve"><value>Open the guide on GitHub</value></data>
+  <data name="Setup_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Setup_CopyFailed" xml:space="preserve"><value>Another program is using the clipboard. Try again.</value></data>
+  <data name="Setup_Done" xml:space="preserve"><value>{0} is set up. Restart it to finish.</value></data>
+  <data name="Setup_Version" xml:space="preserve"><value>If your {0} is older than version {1}, update it first. It does not know all of these hooks and may ignore the whole settings file.</value></data>
+  <data name="Setup_Trust" xml:space="preserve"><value>Then type /hooks in {0} and trust the new hooks. Until you do, it skips them.</value></data>
+  <data name="Setup_Backups" xml:space="preserve"><value>Copy of the previous file:
+{0}</value></data>
+  <data name="Setup_Failed" xml:space="preserve"><value>Setup did not work</value></data>
+  <data name="Setup_Problem_InvalidConfiguration" xml:space="preserve"><value>{0} was left unchanged, because it is not a valid JSON settings file.</value></data>
+  <data name="Setup_Problem_UnexpectedHooks" xml:space="preserve"><value>{0} was left unchanged, because its hooks are not in the form that {1} expects.</value></data>
+  <data name="Setup_Problem_Link" xml:space="preserve"><value>{0} was left unchanged, because it is a link to another place.</value></data>
+  <data name="Setup_Problem_Inaccessible" xml:space="preserve"><value>At-Pet can't read or write {0}. Another program may be using it, it may be write-protected, or the disk may be full.</value></data>
+  <data name="Setup_Problem_UnusablePath" xml:space="preserve"><value>The path of your user folder contains characters that a command line can't handle.</value></data>
+  <data name="Tasks_Waiting" xml:space="preserve"><value>Waiting for you</value></data>
+  <data name="Tasks_Working" xml:space="preserve"><value>Working now</value></data>
+  <data name="Tasks_Recent" xml:space="preserve"><value>Recent results</value></data>
+  <data name="Tasks_RecentHint" xml:space="preserve"><value>Up to 50 since At-Pet started</value></data>
+  <data name="Tasks_NoPrompts" xml:space="preserve"><value>No open requests</value></data>
+  <data name="Tasks_NoSessions" xml:space="preserve"><value>No Agent is working</value></data>
+  <data name="Tasks_NoResults" xml:space="preserve"><value>Nothing finished yet</value></data>
+  <data name="Tasks_EmptyTitle" xml:space="preserve"><value>Nothing to do yet</value></data>
+  <data name="Tasks_EmptyText" xml:space="preserve"><value>As soon as a connected Agent starts to work, you can follow it here.</value></data>
+  <data name="Tasks_Connect" xml:space="preserve"><value>Connect an Agent</value></data>
+  <data name="Tasks_Question" xml:space="preserve"><value>Question</value></data>
+  <data name="Tasks_Permission" xml:space="preserve"><value>Permission</value></data>
+  <data name="Tasks_PermissionFor" xml:space="preserve"><value>Permission for {0}</value></data>
+  <data name="Tasks_Subagent" xml:space="preserve"><value>Subagent</value></data>
+  <data name="Tasks_Session" xml:space="preserve"><value>Session {0}</value></data>
+  <data name="State_thinking" xml:space="preserve"><value>Thinking</value></data>
+  <data name="State_tool" xml:space="preserve"><value>Using a tool</value></data>
+  <data name="State_tools" xml:space="preserve"><value>Using {0} tools</value></data>
+  <data name="State_permission" xml:space="preserve"><value>Waiting for permission</value></data>
+  <data name="State_work" xml:space="preserve"><value>Working</value></data>
+  <data name="State_review" xml:space="preserve"><value>Reviewing</value></data>
+  <data name="State_done" xml:space="preserve"><value>Done</value></data>
+  <data name="State_cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="State_error" xml:space="preserve"><value>Failed</value></data>
+  <data name="General_Movement" xml:space="preserve"><value>Movement</value></data>
+  <data name="General_Roam" xml:space="preserve"><value>Roam freely</value></data>
+  <data name="General_RoamHint" xml:space="preserve"><value>The pet goes for a walk now and then</value></data>
+  <data name="General_Gravity" xml:space="preserve"><value>Gravity</value></data>
+  <data name="General_GravityHint" xml:space="preserve"><value>The pet falls down to the taskbar</value></data>
+  <data name="General_GravityStrength" xml:space="preserve"><value>Strength</value></data>
+  <data name="General_GravityValue" xml:space="preserve"><value>{0:0.0}×</value></data>
+  <data name="General_App" xml:space="preserve"><value>App</value></data>
+  <data name="General_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="General_Data" xml:space="preserve"><value>Settings and imported pets</value></data>
+  <data name="General_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
+  <data name="General_Version" xml:space="preserve"><value>Version {0}, MIT License</value></data>
+  <data name="General_Project" xml:space="preserve"><value>Project on GitHub</value></data>
+  <data name="Prompt_PermissionTitle" xml:space="preserve"><value>Permission request</value></data>
+  <data name="Prompt_QuestionTitle" xml:space="preserve"><value>Question</value></data>
+  <data name="Prompt_WantsTool" xml:space="preserve"><value>{0} wants to use {1}</value></data>
+  <data name="Prompt_WantsPermission" xml:space="preserve"><value>{0} asks for permission</value></data>
+  <data name="Prompt_Asks" xml:space="preserve"><value>{0} has a question</value></data>
+  <data name="Prompt_DangerTitle" xml:space="preserve"><value>This could do damage</value></data>
+  <data name="Prompt_DangerText" xml:space="preserve"><value>Read all of it before you allow it.</value></data>
+  <data name="Prompt_CutTitle" xml:space="preserve"><value>Not everything is shown</value></data>
+  <data name="Prompt_CutText" xml:space="preserve"><value>These are the first {0:N0} of {1:N0} characters. Allow it only if you know the rest.</value></data>
+  <data name="Prompt_HiddenTitle" xml:space="preserve"><value>Hidden characters</value></data>
+  <data name="Prompt_HiddenText" xml:space="preserve"><value>They are shown as codes such as [U+202E]. Hidden characters can make a command look harmless.</value></data>
+  <data name="Prompt_NoDetails" xml:space="preserve"><value>The Agent did not say what it wants to do.</value></data>
+  <data name="Prompt_Details" xml:space="preserve"><value>What the Agent wants to do</value></data>
+  <data name="Prompt_Question" xml:space="preserve"><value>Question of the Agent</value></data>
+  <data name="Prompt_More" xml:space="preserve"><value>Scroll down to read the rest</value></data>
+  <data name="Prompt_Scope" xml:space="preserve"><value>Applies to this request only</value></data>
+  <data name="Prompt_Client" xml:space="preserve"><value>Client {0}</value></data>
+  <data name="Prompt_ClientAndSession" xml:space="preserve"><value>Client {0} · Session {1}</value></data>
+  <data name="Prompt_AllowOnce" xml:space="preserve"><value>Allow once</value></data>
+  <data name="Prompt_Deny" xml:space="preserve"><value>Deny</value></data>
+  <data name="Prompt_Send" xml:space="preserve"><value>Answer</value></data>
+  <data name="Prompt_Cancel" xml:space="preserve"><value>Don't answer</value></data>
+  <data name="Prompt_Choices" xml:space="preserve"><value>Choose an answer</value></data>
+  <data name="Prompt_OwnAnswer" xml:space="preserve"><value>Something else</value></data>
+  <data name="Prompt_Answer" xml:space="preserve"><value>Your answer</value></data>
+  <data name="Prompt_AnswerLength" xml:space="preserve"><value>{0} of {1}</value></data>
+</root>

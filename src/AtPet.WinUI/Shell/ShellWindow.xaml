@@ -1,0 +1,87 @@
+<Window x:Class="AtPet.WinUI.Shell.ShellWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay"
+    Title="{x:Bind Strings.Get('App_Name')}">
+  <!-- The background is for when neither Mica nor acrylic can be drawn. -->
+  <Grid x:Name="Root" Language="{x:Bind Strings.LanguageTag}" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition />
+    </Grid.RowDefinitions>
+    <!-- The search box moves when the icon has loaded. Without AutoRefreshDragRegions its old place would take the
+         clicks, and a part of the new one would drag the window. -->
+    <TitleBar x:Name="Caption" IsTabStop="False" AutoRefreshDragRegions="True" Title="{x:Bind Strings.Get('App_Name')}"
+        IsPaneToggleButtonVisible="True" PaneToggleRequested="OnPaneToggleRequested">
+      <TitleBar.Resources>
+        <!-- Lets the search box use the room there is, up to its MaxWidth. -->
+        <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+      </TitleBar.Resources>
+      <TitleBar.IconSource>
+        <!-- The logo fills a white square, so here it has rounded corners. -->
+        <ImageIconSource ImageSource="ms-appx:///Assets/TitleIcon.png" />
+      </TitleBar.IconSource>
+      <AutoSuggestBox x:Name="SearchBox" MinWidth="160" MaxWidth="440" Margin="12,0,0,0" VerticalAlignment="Center"
+          QueryIcon="Find" PlaceholderText="{x:Bind Strings.Get('Shell_Search')}" AutomationProperties.Name="{x:Bind Strings.Get('Shell_Search')}"
+          UpdateTextOnSelect="False" TextChanged="OnSearchTextChanged" QuerySubmitted="OnSearchSubmitted">
+        <AutoSuggestBox.KeyboardAccelerators>
+          <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="OnSearchRequested" />
+        </AutoSuggestBox.KeyboardAccelerators>
+        <AutoSuggestBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SearchResult">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{x:Bind Name, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Place, Mode=OneTime}"
+                  Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+          </DataTemplate>
+        </AutoSuggestBox.ItemTemplate>
+      </AutoSuggestBox>
+    </TitleBar>
+    <InfoBar Grid.Row="1" Severity="Warning" IsClosable="False"
+        IsOpen="{x:Bind ViewModel.HasSettingsProblem}"
+        Title="{x:Bind Strings.Get('Shell_SettingsProblem')}"
+        Message="{x:Bind ViewModel.SettingsProblem}" />
+    <NavigationView x:Name="Navigation" Grid.Row="2"
+        IsSettingsVisible="False" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False"
+        OpenPaneLength="184" CompactModeThresholdWidth="0" ExpandedModeThresholdWidth="860"
+        SelectionChanged="OnSelectionChanged">
+      <NavigationView.MenuItems>
+        <NavigationViewItem x:Name="PetsItem" Content="{x:Bind Strings.Get('Shell_Pets')}">
+          <NavigationViewItem.Icon>
+            <PathIcon Data="M10,9.2 C12.2,9.2 15,12 15,14.4 C15,16.2 13.8,17 12.4,17 C11.4,17 10.9,16.6 10,16.6 C9.1,16.6 8.6,17 7.6,17 C6.2,17 5,16.2 5,14.4 C5,12 7.8,9.2 10,9.2 Z M7.4,3 A1.7,2.3 0 1 1 7.39,3 Z M12.6,3 A1.7,2.3 0 1 1 12.59,3 Z M3.7,7 A1.6,2.1 0 1 1 3.69,7 Z M16.3,7 A1.6,2.1 0 1 1 16.29,7 Z" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="AgentsItem" Content="{x:Bind Strings.Get('Shell_Agents')}"
+            AutomationProperties.Name="{x:Bind ViewModel.AgentsName}">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE99A;" />
+          </NavigationViewItem.Icon>
+          <NavigationViewItem.InfoBadge>
+            <InfoBadge Style="{ThemeResource CriticalIconInfoBadgeStyle}" Visibility="{x:Bind ViewModel.IsOffline}" />
+          </NavigationViewItem.InfoBadge>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="TasksItem" Content="{x:Bind Strings.Get('Shell_Tasks')}"
+            AutomationProperties.Name="{x:Bind ViewModel.TasksName}">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE9D5;" />
+          </NavigationViewItem.Icon>
+          <NavigationViewItem.InfoBadge>
+            <InfoBadge Value="{x:Bind Tasks.Waiting}" Visibility="{x:Bind Tasks.HasPrompts}" />
+          </NavigationViewItem.InfoBadge>
+        </NavigationViewItem>
+        <NavigationViewItem x:Name="GeneralItem" Content="{x:Bind Strings.Get('Shell_General')}">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE713;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+      </NavigationView.MenuItems>
+    </NavigationView>
+  </Grid>
+</Window>

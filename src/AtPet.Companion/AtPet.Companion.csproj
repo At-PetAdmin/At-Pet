@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="../AtPet.Core/AtPet.Core.csproj" />
+    <ProjectReference Include="../AtPet.Gateway/AtPet.Gateway.csproj" />
+    <InternalsVisibleTo Include="AtPet.Companion.Tests" />
+  </ItemGroup>
+</Project>

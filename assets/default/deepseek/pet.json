@@ -196,12 +196,6 @@
       "fps": 6
     }
   },
-  "animationGroups": {
-    "rest": [
-      "idle",
-      "rest"
-    ]
-  },
   "quotes": [
     "需要我帮你看看吗？",
     "我在这儿陪你～",
