@@ -68,6 +68,19 @@ public sealed class StageDirectorTests
 
     // ---- Sessions
 
+    [Theory]
+    [InlineData("done", "Finished!")]
+    [InlineData("cancelled", "Never mind.")]
+    public async Task Refusing_a_Codex_tool_leaves_the_announcement_to_the_turn_result(string outcome, string quote)
+    {
+        await using var test = new TestStage();
+        test.Show(Session("chat", "cancelled") with { IsRefused = true });
+        string? afterRefusal = test.Main.Frame.Speech;
+        test.Wait(1);
+        test.Show(Session("chat", outcome) with { IsFinished = true });
+        Assert.Equal((null, quote), (afterRefusal, test.Main.Frame.Speech));
+    }
+
     [Fact]
     public async Task Shows_what_the_agent_does_and_goes_back_to_normal()
     {

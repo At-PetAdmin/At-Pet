@@ -17,7 +17,9 @@ Open **Agents** in At-Pet, expand your Agent and follow what it offers. Restart 
 Claude Code has to be version 2.1.335 or later; `claude --version` shows yours, `claude update` updates it. Older versions
 do not know the `Interrupt` hook and warn about it at every start. Those before 2.1.101 ignore the whole settings file.
 
-Codex runs new hooks only after you have trusted them: type `/hooks` in Codex and approve those of At-Pet.
+If you connected Codex before At-Pet added `Interrupt`, connect it again and restart Codex. Open `/hooks` and trust
+At-Pet's hooks. With a Codex `turn_id`, the first `Stop` (completed) or `Interrupt` (cancelled) that At-Pet accepts
+decides the outcome. A tool refusal or interruption leaves the turn open. `SessionEnd` only disconnects the session.
 
 To disconnect an Agent, remove the hooks that contain `atpet-bridge`, or delete what At-Pet has added: `atpet.json` for
 GitHub Copilot, `at-pet.ts` and `client-auth.mjs` for OpenCode, `at-pet.js` and `at-pet-client-auth.mjs` for MiMo Code.

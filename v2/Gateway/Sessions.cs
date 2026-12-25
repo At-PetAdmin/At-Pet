@@ -95,7 +95,10 @@ internal sealed class SessionLog(ApiOptions options)
     {
         var name = Agent.Token(kind);
         var key = new SessionKey(client.Id, Agent.Normalize(app), session);
-        var animation = Animation(name);
+        // Only Interrupt cancels a Codex turn. A refusal or failure closes just the tool.
+        if (key.Agent == "openaicodex" && name is "permissiondenied" or "approvaldenied") name = "toolend";
+        bool toolFailed = key.Agent == "openaicodex" && name == "toolfailed";
+        var animation = toolFailed ? "error" : Animation(name);
         var hook = body.Text("hook_event_name");
         string run = body.Text("runId"), id = body.Text("eventId"), tool = body.Text("toolCallId");
         if (native != "")
@@ -130,7 +133,7 @@ internal sealed class SessionLog(ApiOptions options)
         bool start = name is "toolstart" or "pretooluse" or "toolcall";
         bool end = name is "toolend" or "toolcomplete" or "toolcompleted" or "posttooluse";
         bool failure = animation == "error";
-        bool terminal = close || animation is "done" or "cancelled" || failure && tool == "";
+        bool terminal = close || animation is "done" or "cancelled" || failure && !toolFailed && tool == "";
         bool newRun = run != "" && run != state.Run;
         bool independent = tool != "" && (start || end || failure) && !state.Terminal && !open && !newRun;
         if (state.Ids.Contains(id) || state.Retired.Contains(run) ||
@@ -222,18 +225,24 @@ internal sealed class SessionLog(ApiOptions options)
             state = new Guard { Touched = now };
             guards[key] = state;
         }
-        if (!allow) { state.Tools.Clear(); state.Terminal = true; }
         state.Touched = now;
         var current = visible.GetValueOrDefault(key);
+        if (!allow)
+        {
+            state.Tools.Clear();
+            state.Terminal = key.Agent != "openaicodex";
+            if (!state.Terminal && current == null) return;
+        }
+        string animation = state.Terminal ? "cancelled" : "thinking";
         visible[key] = current != null
             ? current with
             {
-                Animation = allow ? "thinking" : "cancelled",
+                Animation = animation,
                 UpdatedAt = now,
-                Terminal = !allow,
+                Terminal = state.Terminal,
                 ActiveToolCount = state.Tools.Count
             }
             : new Session(prompt.ClientId, Agent.Display(prompt.AgentApp), prompt.SessionId,
-                allow ? "thinking" : "cancelled", "", state.Tools.Count, now, "", "", false, "", !allow);
+                animation, "", state.Tools.Count, now, "", "", false, "", state.Terminal);
     }
 }

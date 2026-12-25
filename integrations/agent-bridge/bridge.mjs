@@ -374,9 +374,13 @@ export async function main(argv = process.argv.slice(2)) {
     return 0;
   }
   body.occurredAt = new Date().toISOString();
-  const stableId = payload.prompt_id ? createHash('sha256').update(JSON.stringify([
-    payload.prompt_id, hookToken, payload.tool_use_id || payload.toolCallId || '', body.sessionId,
-  ])).digest('hex') : randomUUID();
+  // Match atpet-bridge.exe even when both senders are installed. A turn has only one outcome.
+  const codexTurn = profile.id === 'openai-codex' && typeof payload.turn_id === 'string' && payload.turn_id
+    && ['userpromptsubmit', 'stop', 'interrupt'].includes(hookToken);
+  const call = codexTurn
+    ? [payload.turn_id, hookToken === 'userpromptsubmit' ? hookToken : 'turnend', '', body.sessionId]
+    : [payload.prompt_id, hookToken, payload.tool_use_id || payload.toolCallId || '', body.sessionId];
+  const stableId = call[0] ? createHash('sha256').update(JSON.stringify(call)).digest('hex') : randomUUID();
   body.eventId = String(payload.event_id || payload.eventId || stableId).slice(0, 256);
   const toolCallId = payload.tool_use_id || payload.toolCallId || payload.callID || payload.call_id;
   if (toolCallId) body.toolCallId = String(toolCallId).slice(0, 256);

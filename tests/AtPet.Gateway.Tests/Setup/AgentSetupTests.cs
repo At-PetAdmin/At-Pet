@@ -78,8 +78,9 @@ public sealed class AgentSetupTests : IDisposable
 
         var merged = JsonNode.Parse(File.ReadAllText(target))!;
         Assert.Equal(9, (int)merged["other"]!);
-        Assert.Equal(["Stop", "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SessionEnd", "PermissionRequest"],
+        Assert.Equal(["Stop", "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "SessionEnd", "PermissionRequest", "Interrupt"],
             merged["hooks"]!.AsObject().Select(entry => entry.Key));
+        Assert.Equal(3, (int)merged["hooks"]!["Interrupt"]![0]!["hooks"]![0]!["timeout"]!);
         Assert.Equal(BridgeInCommand + " hook --profile openai-codex --url http://127.0.0.1:9000",
             (string?)merged["hooks"]!["Stop"]![1]!["hooks"]![0]!["command"]);
 
@@ -91,7 +92,7 @@ public sealed class AgentSetupTests : IDisposable
     [Theory]
     [InlineData("commandcode", new[] { "SessionStart", "PreToolUse", "PostToolUse", "Stop" })]
     [InlineData("workbuddy", new[] { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd" })]
-    [InlineData("openaicodex", new[] { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd", "PermissionRequest" })]
+    [InlineData("openaicodex", new[] { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd", "PermissionRequest", "Interrupt" })]
     [InlineData("claudecode", new[] { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd", "PermissionRequest",
         "PostToolUseFailure", "StopFailure", "Interrupt", "SubagentStart", "SubagentStop" })]
     [InlineData("qwencode", new[] { "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd", "PermissionRequest",
