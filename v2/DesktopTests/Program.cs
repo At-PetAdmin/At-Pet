@@ -58,13 +58,16 @@ public sealed class TestApp : Application
         int result = 1;
         try
         {
-            var pet = new PetWindow(temp.FullName, () => new DesktopSettings { Language = "zh_CN" });
+            var pet = new PetWindow(temp.FullName, () => new DesktopSettings { Language = "zh_CN", AutoDoNotDisturb = false });
             using var tray = DesktopApp.CreateTray(pet);
             pet.Show();
             await Task.Delay(450);
             Check(pet.IsVisible && pet.Topmost && pet.ActualTransparencyLevel == WindowTransparencyLevel.Transparent,
                 $"transparent window ({pet.ActualTransparencyLevel})");
             Check(tray.IsVisible && tray.Menu?.Items.Count == 9, "tray and native menu");
+            Check(tray.Icon != null && pet.Icon != null && (!OperatingSystem.IsWindows() || pet.ShowInTaskbar),
+                "primary Windows taskbar and notification icons");
+            await VerifyRecovery(desktop, pet, tray, temp.FullName);
             Check(pet.Ids.Count == 5, "built-in catalog");
             int frame = pet.Frame;
             await Task.Delay(300);
@@ -78,6 +81,9 @@ public sealed class TestApp : Application
                       pet.Pet.Walk(false).Name == (id == "default" ? "walk" : "walkRight"), "walk directions");
             }
             Check(!pet.SelectPet("../invalid") && pet.Pet.Id == "builtin-gemini", "failed switch keeps prior pet");
+            // Re-anchor after switching sprite sizes so dragging starts inside the work area at any DPI.
+            pet.Recall();
+            await Task.Delay(200);
             var before = pet.Position;
             var start = new PixelPoint(before.X + 80, before.Y + 120);
             pet.BeginPress(start);
@@ -88,7 +94,7 @@ public sealed class TestApp : Application
             pet.EndPress();
             await Task.Delay(190);
             Check(pet.Position.X == before.X - 48 && pet.Position.Y == before.Y - 90 &&
-                pet.Current.Name == "idle", "drag without triggering poke");
+                pet.Current.Name == "idle", $"drag without triggering poke ({before} -> {pet.Position}, {pet.Current.Name})");
             pet.Settings.Gravity = true;
             await Task.Delay(700);
             Check(pet.Position.Y > before.Y - 90, "gravity after drag");
@@ -113,12 +119,22 @@ public sealed class TestApp : Application
             pet.ShowPreferences();
             await Task.Delay(350);
             var settings = desktop.Windows.OfType<Preferences>().Single();
-            var selects = settings.GetVisualDescendants().OfType<ComboBox>().ToList();
-            selects[0].SelectedIndex = 0;
-            selects[1].SelectedItem = "sleep";
-            var sliders = settings.GetVisualDescendants().OfType<Slider>().ToList();
-            sliders[0].Value = 125;
-            sliders[1].Value = 1;
+            Check(settings.Width >= 760 && settings.Height >= 580 && settings.ActiveTabIndex == 0,
+                "unified 6-tab settings window opens on library tab");
+            // Selecting in library previews without force-switching active desktop pet until applied.
+            settings.SelectLibraryPet("default");
+            Check(settings.PreviewedPetId == "default" && pet.Pet.Id == "builtin-gemini",
+                "library selection previews before applying");
+            settings.ClickApplyActivePet();
+            Check(pet.Pet.Id == "default", "set as current pet switches active pet");
+            settings.SelectPreviewAnimation("sleep");
+            settings.PreviewSizeSlider.Value = 125;
+            settings.PreviewFpsSlider.Value = 1;
+            Check(settings.PreviewSizeBox.Text == "125%" && settings.PreviewFpsBox.Text == "1 帧/秒",
+                "preview slider syncs formatted numeric pills");
+            settings.TogglePetDetails();
+            Check(settings.IsPetDetailsExpanded && settings.PetDetailsText.Contains("单帧尺寸"),
+                "collapsible pet details section");
             int slowFrame = pet.Frame;
             await Task.Delay(1300);
             Check(pet.Frame != slowFrame, "one FPS playback");
@@ -130,12 +146,54 @@ public sealed class TestApp : Application
             Check(pet.Current.Name == "interact" && pet.Frame == 0,
                 "new 30 FPS clip starts at zero after a long 1 FPS interval");
             pet.Settings.AnimationFps.Remove(fast);
-            pet.Preview("sleep");
-            sliders[1].Value = 7;
+            settings.SelectPreviewAnimation("sleep");
+            settings.PreviewFpsSlider.Value = 7;
             await Task.Delay(200);
             Check(pet.Pet.Id == "default" && pet.Current.Name == "sleep", "live preferences preview");
             CheckRender(settings, "preferences");
+
+            // Verify all 6 tabs and dark/English material rendering.
+            for (int tab = 0; tab < 6; tab++)
+            {
+                settings.SelectTab(tab);
+                await Task.Delay(60);
+                Check(settings.ActiveTabIndex == tab, $"switch to settings tab {tab}");
+                if (tab is 2 or 4 or 5) CheckRender(settings, $"preferences-tab-{tab}");
+            }
+            settings.SelectTab(0);
+            Check(settings.PreviewedPetId == "default" && settings.PreviewFpsSlider.Value == 7,
+                "tab changes preserve library selection and animation speed");
+            settings.Width = settings.MinWidth;
+            settings.Height = settings.MinHeight;
+            await Task.Delay(150);
+            CheckRender(settings, "preferences-compact");
+            var canvas = settings.GetVisualDescendants().OfType<PetPreviewCanvas>().Single();
+            Check(canvas.Bounds.Height >= 159 && settings.PreviewSizeSlider.Bounds.Height > 0 &&
+                settings.PreviewSizeSlider.TranslatePoint(new Point(0, settings.PreviewSizeSlider.Bounds.Height), settings)
+                    is { } bottom && bottom.Y < settings.Bounds.Height - 45,
+                "compact library keeps preview and both sliders in view");
+            Check(UpdatesTab.CompareVersions("v1.4.0", "v1.4.0-beta-rc3") > 0 &&
+                  UpdatesTab.CompareVersions("2.0.0-beta1", "1.4.0") > 0, "updates version comparison");
+            pet.Settings.Theme = "dark";
+            pet.Settings.Material = "mica";
+            pet.Settings.Language = "en";
+            settings.SelectTab(0);
+            settings.SyncFromSettings();
+            await Task.Delay(120);
+            CheckRender(settings, "preferences-en-dark");
+            pet.Settings.Theme = "light";
+            pet.Settings.Language = "zh_CN";
+            settings.SyncFromSettings();
+            await Task.Delay(80);
+            CheckRender(settings, "preferences-zh-light");
             settings.Close();
+
+            // Verify manual Do Not Disturb shrinks and restores pet cleanly.
+            double normalWidth = pet.Width;
+            pet.ToggleManualDoNotDisturb();
+            Check(pet.IsDoNotDisturb && pet.Width < normalWidth, "do not disturb shrinks pet to edge");
+            pet.ToggleManualDoNotDisturb();
+            Check(!pet.IsDoNotDisturb && Math.Abs(pet.Width - normalWidth) < 1, "exit do not disturb restores size");
             var stored = new SettingsStore(temp.FullName).Load(() => throw new Exception("reimported settings"));
             Check(stored.Size("default") == 125 && stored.Size("builtin-gemini") == 100 &&
                 stored.Fps("default", pet.Pet.Clips["sleep"]) == 7 &&
@@ -153,6 +211,73 @@ public sealed class TestApp : Application
         {
             temp.Delete(true);
             desktop.Shutdown(result);
+        }
+    }
+
+    static async Task VerifyRecovery(IClassicDesktopStyleApplicationLifetime desktop, PetWindow pet, TrayIcon tray, string data)
+    {
+        var path = Path.Combine(data, "v2", "desktop.json");
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            pet.Settings.GravityScale = 1.4;
+            pet.Save();
+            pet.Settings.GravityScale = 1.7;
+            pet.Save();
+            await Task.Delay(150);
+        }
+        await Task.Delay(600);
+        Check(new SettingsStore(data).Load().GravityScale == 1.7, "latest settings survive transient file sharing conflict");
+        pet.Settings.GravityScale = 1;
+        var previous = Environment.GetEnvironmentVariable("AT_PET_PORT");
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        try
+        {
+            Environment.SetEnvironmentVariable("AT_PET_PORT", port.ToString());
+            using var host = new BridgeHost(pet, tray, Path.Combine(data, "recovery"));
+            Check(!host.Connected && pet.OpenAgents != null, "busy API port keeps recovery available");
+            pet.ShowAgents();
+            var dialog = desktop.Windows.OfType<ApiRecovery>().Single();
+            await Task.Delay(200);
+            CheckRender(dialog, "api-recovery");
+            Check(!dialog.Port.IsEnabled && dialog.Port.Text == port.ToString(), "environment port has priority");
+            listener.Stop();
+            dialog.Retry();
+            Check(host.Connected && !dialog.IsVisible && tray.ToolTipText == "At-Pet", "retry restores API without restarting");
+        }
+        finally { Environment.SetEnvironmentVariable("AT_PET_PORT", previous); }
+
+        var originalPort = pet.Settings.ApiPort;
+        try
+        {
+            Environment.SetEnvironmentVariable("AT_PET_PORT", null);
+            listener.Start();
+            pet.Settings.ApiPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            using var host = new BridgeHost(pet, tray, Path.Combine(data, "recovery"));
+            pet.ShowTasks();
+            var dialog = desktop.Windows.OfType<ApiRecovery>().Single();
+            await Task.Delay(200);
+            CheckRender(dialog, "api-port");
+            dialog.Port.Text = "80";
+            dialog.Retry();
+            Check(!host.Connected && dialog.IsVisible, "invalid replacement port rejected");
+            using var alternate = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            alternate.Start();
+            int replacement = ((System.Net.IPEndPoint)alternate.LocalEndpoint).Port;
+            alternate.Stop();
+            dialog.Port.Text = replacement.ToString();
+            dialog.Retry();
+            using var http = new HttpClient();
+            using var response = await http.GetAsync($"http://127.0.0.1:{replacement}/health");
+            Check(response.IsSuccessStatusCode && new SettingsStore(data).Load().ApiPort == replacement,
+                "replacement port serves health and persists");
+        }
+        finally
+        {
+            pet.Settings.ApiPort = originalPort;
+            pet.Save();
+            Environment.SetEnvironmentVariable("AT_PET_PORT", previous);
         }
     }
 
@@ -184,13 +309,10 @@ public sealed class TestApp : Application
         await Post("agent/event", new { sessionId = "desk", agentApp = "codex", @event = "tool_start" });
         await Until(() => pet.Current.Name == "tool", "HTTP event reaches native animation");
         pet.ShowAgents();
-        await Task.Delay(400);
-        var agents = desktop.Windows.OfType<AgentWindow>().Single();
-        var selectors = agents.GetVisualDescendants().OfType<ComboBox>().ToArray();
-        selectors[0].SelectedItem = "Kimi Code";
-        Check(selectors[1].SelectedItem as string == "DeepSeek", "existing agent binding displayed");
-        selectors[0].SelectedItem = "OpenAI Codex";
-        await Task.Delay(120);
+        await Task.Delay(350);
+        var agents = desktop.Windows.OfType<Preferences>().Single();
+        Check(agents.ActiveTabIndex == 1, "ShowAgents opens unified settings on Agent Monitoring tab");
+        Check(agents.GetAgentBoundPetId("kimicode") == "builtin-deepseek", "existing agent binding displayed");
         CheckRender(agents, "agents");
         agents.Close();
         await Post("event", new { sessionId = "bound", agentApp = "kimi", @event = "work" });
@@ -198,8 +320,10 @@ public sealed class TestApp : Application
             w.Current.Name == "work"), "bound pet animation");
         var companion = desktop.Windows.OfType<PetWindow>().Single(w => w != pet);
         companion.ShowAgents();
-        await Until(() => desktop.Windows.OfType<AgentWindow>().Count() == 1, "bound pet opens main Agent settings");
-        desktop.Windows.OfType<AgentWindow>().Single().Close();
+        await Until(() => desktop.Windows.OfType<Preferences>().Count() == 1 &&
+            desktop.Windows.OfType<Preferences>().Single().ActiveTabIndex == 1,
+            "bound pet opens main Agent settings");
+        desktop.Windows.OfType<Preferences>().Single().Close();
         await Post("event", new { sessionId = "bound", agentApp = "kimi", @event = "session_end" });
         await Until(() => desktop.Windows.OfType<PetWindow>().Count() == 1, "bound pet closes");
         await Post("event", new { sessionId = "desk", agentApp = "codex", @event = "idle" });
@@ -229,12 +353,14 @@ public sealed class TestApp : Application
         Check(pet.Pet.QuotesFor("done").Length > 0 && pet.Pet.QuotesFor("idle").Length > 0, "5-category built-in quotes loaded");
         await Post("event", new { sessionId = "quote-done", agentApp = "codex", @event = "done" });
         await Until(() => pet.Pet.QuotesFor("done").Contains(pet.Snapshot.Speech), "done quote spoken on completion");
-        // Verify Tasks dashboard opens, shows recent results, and closes cleanly.
+        // Verify Tasks dashboard tab opens inside unified settings, shows recent results, and closes cleanly.
         pet.ShowTasks();
-        await Until(() => desktop.Windows.OfType<TasksWindow>().Count() == 1, "tasks window opens");
-        var tasksWin = desktop.Windows.OfType<TasksWindow>().Single();
+        await Until(() => desktop.Windows.OfType<Preferences>().Count() == 1 &&
+            desktop.Windows.OfType<Preferences>().Single().ActiveTabIndex == 3, "tasks tab opens");
+        var tasksWin = desktop.Windows.OfType<Preferences>().Single();
         Check(tasksWin.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("OpenAI Codex") == true),
-            "tasks window displays recent result");
+            "tasks tab displays recent result");
+        CheckRender(tasksWin, "tasks");
         tasksWin.Close();
         // Verify Hide / Show toggle does not close the pet window.
         pet.ToggleVisibility?.Invoke();

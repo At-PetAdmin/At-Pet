@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  push:
+    branches: [main, beta, beta-V2]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  package:
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-latest, name: At-Pet-windows-amd64 }
+          - { arch: arm64, os: windows-11-arm, name: At-Pet-windows-arm64 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        shell: pwsh
+        run: |
+          # All of them, so that one run shows everything that fails.
+          $failed = foreach ($project in Get-ChildItem tests -Filter *.csproj -Recurse) {
+            dotnet test --project $project.FullName -c Release | Out-Host
+            if ($LASTEXITCODE) { $project.BaseName }
+          }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
+
+      - name: Package
+        shell: pwsh
+        env:
+          # Only trusted push and manual runs may sign packages.
+          CERT_PFX_BASE64: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PFX_BASE64 || '' }}
+          CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERT_PASSWORD || '' }}
+        run: |
+          $version = $env:GITHUB_REF_TYPE -eq 'tag' ? $env:GITHUB_REF_NAME.TrimStart('v') : ''
+          ./eng/package.ps1 -Arch ${{ matrix.arch }} -Version $version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            artifacts/package/${{ matrix.name }}.zip
+            artifacts/package/${{ matrix.name }}.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            artifacts/package/${{ matrix.name }}.zip
+            artifacts/package/${{ matrix.name }}/AtPet.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=(--draft --generate-notes)
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || flags+=(--prerelease --latest=false)
+          gh release create "$TAG" packages/* --repo "$GITHUB_REPOSITORY" --title "At-Pet $TAG" "${flags[@]}"

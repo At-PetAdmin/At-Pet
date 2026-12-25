@@ -20,95 +20,72 @@ Thanks for your interest in At-Pet! This guide covers how to build the project, 
 
 ## Prerequisites
 
-- Qt 6.4 or newer with the **Widgets**, **Network**, and **LinguistTools** components.
-- CMake 3.21 or newer.
-- Ninja (recommended generator).
-- A C++17 compiler. On Windows, use the MinGW toolchain that matches your Qt kit. On macOS and Linux, use any compiler supported by your Qt 6 installation.
+- Windows. The app runs on Windows 11 and on Windows 10 from version 1809.
+- The .NET 11 SDK. `global.json` says which version.
+- PowerShell 7, only for the scripts in `eng`.
+- Node.js 22.18 or newer, only for the tests of the OpenCode and MiMo Code plugins. They are skipped without it.
 
-## Build and run
-
-The project uses the standard CMake workflow:
+## Build, test and run
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="<path-to-qt-kit>"
-cmake --build build
+dotnet build AtPet.slnx
+dotnet test --solution AtPet.slnx
 ```
 
-For the Qt installation at `E:\Qt\6.11.2` on Windows:
+To try your build without touching your own settings and the At-Pet you use, give it a profile and a port of its own:
 
 ```powershell
-cmake -S . -B build -G Ninja `
-  -DCMAKE_PREFIX_PATH="E:/Qt/6.11.2/mingw_64" `
-  -DCMAKE_MAKE_PROGRAM="E:/Qt/Tools/Ninja/ninja.exe" `
-  -DCMAKE_C_COMPILER="E:/Qt/Tools/mingw1310_64/bin/gcc.exe" `
-  -DCMAKE_CXX_COMPILER="E:/Qt/Tools/mingw1310_64/bin/g++.exe"
-cmake --build build
+$env:AT_PET_HOME = "$env:TEMP\at-pet-dev"; $env:AT_PET_PORT = 8799
+dotnet run --project src/AtPet.WinUI
 ```
 
-Run `build\at-pet.exe` with the Qt kit's `bin` directory on `PATH`, or deploy the runtime with `windeployqt`.
-
-### Building without a local Qt installation
-
-The `Build Windows amd64 package` workflow produces a self-contained Windows x86-64 package, so you can work on the code without installing Qt:
-
-1. Push your branch and open a pull request against `main`. The workflow runs on every pull request and on pushes to `main`.
-2. Open the run from the **Checks** tab of your pull request.
-3. Download the `At-Pet-windows-amd64` artifact, unzip it, and start `at-pet.exe`. Qt and the MinGW runtime are bundled.
-
-Before uploading, the job starts the packaged app and verifies that `GET /health` answers on a temporary port. When a `v*` tag is pushed, the same package and its `.sha256` file are attached to that GitHub release.
-
-The project currently has no automated test suite. Please verify your change manually before opening a pull request.
+`pwsh eng/package.ps1` builds the zip for your PC, starts the app once and sends an event through it. On GitHub, the `Build` workflow does the same for amd64 and arm64 on every pull request. You can download both packages from its run in the **Checks** tab.
 
 ## Manual verification checklist
 
-Run the checks that apply to your change:
+Besides the automated tests, run the checks that apply to your change:
 
-- The project builds without new warnings or errors.
-- The app starts, the tray icon appears, and the pet window renders correctly.
-- Import config + spritesheet works, folder import works, and duplicate names get a numeric suffix.
-- Preview, **Set as Current Pet**, **Summon all pets**, and delete behave correctly.
-- Editing an imported `pet.json` or its sprite sheet reloads without restarting.
-- Language switching and the selected language persist across restarts.
-- The local API responds on the configured port:
-  - `GET /health`, `GET /state`, and `GET /events` (SSE).
-  - `POST /animation`, `POST /say`, `POST /summon`, and `POST /event`.
-  - `AT_PET_PORT` selects a non-default port.
-- Windows-only behavior (including the Copilot look-at option) is still guarded by `Q_OS_WIN`.
+- The project builds without warnings; they count as errors.
+- The app starts, the tray icon appears, and the pet renders correctly, also at another display scaling.
+- Both imports work (a folder, or `pet.json` and a separate picture), and duplicate names get a numeric suffix.
+- Preview, choosing a pet, summoning and deleting pets behave correctly.
+- The language can be switched while the app runs and stays after a restart.
+- Light, dark and high contrast themes are readable, and everything can be reached with the keyboard.
+- The local API behaves as described in [docs/local-api.md](docs/local-api.md).
 
 ## Project layout
 
+The [README](README.md#build) lists the projects. In addition:
+
 | Path | Purpose |
 | --- | --- |
-| `app/main.cpp` | Application entry point, tray menu, pet controller, event routing, and shared state. |
-| `app/petwindow.cpp`, `app/petwindow.h` | Pet window rendering, animation playback, dragging, and interaction. |
-| `app/httpapi.cpp`, `app/httpapi.h` | Loopback HTTP and SSE server. |
-| `app/settingsdialog.cpp`, `app/settingsdialog.h` | Settings and pet-library UI, including preview. |
-| `translations/at-pet_zh_CN.ts` | Simplified Chinese Qt translation source. |
-| `assets/` | Built-in assets. |
+| `tests/` | One test project for each project except the WinUI one, which contains no logic worth testing alone. |
+| `assets/default/` | The bundled pets. |
+| `design/` | Scripts that made the default pet. |
+| `docs/` | Guides for users and for senders of events. |
+| `eng/` | Packaging, signing and licence notices. |
 | `dist/` | Maintainer-published release archives. Do not add local build output here. |
 
 ## Coding guidelines
 
-- Use C++17 and Qt 6 (Widgets and Network). Avoid adding third-party dependencies unless they are discussed and agreed in an issue first.
-- Match the surrounding style: four-space indentation, braces on the same line, and the existing naming conventions.
-- Wrap every user-visible string in `tr()` and add the corresponding translation.
-- Keep platform-independent code portable. Guard Windows-specific code with `Q_OS_WIN` and keep it out of shared paths where possible.
+- Use C# 15 on .NET 11, and WinUI 3 for windows. The only other code is the plugins for hosts that load JavaScript. Avoid adding third-party dependencies unless they are discussed and agreed in an issue first.
+- Match the surrounding style. `.editorconfig` has the basics.
+- Keep logic out of `AtPet.WinUI`: what the app does belongs in `AtPet.Companion`, where it can be tested without windows.
+- Never touch the user's real settings, keys or Agent configurations in tests.
 - Keep the local API bound to loopback only, with key authentication enabled by default. Never bind it to a public interface or forward the port.
 - Do not commit build output, IDE metadata, or generated files. See `.gitignore`.
 - Prefer small, readable changes over broad refactors in a bug-fix PR.
 
 ## Localization
 
-- User-facing strings use Qt's translation system. Add new strings with `tr()` in the source, then update `translations/at-pet_zh_CN.ts` with Qt Linguist or the `update_translations` CMake target.
-- `qt_add_translations` compiles the `.ts` files at build time, so the app always ships the current translations.
+- User-facing strings are in `src/AtPet.Companion/Localization`. Add each one to `Shell.resx` and `Shell.zh-Hans.resx`, or to the `Stage` files for the tray and the pets.
 - Keep wording concise and consistent with the existing UI.
 - When behavior or configuration changes, update both `README.md` and `README_CN.md`, and both `CONTRIBUTING.md` and `CONTRIBUTING_CN.md` where relevant.
 
 ## Changing the pet format or local API
 
 - Preserve backward compatibility when possible. The parser already accepts several legacy forms (`spriteSheet`, `frameWidth`/`frameHeight`, `start`/`end` ranges, explicit frame arrays, and `row_counts`); keep those working.
-- Document new fields and endpoints in both READMEs.
-- Update the hot-reload path so `pet.json` changes continue to apply without a restart.
+- Document new fields in `docs/pets.md` and new endpoints in `docs/local-api.md`.
 - Treat `/event` mappings as a public contract used by external integrations.
 
 ## Commit messages and pull requests
@@ -149,11 +126,11 @@ For contributions without AI assistance, write `AI model: None` and `Agent/tool:
 
 Please include:
 
-- Operating system and version.
-- Qt version and compiler.
+- Windows version, display scaling, and whether the PC is amd64 or arm64.
+- Version of At-Pet, and of the Agent if one is involved.
 - Steps to reproduce, expected behavior, and actual behavior.
 - The relevant `pet.json` (redact anything private) and, if possible, the sprite sheet.
-- Any console output or error messages.
+- Any error messages, and the crash log from `%APPDATA%\Ni-ShuWu\At-Pet\logs` if there is one.
 
 ## Security
 

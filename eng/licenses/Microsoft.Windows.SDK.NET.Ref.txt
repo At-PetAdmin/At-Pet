@@ -1,0 +1,5 @@
+Microsoft Software License Terms for the Windows Software Development Kit (SDK)
+https://aka.ms/WinSDKLicenseURL
+
+This package is on the list of files that may be distributed as part of a program:
+https://learn.microsoft.com/legal/windows-sdk/redist

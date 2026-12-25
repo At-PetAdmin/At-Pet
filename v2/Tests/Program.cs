@@ -157,6 +157,36 @@ try
     Check(SettingsStore.ResolveDataDirectory(false, false, "/cfg", "/home/a", null)
         == Path.Combine("/home/a", ".local", "share", "Ni-ShuWu", "At-Pet"),
         "Linux data dir matches client-auth.mjs");
+
+    // Quote pack stats, personality/theme/material persistence, and encrypted ChatProviderStore.
+    var (qExists, qCount, qLangs) = library.InspectQuotePack(library.GlobalQuotesPath);
+    Check(qExists && qCount == 4 && qLangs == 2, "Inspect global quote pack counts");
+    var themeStore = new SettingsStore(temp.FullName);
+    var themed = themeStore.Load();
+    themed.Theme = "dark";
+    themed.Material = "acrylic";
+    themed.AutoDoNotDisturb = false;
+    themed.CompletionSound = false;
+    themed.Personalities["default"] = "focused";
+    themed.ChatPrompts["default"] = "Be concise.";
+    themeStore.Save(themed);
+    var reloadedTheme = themeStore.Load();
+    Check(reloadedTheme is { Theme: "dark", Material: "acrylic", AutoDoNotDisturb: false, CompletionSound: false } &&
+          reloadedTheme.Personality("default") == "focused" &&
+          reloadedTheme.Personality("builtin-chatgpt") == "balanced" &&
+          reloadedTheme.ChatPrompts["default"] == "Be concise.",
+          "Persist theme, material, DND, sound, personality, and chat prompts");
+
+    var chatStore = new ChatProviderStore(temp.FullName);
+    Check(!new ChatProvider("model-a", "http://example.com/v1", "unit-test-credential").IsValid, "Reject non-loopback HTTP chat URL");
+    Check(new ChatProvider("local-llm", "http://127.0.0.1:11434/v1", "").IsValid, "Allow loopback HTTP without key");
+    var validProvider = new ChatProvider("model-mini", "https://api.example.com/v1", "unit-test-credential");
+    Check(validProvider.IsValid &&
+          validProvider.Endpoint()?.ToString() == "https://api.example.com/v1/chat/completions",
+          "Normalize OpenAI-compatible chat completions endpoint");
+    Check(chatStore.Save(validProvider) && chatStore.Load() == validProvider, "Save and load protected chat provider");
+    Check(chatStore.Save(ChatProvider.Empty) && chatStore.Load().IsEmpty, "Clear chat provider");
+
     Console.WriteLine("Pet data and settings tests passed");
 }
 finally { temp.Delete(true); }

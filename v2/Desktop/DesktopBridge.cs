@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AtPet.Gateway;
 using Avalonia.Threading;
 
@@ -17,54 +16,19 @@ internal sealed class DesktopBridge : IDisposable
     HashSet<string> cachedIds = [];
     long idsRefreshedAt;
     RequestWindow? dialog;
-    AgentWindow? agents;
-    TasksWindow? tasks;
     bool hidden;
-
-    internal static DesktopBridge? Start(PetWindow main)
-    {
-        try
-        {
-            var options = ApiOptions.FromDesktop(main.Settings);
-            var api = Task.Run(() => LocalApi.Start(options)).GetAwaiter().GetResult();
-            return new DesktopBridge(main, api, options);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
-            InvalidDataException or InvalidOperationException or FormatException or ArgumentException or
-            System.Security.SecurityException or System.Net.Sockets.SocketException)
-        {
-            main.Say(main.L("本地 API 未启动，请检查端口和凭据", "Local API unavailable. Check port and credentials."));
-            return null;
-        }
-    }
 
     internal DesktopBridge(PetWindow main, LocalApi api, ApiOptions options)
     {
         this.main = main;
         this.api = api;
         this.options = options;
+        main.ActiveApi = api;
+        main.ActiveApiOptions = options;
         RefreshIds();
         main.Updated += RefreshIds;
-        main.OpenAgents = () =>
-        {
-            if (agents == null)
-            {
-                agents = new AgentWindow(main, api, options);
-                agents.Closed += (_, _) => agents = null;
-                agents.Show();
-            }
-            agents.Activate();
-        };
-        main.OpenTasks = () =>
-        {
-            if (tasks == null)
-            {
-                tasks = new TasksWindow(main, api);
-                tasks.Closed += (_, _) => tasks = null;
-                tasks.Show();
-            }
-            tasks.Activate();
-        };
+        main.OpenAgents = () => main.OpenSettingsAtTab(1);
+        main.OpenTasks = () => main.OpenSettingsAtTab(3);
         main.SummonAllPets = () => Summon(new PetCommand("summon", "", All: true));
         main.ToggleVisibility = ToggleAllVisibility;
         api.State.ReportPets([main.Snapshot]);
@@ -257,12 +221,12 @@ internal sealed class DesktopBridge : IDisposable
     {
         timer.Stop();
         main.Updated -= RefreshIds;
+        main.ActiveApi = null;
+        main.ActiveApiOptions = null;
         main.OpenAgents = null;
         main.OpenTasks = null;
         main.SummonAllPets = null;
         main.ToggleVisibility = null;
-        agents?.Close();
-        tasks?.Close();
         dialog?.SuppressDenyOnClose();
         dialog?.Close();
         foreach (var pet in summoned.Concat(bound.Values).ToArray()) pet.Close();

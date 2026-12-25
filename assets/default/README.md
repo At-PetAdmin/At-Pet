@@ -16,12 +16,12 @@ avoid replacing existing imported pets with the same display name.
 
 All five pets are available without importing files. Built-in resources can be
 previewed, selected, assigned to agents and summoned together, but cannot be
-deleted or edited in place. Imported pets remain editable.
+deleted or edited in place. Imported pets remain editable, see
+[Making your own pets](../../docs/pets.md).
 
 ## Octocat
 
-`spritesheet.png` and `pet.json` are embedded through `pet.qrc` and used as the
-built-in default pet. The character is a fan-made chibi homage to GitHub's
+`spritesheet.png` and `pet.json` in this folder are the default pet. The character is a fan-made chibi homage to GitHub's
 Octocat mascot: black cat head, cat ears, peach face mask, large eyes, whiskers,
 four tentacle legs and one curled sucker-covered tentacle tail.
 
@@ -46,12 +46,3 @@ The sheet is a 12 x 7 grid of 160 x 192 cells (1920 x 1344 pixels):
 | 75-77 | error |
 | 78-80 | cancelled |
 | 81-83 | permission |
-
-The editable image-generation pipeline and per-frame sources live in
-`design/octocat-pet/gen`. After extracting frames into `gen/frames`, rebuild the
-atlas with:
-
-```powershell
-python design/octocat-pet/gen/build_sheet.py
-Copy-Item design/octocat-pet/gen/spritesheet.png assets/default/spritesheet.png
-```

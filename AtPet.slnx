@@ -1,0 +1,23 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/AtPet.Core/AtPet.Core.csproj" />
+    <Project Path="src/AtPet.Gateway/AtPet.Gateway.csproj" />
+    <Project Path="src/AtPet.Bridge/AtPet.Bridge.csproj" />
+    <Project Path="src/AtPet.Companion/AtPet.Companion.csproj" />
+    <Project Path="src/AtPet.WinUI/AtPet.WinUI.csproj">
+      <Platform Solution="*|ARM64" Project="ARM64" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AtPet.Core.Tests/AtPet.Core.Tests.csproj" />
+    <Project Path="tests/AtPet.Gateway.Tests/AtPet.Gateway.Tests.csproj" />
+    <Project Path="tests/AtPet.Bridge.Tests/AtPet.Bridge.Tests.csproj" />
+    <Project Path="tests/AtPet.Companion.Tests/AtPet.Companion.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,69 @@
+<UserControl x:Class="AtPet.WinUI.Shell.PetPreviewPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary Source="ShellStyles.xaml" />
+  </UserControl.Resources>
+  <Border Style="{StaticResource CardStyle}" Padding="0">
+    <StackPanel>
+      <Grid Height="256" Background="{ThemeResource PetTileBrush}" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <shell:Checkerboard Squares="{ThemeResource CheckerboardBrush}" />
+        <shell:PetPicture x:Name="Stage" Margin="16,16,16,12" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Width="{x:Bind Preview.DisplayWidth}" Height="{x:Bind Preview.DisplayHeight}"
+            MaxWidth="400" MaxHeight="228" Pose="{x:Bind Preview.Pose}" />
+        <Button Margin="8" Style="{StaticResource IconButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Command="{x:Bind Preview.TogglePlayingCommand}"
+            AutomationProperties.Name="{x:Bind PlayText(Preview.IsPlaying)}"
+            ToolTipService.ToolTip="{x:Bind PlayText(Preview.IsPlaying)}">
+          <FontIcon FontSize="14" Glyph="{x:Bind PlayGlyph(Preview.IsPlaying)}" />
+        </Button>
+      </Grid>
+      <Grid Padding="16,12" ColumnSpacing="16" RowSpacing="8">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" MinHeight="32" />
+          <RowDefinition Height="Auto" MinHeight="32" />
+          <RowDefinition Height="Auto" MinHeight="32" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition />
+          <ColumnDefinition Width="Auto" MinWidth="64" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="AnimationLabel" VerticalAlignment="Center" Text="{x:Bind Strings.Get('Pets_Animation')}" />
+        <ComboBox Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch"
+            AutomationProperties.LabeledBy="{x:Bind AnimationLabel, Mode=OneTime}"
+            ItemsSource="{x:Bind Preview.Clips}" SelectedItem="{x:Bind Preview.Clip, Mode=TwoWay}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ClipChoice">
+              <TextBlock Text="{x:Bind Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock x:Name="SpeedLabel" Grid.Row="1" VerticalAlignment="Center" Text="{x:Bind Strings.Get('Pets_Speed')}" />
+        <Slider Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="30" VerticalAlignment="Center"
+            AutomationProperties.LabeledBy="{x:Bind SpeedLabel, Mode=OneTime}" Value="{x:Bind Preview.Speed, Mode=TwoWay}" />
+        <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Text="{x:Bind Preview.SpeedText}" />
+        <Button Grid.Row="1" Grid.Column="3" Style="{StaticResource IconButtonStyle}" Command="{x:Bind Preview.ResetSpeedCommand}"
+            AutomationProperties.Name="{x:Bind Strings.Get('Pets_ResetSpeed')}"
+            ToolTipService.ToolTip="{x:Bind Strings.Get('Pets_ResetSpeed')}">
+          <FontIcon FontSize="14" Glyph="&#xE7A7;" />
+        </Button>
+
+        <TextBlock x:Name="SizeLabel" Grid.Row="2" VerticalAlignment="Center" Text="{x:Bind Strings.Get('Pets_Size')}" />
+        <Slider Grid.Row="2" Grid.Column="1" Minimum="50" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="25" VerticalAlignment="Center"
+            AutomationProperties.LabeledBy="{x:Bind SizeLabel, Mode=OneTime}" Value="{x:Bind Preview.Size, Mode=TwoWay}" />
+        <TextBlock Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Text="{x:Bind Preview.SizeText}" />
+        <Button Grid.Row="2" Grid.Column="3" Style="{StaticResource IconButtonStyle}" Command="{x:Bind Preview.ResetSizeCommand}"
+            AutomationProperties.Name="{x:Bind Strings.Get('Pets_ResetSize')}"
+            ToolTipService.ToolTip="{x:Bind Strings.Get('Pets_ResetSize')}">
+          <FontIcon FontSize="14" Glyph="&#xE7A7;" />
+        </Button>
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

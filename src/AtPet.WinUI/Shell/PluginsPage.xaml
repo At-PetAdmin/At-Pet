@@ -1,0 +1,33 @@
+<UserControl x:Class="AtPet.WinUI.Shell.PluginsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    xmlns:vm="using:AtPet.Companion.ViewModels"
+    x:DefaultBindMode="OneWay">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ShellStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <ScrollViewer>
+    <StackPanel Padding="{StaticResource PagePadding}" Spacing="12">
+      <TextBlock Style="{StaticResource PageTitleStyle}" Text="{x:Bind Strings.Get('Shell_Plugins')}" />
+      <TextBlock TextWrapping="Wrap" Text="{x:Bind Strings.Get('Plugins_Hint')}" />
+      <ItemsControl ItemsSource="{x:Bind Model.Plugins, Mode=OneTime}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:AgentItem">
+            <StackPanel Spacing="4" Margin="0,0,0,8">
+              <controls:SettingsCard Header="{x:Bind Name}" Description="{x:Bind SetupText}">
+                <Button Command="{x:Bind ConnectCommand}" Content="{x:Bind Strings.Get('Plugins_Install')}" />
+              </controls:SettingsCard>
+              <shell:NoticeBar Notice="{x:Bind Notice, Mode=TwoWay}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

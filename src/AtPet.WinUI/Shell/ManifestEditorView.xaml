@@ -1,0 +1,18 @@
+<UserControl x:Class="AtPet.WinUI.Shell.ManifestEditorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shell="using:AtPet.WinUI.Shell"
+    x:DefaultBindMode="OneWay">
+  <Grid RowSpacing="12" MinWidth="560">
+    <Grid.RowDefinitions>
+      <RowDefinition />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextBox AcceptsReturn="True" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" TextWrapping="NoWrap"
+        FontFamily="Cascadia Mono, Consolas" FontSize="13" Height="360"
+        ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+        AutomationProperties.Name="{x:Bind Editor.Title}"
+        Text="{x:Bind Editor.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    <shell:NoticeBar Grid.Row="1" IsClosable="False" Notice="{x:Bind Editor.Problem}" />
+  </Grid>
+</UserControl>

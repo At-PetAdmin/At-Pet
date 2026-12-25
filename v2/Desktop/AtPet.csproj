@@ -15,6 +15,7 @@
     <ProjectReference Include="../Gateway/Gateway.csproj" />
     <Content Include="../../assets/default/**/*.json;../../assets/default/**/*.png"
              Link="assets/default/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../assets/branding/app-icon.ico" Link="assets/app-icon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../assets/branding/logo.png" Link="assets/logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="StripPublishPdbs" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">

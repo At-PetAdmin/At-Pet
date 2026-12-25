@@ -66,17 +66,18 @@ public sealed class DesktopApp : Application
             window.Closed += (_, _) => desktop.Shutdown();
             desktop.MainWindow = window;
             var tray = CreateTray(window);
-            var bridge = DesktopBridge.Start(window);
-            if (bridge == null)
-                tray.ToolTipText = window.L("At-Pet · 本地 API 未启动，请检查端口和凭据", "At-Pet · API unavailable, check port and credentials");
+            var bridge = new BridgeHost(window, tray);
             desktop.Exit += (_, _) =>
             {
-                bridge?.Dispose();
+                bridge.Dispose();
                 tray.Dispose();
             };
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    internal static WindowIcon LoadIcon() => new(Path.Combine(AppContext.BaseDirectory, "assets",
+        OperatingSystem.IsWindows() ? "app-icon.ico" : "logo.png"));
 
     internal static TrayIcon CreateTray(PetWindow window)
     {
@@ -108,9 +109,9 @@ public sealed class DesktopApp : Application
         });
         void RefreshLabels()
         {
-            prefs.Header = window.L("桌宠设置", "Preferences");
-            tasks.Header = window.L("任务看板", "Tasks");
-            agents.Header = window.L("Agent 接入", "Agent connections");
+            prefs.Header = window.L("设置与桌宠库…", "Settings & Library…");
+            tasks.Header = window.L("任务面板", "Tasks");
+            agents.Header = window.L("Agent 事件接入", "Agent Monitoring");
             toggleVisible.Header = window.L("显示 / 隐藏桌宠", "Show / Hide pets");
             summonAll.Header = window.L("召唤全部桌宠", "Summon all pets");
             recall.Header = window.L("移回主屏幕", "Return to primary display");
@@ -122,7 +123,7 @@ public sealed class DesktopApp : Application
         window.Closed += (_, _) => window.LanguageChanged -= RefreshLabels;
         var icon = new TrayIcon
         {
-            Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "assets", "logo.png")),
+            Icon = window.Icon,
             ToolTipText = "At-Pet", Menu = menu, IsVisible = true
         };
         icon.Clicked += (_, _) =>

@@ -1,0 +1,10 @@
+{
+  "id": "github-copilot",
+  "extends": "_claude-hook-family",
+  "agentApp": "github-copilot",
+  "description": "GitHub Copilot hooks (~/.copilot/hooks/*.json). The payload does not name the hook, so the command needs --hook. Source: https://docs.github.com/en/copilot/reference/hooks-configuration (checked 2026-12).",
+  "message": ["message", "error.message", "error"],
+  "events": {
+    "erroroccurred": { "event": "error", "when": { "path": "recoverable", "equals": false } }
+  }
+}
