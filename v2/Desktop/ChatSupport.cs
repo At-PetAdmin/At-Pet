@@ -490,6 +490,7 @@ internal sealed class PetChatWindow : Window
             int read;
             while ((read = await stream.ReadAsync(buf, cts.Token)) > 0)
             {
+                cts.Token.ThrowIfCancellationRequested();
                 ms.Write(buf, 0, read);
                 if (ms.Length > MaxResponseBytes)
                 {
