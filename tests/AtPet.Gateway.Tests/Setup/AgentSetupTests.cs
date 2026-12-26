@@ -38,7 +38,7 @@ public sealed class AgentSetupTests : IDisposable
     [Theory]
     [InlineData("claudecode", "home/.claude/settings.json")]
     [InlineData("openaicodex", "home/.codex/hooks.json")]
-    [InlineData("workbuddy", "home/.codebuddy/settings.json")]
+    [InlineData("workbuddy", "home/.workbuddy/settings.json")]
     [InlineData("commandcode", "home/.commandcode/settings.json")]
     [InlineData("qwencode", "home/.qwen/settings.json")]
     [InlineData("qoder", "home/.qoder/settings.json")]
@@ -64,6 +64,22 @@ public sealed class AgentSetupTests : IDisposable
         Assert.Equal(files["home/.copilot/hooks/atpet.json"], relative.TargetFile("githubcopilot"));
         Assert.Equal(files["home/.codex/hooks.json"], relative.TargetFile("openaicodex"));
         Assert.Equal(files["home/.config/mimocode/plugins/at-pet.js"], relative.TargetFile("mimocode"));
+    }
+
+    [Fact]
+    public void WorkBuddy_uses_the_desktop_folder_and_leaves_CodeBuddy_alone()
+    {
+        string cli = files.Write("home/.codebuddy/settings.json", "{}");
+        AgentSetup WithFolder(string folder) => new(files["home"], files["app/atpet-bridge.exe"], files["bridge"],
+            workBuddyConfigDir: folder);
+
+        Assert.Empty(WithFolder("relative").Configure("workbuddy", 8765));
+        Assert.True(File.Exists(files["home/.workbuddy/settings.json"]));
+        var custom = WithFolder(files["custom"]);
+        Assert.Empty(custom.Configure("workbuddy", 8765));
+        Assert.Contains("--profile workbuddy", File.ReadAllText(files["custom/settings.json"]));
+        Assert.Empty(custom.Configure("workbuddy", 8765));
+        Assert.Equal("{}", File.ReadAllText(cli));
     }
 
     [Fact]

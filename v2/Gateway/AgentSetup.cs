@@ -5,20 +5,22 @@ using System.Text.Json.Nodes;
 namespace AtPet.Gateway;
 
 // Only called from an explicit local setup action. Never executes a hook or changes trust settings.
-public sealed class AgentSetup(string home, string runtime, string? codexHome = null, string? xdgHome = null)
+public sealed class AgentSetup(string home, string runtime, string? codexHome = null, string? xdgHome = null,
+    string? workBuddyConfigDir = null)
 {
     static readonly Dictionary<string, (string Profile, string Config)> Targets = new()
     {
         ["claudecode"] = ("claude-code", ".claude/settings.json"),
         ["openaicodex"] = ("openai-codex", ".codex/hooks.json"),
-        ["workbuddy"] = ("workbuddy", ".codebuddy/settings.json"),
+        ["workbuddy"] = ("workbuddy", ".workbuddy/settings.json"),
         ["commandcode"] = ("command-code", ".commandcode/settings.json"),
         ["qwencode"] = ("qwen-code", ".qwen/settings.json")
     };
 
     public static AgentSetup Current() => new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         Path.Combine(Path.GetDirectoryName(Credentials.DirectoryPath)!, "integrations"),
-        Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"));
+        Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"),
+        Environment.GetEnvironmentVariable("WORKBUDDY_CONFIG_DIR"));
 
     public string? Target(string key)
     {
@@ -26,6 +28,7 @@ public sealed class AgentSetup(string home, string runtime, string? codexHome = 
         return key switch
         {
             "openaicodex" when Path.IsPathFullyQualified(codexHome ?? "") => Path.Combine(codexHome!, "hooks.json"),
+            "workbuddy" when Path.IsPathFullyQualified(workBuddyConfigDir ?? "") => Path.Combine(workBuddyConfigDir!, "settings.json"),
             "opencode" => Path.Combine(config, "opencode/plugins/at-pet.ts"),
             "mimocode" => Path.Combine(config, "mimocode/plugins/at-pet.js"),
             "xiaomimimoagent" => Path.Combine(runtime, "mimoagent/at-pet-mimoagent.mjs"),

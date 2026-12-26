@@ -14,6 +14,10 @@ Open **Agents** in At-Pet, expand your Agent and follow what it offers. Restart 
 **Connect** keeps everything else in your settings, saves a copy of each file it changes next to the original
 (`*.at-pet-…`), and never writes a key into them. Repeating it is safe. After changing the port, connect again.
 
+WorkBuddy Desktop uses `~/.workbuddy/settings.json` by default. If At-Pet receives an absolute
+`WORKBUDDY_CONFIG_DIR`, it writes `settings.json` there instead. If you connected with an older version of At-Pet,
+click **Connect** again and restart WorkBuddy. At-Pet leaves the CodeBuddy CLI file `~/.codebuddy/settings.json` intact.
+
 Claude Code has to be version 2.1.335 or later; `claude --version` shows yours, `claude update` updates it. Older versions
 do not know the `Interrupt` hook and warn about it at every start. Those before 2.1.101 ignore the whole settings file.
 
