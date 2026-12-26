@@ -289,6 +289,26 @@ public sealed class TestApp : Application
         }
     }
 
+    static void VerifySharedChat(IClassicDesktopStyleApplicationLifetime desktop, PetWindow main, PetWindow companion)
+    {
+        var store = new ChatProviderStore(main.DataDirectory);
+        var provider = new ChatProvider("model-a", "http://127.0.0.1:11434/v1", "");
+        Check(store.Save(provider), "save isolated chat provider");
+        main.ShowChat();
+        companion.ShowChat();
+        var chats = desktop.Windows.OfType<PetChatWindow>().ToArray();
+        Check(chats.Length == 2, "main and bound pet have separate chats");
+
+        Check(store.Save(provider with { Model = "model-b" }), "change shared model");
+        main.ReloadOpenChats();
+        Check(chats.All(chat => chat.GetVisualDescendants().OfType<TextBlock>()
+            .Any(label => label.Text?.EndsWith("model-b", StringComparison.Ordinal) == true)),
+            "both chats use the new model");
+        Check(store.Save(ChatProvider.Empty), "clear shared provider");
+        main.ReloadOpenChats();
+        Check(chats.All(chat => !chat.IsVisible), "clearing the provider closes both chats");
+    }
+
     static async Task VerifyGateway(IClassicDesktopStyleApplicationLifetime desktop, PetWindow pet, string data)
     {
         var options = new ApiOptions(0);
@@ -322,11 +342,19 @@ public sealed class TestApp : Application
         Check(agents.ActiveTabIndex == 1, "ShowAgents opens unified settings on Agent Monitoring tab");
         Check(agents.GetAgentBoundPetId("kimicode") == "builtin-deepseek", "existing agent binding displayed");
         CheckRender(agents, "agents");
+        await Post("event", new { sessionId = "child", parentSessionId = "desk", agentApp = "codex", @event = "work" });
+        agents.SubagentPetsCheck.IsChecked = true;
+        await Until(() => desktop.Windows.OfType<PetWindow>().Any(w => w != pet && w.Current.Name == "work"),
+            "enabling subagent pets applies to an active session");
+        agents.SubagentPetsCheck.IsChecked = false;
+        await Until(() => desktop.Windows.OfType<PetWindow>().Count() == 1, "disabling subagent pets removes its window");
+        await Post("event", new { sessionId = "child", agentApp = "codex", @event = "session_end" });
         agents.Close();
         await Post("event", new { sessionId = "bound", agentApp = "kimi", @event = "work" });
         await Until(() => desktop.Windows.OfType<PetWindow>().Any(w => w.Pet.Id == "builtin-deepseek" &&
             w.Current.Name == "work"), "bound pet animation");
         var companion = desktop.Windows.OfType<PetWindow>().Single(w => w != pet);
+        VerifySharedChat(desktop, pet, companion);
         companion.ShowAgents();
         await Until(() => desktop.Windows.OfType<Preferences>().Count() == 1 &&
             desktop.Windows.OfType<Preferences>().Single().ActiveTabIndex == 1,

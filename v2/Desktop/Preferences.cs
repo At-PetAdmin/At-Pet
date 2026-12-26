@@ -277,7 +277,7 @@ internal sealed class Preferences : Window
         tabPages[3] = BuildTasksTab();
         updatesTab = new UpdatesTab(pet);
         tabPages[4] = updatesTab;
-        chatTab = new ChatSettingsTab(pet, () => pet.ReloadOpenChat());
+        chatTab = new ChatSettingsTab(pet, pet.ReloadOpenChats);
         tabPages[5] = chatTab;
 
         for (int i = 0; i < 6; i++)
@@ -443,6 +443,7 @@ internal sealed class Preferences : Window
     }
     internal bool IsPetDetailsExpanded => petInfoFrame.IsVisible;
     internal string PetDetailsText => petInfoText.Text ?? "";
+    internal CheckBox SubagentPetsCheck => subagentPetsCheck;
     internal string? GetAgentBoundPetId(string agentKey)
     {
         var card = agentCards.FirstOrDefault(c => c.Agent.Key == agentKey);
@@ -1374,7 +1375,9 @@ internal sealed class Preferences : Window
         subagentPetsCheck.IsCheckedChanged += (_, _) =>
         {
             if (syncing) return;
-            pet.Settings.ShowSubagents = subagentPetsCheck.IsChecked == true;
+            bool show = subagentPetsCheck.IsChecked == true;
+            pet.Settings.ShowSubagents = show;
+            if (pet.ActiveApiOptions is { } options) options.ShowSubagents = show;
             pet.Save();
         };
         scanAgentsBtn.Click += async (_, _) => await ScanLocalAgentsAsync(silent: false);
