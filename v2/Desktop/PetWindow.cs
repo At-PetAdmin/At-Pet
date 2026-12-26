@@ -159,7 +159,9 @@ internal sealed class PetWindow : Window
         ThemeChanged?.Invoke();
     }
 
-    internal void ReloadOpenChat() => chatWindow?.ReloadConfiguration();
+    event Action<ChatProvider>? ChatSettingsChanged;
+
+    internal void ReloadOpenChats() => ChatSettingsChanged?.Invoke(new ChatProviderStore(DataDirectory).Load());
 
     void BuildMenu(PetWindow? primary)
     {
@@ -295,18 +297,24 @@ internal sealed class PetWindow : Window
 
     internal void ShowChat()
     {
+        var host = primaryWindow ?? this;
         var provider = new ChatProviderStore(DataDirectory).Load();
         if (!provider.IsValid)
         {
-            var host = primaryWindow ?? this;
             host.OpenChatSettings(Pet.Id);
             return;
         }
         if (chatWindow == null)
         {
-            chatWindow = new PetChatWindow(this, () => (primaryWindow ?? this).OpenChatSettings(Pet.Id));
-            chatWindow.Closed += (_, _) => chatWindow = null;
-            chatWindow.Show();
+            var chat = new PetChatWindow(this, host, provider);
+            chatWindow = chat;
+            host.ChatSettingsChanged += chat.ReloadConfiguration;
+            chat.Closed += (_, _) =>
+            {
+                host.ChatSettingsChanged -= chat.ReloadConfiguration;
+                chatWindow = null;
+            };
+            chat.Show();
         }
         chatWindow.Activate();
     }

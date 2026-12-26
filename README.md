@@ -108,6 +108,8 @@ by GitHub.
 
 WinUI 3 is the default build and distribution. For six-tab preferences, per-pet chat or manual update checks, run the separate Avalonia client on Windows x64. Run one client at a time because both use the same default API port. Chat sends your messages and conversation context to the model service you configure.
 
+Changing the model provider resets open conversations for all pets. Clearing the provider closes their chat windows. You can turn separate subagent pets on or off while a session is running.
+
 Install the .NET 11 SDK, PowerShell 7, Visual Studio Desktop development with C++ and CMake. From the repository root run
 
 ```powershell

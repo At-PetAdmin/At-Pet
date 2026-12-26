@@ -42,6 +42,8 @@ static async Task Verify(string directory)
     using var claude = Connect("claudecode");
     using var openCode = Connect("opencode");
     Check(rows.Count == 22 && api.Address.Host == "127.0.0.1", "20 agents, external, admin and loopback");
+    Check(Agent.All.All(agent => Agent.Normalize(Agent.Display(agent.Key)) == agent.Key),
+        "session display names preserve every agent binding key");
     Check((await anonymous.GetFromJsonAsync<JsonElement>("health")).GetProperty("authenticationRequired").GetBoolean(), "health");
     await Expect(anonymous.GetAsync("state"), 401);
     await Expect(codex.GetAsync("agent"), 200);

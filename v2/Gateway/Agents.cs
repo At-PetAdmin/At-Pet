@@ -12,7 +12,7 @@ public record ApiOptions(int Port = 8765, bool AuthenticationRequired = true,
     public bool Permissions => Enabled && AllowPermissions;
     public HashSet<string> Muted { get; } = [];
     public Dictionary<string, string> Bindings { get; } = new();
-    public bool ShowSubagents { get; init; }
+    public bool ShowSubagents { get; set; }
 
     public static int? EnvironmentPort => int.TryParse(Environment.GetEnvironmentVariable("AT_PET_PORT"),
         out int port) && port is > 0 and <= 65535 ? port : null;
@@ -73,7 +73,8 @@ public record Agent(string Key, string DisplayName, string Aliases = "", string 
         new("qwencode", "Qwen Code", "qwen qwencli qwencodecli")
     ];
     static readonly Dictionary<string, Agent> Lookup = All.SelectMany(a =>
-        a.Aliases.Split(' ', StringSplitOptions.RemoveEmptyEntries).Append(a.Key).Select(k => (k, a)))
+        a.Aliases.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Append(a.Key).Append(Token(a.DisplayName)).Distinct().Select(k => (k, a)))
         .ToDictionary(pair => pair.k, pair => pair.a);
 
     public static string Token(string name) => new(name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());

@@ -266,7 +266,7 @@ internal sealed class PetChatWindow : Window
     readonly PetWindow pet;
     readonly string petId;
     readonly string petName;
-    readonly Action openSettings;
+    readonly PetWindow settingsOwner;
     readonly TextBlock headerLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     readonly Button clearBtn = new();
     readonly Button settingsBtn = new();
@@ -291,10 +291,10 @@ internal sealed class PetChatWindow : Window
     string systemPrompt = "";
     CancellationTokenSource? inFlight;
 
-    public PetChatWindow(PetWindow pet, Action openSettings)
+    public PetChatWindow(PetWindow pet, PetWindow settingsOwner, ChatProvider initialProvider)
     {
         this.pet = pet;
-        this.openSettings = openSettings;
+        this.settingsOwner = settingsOwner;
         petId = pet.Pet.Id;
         petName = pet.Pet.Name;
         Width = 470;
@@ -342,7 +342,7 @@ internal sealed class PetChatWindow : Window
         Content = rootSurface;
 
         clearBtn.Click += (_, _) => ClearChat();
-        settingsBtn.Click += (_, _) => openSettings();
+        settingsBtn.Click += (_, _) => settingsOwner.OpenChatSettings(petId);
         sendBtn.Click += async (_, _) =>
         {
             if (inFlight != null) inFlight.Cancel();
@@ -360,20 +360,18 @@ internal sealed class PetChatWindow : Window
         Closed += (_, _) =>
         {
             inFlight?.Cancel();
-            inFlight?.Dispose();
             inFlight = null;
             history.Clear();
         };
 
-        ReloadConfiguration();
+        ReloadConfiguration(initialProvider);
     }
 
     string L(string zh, string en) => pet.L(zh, en);
 
-    public void ReloadConfiguration()
+    public void ReloadConfiguration(ChatProvider next)
     {
-        var next = new ChatProviderStore(pet.DataDirectory).Load();
-        string prompt = pet.Settings.ChatPrompts.GetValueOrDefault(petId, "");
+        string prompt = settingsOwner.Settings.ChatPrompts.GetValueOrDefault(petId, "");
         if (next != provider || prompt != systemPrompt)
         {
             ClearChat();
@@ -417,7 +415,6 @@ internal sealed class PetChatWindow : Window
     void ClearChat()
     {
         inFlight?.Cancel();
-        inFlight?.Dispose();
         inFlight = null;
         history.Clear();
         transcriptBox.Text = "";
@@ -466,6 +463,7 @@ internal sealed class PetChatWindow : Window
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.Key.Trim());
 
             using var resp = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
             int code = (int)resp.StatusCode;
             if (code is 401 or 403)
             {
@@ -492,6 +490,7 @@ internal sealed class PetChatWindow : Window
             int read;
             while ((read = await stream.ReadAsync(buf, cts.Token)) > 0)
             {
+                cts.Token.ThrowIfCancellationRequested();
                 ms.Write(buf, 0, read);
                 if (ms.Length > MaxResponseBytes)
                 {
@@ -501,6 +500,7 @@ internal sealed class PetChatWindow : Window
                 }
             }
 
+            cts.Token.ThrowIfCancellationRequested();
             using var doc = JsonDocument.Parse(ms.ToArray());
             string answer = "";
             if (doc.RootElement.TryGetProperty("choices", out var choices) &&
@@ -534,20 +534,26 @@ internal sealed class PetChatWindow : Window
         }
         catch (OperationCanceledException)
         {
+            if (inFlight != cts) return;
             statusLabel.Text = L("请求已停止或超时，可以重新发送。",
                 "Request stopped or timed out. You can send again.");
         }
         catch
         {
+            if (inFlight != cts) return;
             statusLabel.Text = L("无法连接，请检查提供商地址和网络。",
                 "Could not connect. Check the provider address and network.");
         }
         finally
         {
-            inFlight = null;
-            inputBox.IsReadOnly = false;
-            sendBtn.Content = L("发送", "Send");
-            inputBox.Focus();
+            // A settings change can start a new conversation before the old request unwinds.
+            if (inFlight == cts)
+            {
+                inFlight = null;
+                inputBox.IsReadOnly = false;
+                sendBtn.Content = L("发送", "Send");
+                inputBox.Focus();
+            }
         }
     }
 }
