@@ -16,9 +16,11 @@
 
 ### 方式二：写入 settings.json
 
-把 `hooks/hooks.json` 中的 `hooks` 内容合并到 `~/.codebuddy/settings.json`，并将 `${CODEBUDDY_PLUGIN_ROOT}` 替换为本目录的绝对路径（使用正斜杠，例如 `D:/code/At-Pet_Agent-plugin/Agent-plugin/workbuddy`）。
+WorkBuddy 桌面版默认使用 `~/.workbuddy/settings.json`。如果设置了 `WORKBUDDY_CONFIG_DIR`，请使用该目录下的 `settings.json`。CodeBuddy CLI 使用 `~/.codebuddy/settings.json`。
 
-修改后在 CodeBuddy 中运行 `/hooks` 检查配置。
+把 `hooks/hooks.json` 中的 `hooks` 内容合并到对应文件，并将 `${CODEBUDDY_PLUGIN_ROOT}` 替换为本目录的绝对路径（使用正斜杠，例如 `D:/code/At-Pet_Agent-plugin/Agent-plugin/workbuddy`）。
+
+修改后重启 WorkBuddy。使用 CodeBuddy CLI 时，在 CodeBuddy 中运行 `/hooks` 检查配置。
 
 ## 事件映射
 
