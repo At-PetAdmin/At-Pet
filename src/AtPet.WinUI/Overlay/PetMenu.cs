@@ -17,6 +17,7 @@ internal sealed partial class PetMenu : IDisposable
 {
     readonly CompanionHost host;
     readonly IShell shell;
+    readonly MusicBounce music;
     readonly Window anchor = new() { Content = new Grid() };
     readonly HWND handle;
     MenuFlyout? open;
@@ -26,9 +27,10 @@ internal sealed partial class PetMenu : IDisposable
 
     // A pet window never gets focus, and without focus a menu can neither see Esc nor notice a click
     // elsewhere. The menu therefore opens from an invisible window of its own.
-    public PetMenu(CompanionHost host, IShell shell)
+    public PetMenu(CompanionHost host, IShell shell, MusicBounce music)
     {
         (this.host, this.shell) = (host, shell);
+        this.music = music;
         handle = (HWND)anchor.Handle();
         anchor.Title = host.Texts["App_Name"];
         anchor.FollowTheme(host.Settings, hasTitleBar: false);
@@ -133,6 +135,9 @@ internal sealed partial class PetMenu : IDisposable
         yield return SummonOrDismiss();
         yield return Toggle("Menu_Roam", settings.Current.FreeMovement, on => settings.Update(s => s with { FreeMovement = on }));
         yield return Toggle("Menu_Gravity", settings.Current.Gravity, on => settings.Update(s => s with { Gravity = on }));
+        var bounce = Toggle("Menu_MusicBounce", music.Enabled, music.SetEnabled);
+        if (music.Current is { } beat) bounce.Text += $" · {beat.Bpm} BPM";
+        yield return bounce;
         yield return new MenuFlyoutSeparator();
         yield return SleepOrWake(pet);
         yield return Command("Menu_Recall", stage.Recall);

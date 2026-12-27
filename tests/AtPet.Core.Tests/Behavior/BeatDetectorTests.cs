@@ -1,0 +1,96 @@
+using AtPet.Core.Behavior;
+
+namespace AtPet.Core.Tests.Behavior;
+
+public sealed class BeatDetectorTests
+{
+    const int Rate = 44100;
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(90)]
+    [InlineData(120)]
+    [InlineData(137)]
+    [InlineData(180)]
+    [InlineData(210)]
+    [InlineData(240)]
+    public void Follows_the_tempo_without_halving_fast_beats(int bpm)
+    {
+        var detector = new BeatDetector(Rate, 2);
+        var music = Drums(bpm);
+        MusicBeat? beat = null;
+        // Buffers need not align with analysis windows or beats.
+        for (int i = 0; i < music.Length; i += 2048)
+            beat = detector.Push(music.AsSpan(i, Math.Min(music.Length - i, 2048)));
+        Assert.NotNull(beat);
+        Assert.InRange(beat.Value.Bpm, bpm - 1, bpm + 1);
+        Assert.InRange(beat.Value.Age, .025, .055);
+    }
+
+    [Fact]
+    public void Quiet_offbeats_do_not_double_the_tempo()
+    {
+        var detector = new BeatDetector(Rate, 2);
+        var beat = detector.Push(Drums(100, offbeats: true));
+        Assert.Equal(100, beat?.Bpm);
+    }
+
+    [Fact]
+    public void Changes_tempo_and_stops_after_silence()
+    {
+        var detector = new BeatDetector(Rate, 2);
+        Assert.Equal(90, detector.Push(Drums(90))?.Bpm);
+        Assert.Equal(180, detector.Push(Drums(180))?.Bpm);
+        Assert.Null(detector.Push(new float[2 * Rate]));
+    }
+
+    [Fact]
+    public void A_single_sound_and_a_sustained_tone_are_not_a_beat()
+    {
+        var detector = new BeatDetector(Rate, 1);
+        var tone = new float[Rate * 4];
+        for (int i = 0; i < tone.Length; i++) tone[i] = (float)Math.Sin(2 * Math.PI * 440 * i / Rate);
+        Assert.Null(detector.Push(tone));
+    }
+
+    [Theory]
+    [InlineData(90, 3)]
+    [InlineData(120, 4)]
+    [InlineData(180, 6)]
+    public void One_squeeze_per_beat_in_two_seconds(int bpm, int expected)
+    {
+        int squeezes = 0;
+        bool compressed = false;
+        for (int i = 0; i < 2000; i++)
+        {
+            double squash = new MusicBeat(60d / bpm, i / 1000d).Squash;
+            Assert.InRange(squash, 0, .2);
+            if (squash >= .1 && !compressed && i != 0) squeezes++;
+            compressed = squash >= .1;
+        }
+        Assert.Equal(expected, squeezes);
+    }
+
+    static float[] Drums(int bpm, bool offbeats = false)
+    {
+        double period = 60d * Rate / bpm;
+        int beats = (int)Math.Ceiling(6 * Rate / period);
+        var samples = new float[2 * ((int)Math.Round(beats * period) + Rate / 25)];
+        for (int n = 0; n <= beats; n++)
+        {
+            Hit(n * period, 1);
+            if (offbeats && n < beats) Hit((n + .5) * period, .23);
+        }
+        return samples;
+
+        void Hit(double start, double amplitude)
+        {
+            for (int i = 0; i < Rate / 25; i++)
+            {
+                double t = (double)i / Rate;
+                samples[2 * ((int)Math.Round(start) + i) + 1] =
+                    (float)(amplitude * Math.Sin(2 * Math.PI * 80 * t) * Math.Exp(-70 * t));
+            }
+        }
+    }
+}

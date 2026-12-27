@@ -28,6 +28,12 @@ public sealed partial class GeneralViewModel : ObservableObject
         set => host.Settings.Update(s => s with { FreeMovement = value });
     }
 
+    public bool WindowDocking
+    {
+        get => host.Settings.Current.WindowDocking;
+        set => host.Settings.Update(s => s with { WindowDocking = value });
+    }
+
     public bool HasGravity
     {
         get => host.Settings.Current.Gravity;

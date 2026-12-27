@@ -110,6 +110,9 @@ public sealed class ShellViewModelTests
     {
         var general = test.Shell.General;
         general.Roams = false;
+        Assert.True(general.WindowDocking);
+        general.WindowDocking = false;
+        Assert.False(test.Host.Settings.Current.WindowDocking);
         general.HasGravity = true;
         general.GravityStrength = 2.4499;
         Assert.True(test.Host.Settings.Current is { FreeMovement: false, Gravity: true, GravityScale: 2.4 });

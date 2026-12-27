@@ -34,6 +34,7 @@ internal sealed partial class PetWindow : Window
 
     readonly StagePet pet;
     readonly PetMenu menu;
+    readonly MusicBounce music;
     readonly Texts texts;
     readonly HWND handle;
     readonly DispatcherQueueTimer clock;
@@ -47,9 +48,10 @@ internal sealed partial class PetWindow : Window
     readonly record struct HitArea(SpriteFrame? Sprite, SpriteFrame? Previous, PixelRect Bubble, PixelSize Window,
         double Squash, double PreviousSquash);
 
-    public PetWindow(StagePet pet, PetMenu menu, Texts texts)
+    public PetWindow(StagePet pet, PetMenu menu, Texts texts, MusicBounce music)
     {
         (this.pet, this.menu, this.texts) = (pet, menu, texts);
+        this.music = music;
         InitializeComponent();
         handle = (HWND)this.Handle();
         OverlayChrome.Apply(this, takesFocus: false, OnMessage);
@@ -126,7 +128,7 @@ internal sealed partial class PetWindow : Window
         var next = RetryAfterFault;
         try
         {
-            frame = pet.Actor.Tick();
+            frame = pet.Actor.Tick(music.Current);
             Draw();
             next = frame.Next;
         }

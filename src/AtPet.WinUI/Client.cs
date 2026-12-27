@@ -28,6 +28,7 @@ internal sealed class Client : IShell
     readonly Action leaving, exit;
     readonly DispatcherUiThread ui = DispatcherUiThread.Current;
     readonly DispatcherQueueTimer clock;
+    readonly MusicBounce music = new();
     readonly PetMenu menu;
     readonly TrayIcon tray;
     readonly Dictionary<StagePet, PetWindow> pets = [];
@@ -41,7 +42,12 @@ internal sealed class Client : IShell
     {
         (this.log, this.leaving, this.exit) = (log, leaving, exit);
         host = new(paths, SetupFor(paths), new DisplayMap(), ui);
-        menu = new(host, this);
+        music.Failed += error =>
+        {
+            log.Write("Music bounce", error);
+            host.Stage.Main.Actor.Say(host.Texts["Pet_MusicUnavailable"]);
+        };
+        menu = new(host, this, music);
         tray = new(host, this, menu);
 
         foreach (var pet in host.Stage.Pets) Enter(pet);
@@ -116,6 +122,7 @@ internal sealed class Client : IShell
     {
         leaving();
         clock.Stop();
+        music.Dispose();
         host.Stage.Entered -= Enter;
         host.Stage.Left -= Leave;
         host.Stage.Changed -= ShowOrHide;
@@ -143,7 +150,7 @@ internal sealed class Client : IShell
 
     void Enter(StagePet pet)
     {
-        var window = new PetWindow(pet, menu, host.Texts);
+        var window = new PetWindow(pet, menu, host.Texts, music);
         window.FollowTheme(host.Settings, hasTitleBar: false);
         window.Faulted += error => log.Write("Pet " + pet.Actor.Pet.Id, error);
         window.Undrawable += (definition, error) =>

@@ -209,6 +209,8 @@
   <data name="General_Movement" xml:space="preserve"><value>移动</value></data>
   <data name="General_Roam" xml:space="preserve"><value>自由移动</value></data>
   <data name="General_RoamHint" xml:space="preserve"><value>桌宠会不时走动</value></data>
+  <data name="General_WindowDocking" xml:space="preserve"><value>拖拽时吸附窗口边缘</value></data>
+  <data name="General_WindowDockingHint" xml:space="preserve"><value>把桌宠拖到窗口顶部或左右两侧附近松手，桌宠就会跟着窗口移动。</value></data>
   <data name="General_Gravity" xml:space="preserve"><value>重力</value></data>
   <data name="General_GravityHint" xml:space="preserve"><value>甩动松手可以抛出桌宠，落地时会反弹。</value></data>
   <data name="General_GravityStrength" xml:space="preserve"><value>重力强度</value></data>
