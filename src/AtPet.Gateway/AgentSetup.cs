@@ -26,7 +26,8 @@ public enum SetupKind
 /// <param name="bridgeSource">atpet-bridge.exe as shipped with the app.</param>
 /// <param name="bridgeDirectory">Stable per-user folder it is copied to, so hooks survive moving the app.</param>
 public sealed class AgentSetup(string userProfile, string bridgeSource, string bridgeDirectory,
-    string? codexHome = null, string? xdgConfigHome = null, string? copilotHome = null)
+    string? codexHome = null, string? xdgConfigHome = null, string? copilotHome = null,
+    string? workBuddyConfigDir = null)
 {
     const string DefaultUrl = "http://127.0.0.1:8765";
 
@@ -37,7 +38,7 @@ public sealed class AgentSetup(string userProfile, string bridgeSource, string b
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), bridgeSource,
         BridgeDirectory(Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(credentialsDirectory))!, "bridge")),
         Environment.GetEnvironmentVariable("CODEX_HOME"), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"),
-        Environment.GetEnvironmentVariable("COPILOT_HOME"));
+        Environment.GetEnvironmentVariable("COPILOT_HOME"), Environment.GetEnvironmentVariable("WORKBUDDY_CONFIG_DIR"));
 
     /// <summary>
     /// A user name with a space puts one into every path of the profile, and then hooks would fail in some shells.
@@ -64,7 +65,7 @@ public sealed class AgentSetup(string userProfile, string bridgeSource, string b
         "claudecode" => InProfile(".claude/settings.json"),
         "openaicodex" => Path.Combine(Chosen(codexHome) ?? InProfile(".codex"), "hooks.json"),
         "githubcopilot" => Path.Combine(Chosen(copilotHome) ?? InProfile(".copilot"), "hooks", "atpet.json"),
-        "workbuddy" => InProfile(".codebuddy/settings.json"),
+        "workbuddy" => Path.Combine(Chosen(workBuddyConfigDir) ?? InProfile(".workbuddy"), "settings.json"),
         "commandcode" => InProfile(".commandcode/settings.json"),
         "qwencode" => InProfile(".qwen/settings.json"),
         "qoder" => InProfile(".qoder/settings.json"),

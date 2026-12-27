@@ -212,6 +212,11 @@ static async Task Verify(string directory)
         setup.Configure(key, api.Address.Port);
         Check(File.Exists(setup.Target(key)), "isolated setup " + key);
     }
+    Check(File.Exists(Path.Combine(directory, ".workbuddy", "settings.json")) &&
+        !File.Exists(Path.Combine(directory, ".codebuddy", "settings.json")), "WorkBuddy desktop settings");
+    var workBuddy = new AgentSetup(directory, Path.Combine(directory, "runtime"), workBuddyConfigDir: Path.Combine(directory, "custom"));
+    workBuddy.Configure("workbuddy", api.Address.Port);
+    Check(File.Exists(Path.Combine(directory, "custom", "settings.json")), "WorkBuddy custom config directory");
     File.WriteAllText(codexFile, """{"hooks":{"Stop":1}}""");
     try { setup.Configure("openaicodex", api.Address.Port); throw new Exception("invalid config was replaced"); }
     catch (InvalidDataException) { Check(File.ReadAllText(codexFile) == """{"hooks":{"Stop":1}}""", "invalid hooks preserved"); }
