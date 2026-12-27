@@ -7,7 +7,9 @@ using Windows.Win32.Graphics.Gdi;
 namespace AtPet.WinUI.Overlay;
 
 /// <summary>Rectangles ordered by row and then by column, measured from <paramref name="Origin"/>.</summary>
-internal readonly record struct HitPart(ImmutableArray<PixelRect> Outline, PixelPoint Origin);
+internal readonly record struct HitPart(ImmutableArray<PixelRect> Outline, PixelPoint Origin, HitScale Scale = default);
+
+internal readonly record struct HitScale(double X, double Y, double CenterX, double CenterY);
 
 /// <summary>
 /// Limits a window to the parts that draw something. For the mouse, everything outside belongs to
@@ -31,7 +33,7 @@ internal static unsafe class HitRegion
 
     static HRGN Create(HitPart part)
     {
-        var (outline, origin) = part;
+        var (outline, origin, scale) = part;
         var data = new byte[sizeof(RGNDATAHEADER) + outline.Length * sizeof(RECT)];
         fixed (byte* start = data)
         {
@@ -52,7 +54,15 @@ internal static unsafe class HitRegion
                 nCount = (uint)outline.Length,
                 rcBound = bounds
             };
-            return PInvoke.ExtCreateRegion(null, (uint)data.Length, (RGNDATA*)start);
+            // Match the sprite's bottom-centred render transform without retracing its pixels.
+            if (scale == default || scale.X == 1 && scale.Y == 1)
+                return PInvoke.ExtCreateRegion(null, (uint)data.Length, (RGNDATA*)start);
+            XFORM transform = new()
+            {
+                eM11 = (float)scale.X, eM22 = (float)scale.Y,
+                eDx = (float)(scale.CenterX * (1 - scale.X)), eDy = (float)(scale.CenterY * (1 - scale.Y))
+            };
+            return PInvoke.ExtCreateRegion(&transform, (uint)data.Length, (RGNDATA*)start);
         }
     }
 }

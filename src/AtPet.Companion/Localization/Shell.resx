@@ -210,7 +210,7 @@
   <data name="General_Roam" xml:space="preserve"><value>Roam freely</value></data>
   <data name="General_RoamHint" xml:space="preserve"><value>The pet goes for a walk now and then</value></data>
   <data name="General_Gravity" xml:space="preserve"><value>Gravity</value></data>
-  <data name="General_GravityHint" xml:space="preserve"><value>The pet falls down to the taskbar</value></data>
+  <data name="General_GravityHint" xml:space="preserve"><value>Drag and release to toss the pet. It bounces when it lands.</value></data>
   <data name="General_GravityStrength" xml:space="preserve"><value>Strength</value></data>
   <data name="General_GravityValue" xml:space="preserve"><value>{0:0.0}×</value></data>
   <data name="General_App" xml:space="preserve"><value>App</value></data>
