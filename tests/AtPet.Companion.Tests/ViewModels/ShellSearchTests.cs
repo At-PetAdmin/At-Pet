@@ -56,9 +56,11 @@ public sealed class ShellSearchTests
     public void Finds_settings_in_the_language_of_the_window() => Run(shell =>
     {
         Assert.Equal(ShellPage.General, shell.Search("language").Single().Page);
+        Assert.Equal(ShellPage.General, shell.Search("theme").Single().Page);
         Assert.Equal(ShellPage.Agents, shell.Search("port").First(found => found.Name == shell.Strings.Get("Gateway_Port")).Page);
         shell.General.Language = (int)AppLanguage.Chinese;
         Assert.Equal(new SearchResult("语言", "通用", ShellPage.General), shell.Search("语言").Single());
+        Assert.Equal(new SearchResult("主题", "通用", ShellPage.General), shell.Search("主题").Single());
     });
 
     [Fact]

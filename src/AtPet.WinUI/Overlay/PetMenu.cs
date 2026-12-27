@@ -31,6 +31,7 @@ internal sealed partial class PetMenu : IDisposable
         (this.host, this.shell) = (host, shell);
         handle = (HWND)anchor.Handle();
         anchor.Title = host.Texts["App_Name"];
+        anchor.FollowTheme(host.Settings, hasTitleBar: false);
         OverlayChrome.Apply(anchor, takesFocus: true);
         // Alt+F4 goes to this window while the menu is open, but it is needed again until Dispose.
         anchor.AppWindow.Closing += (_, e) => DispatcherUiThread.Current.Run(() =>

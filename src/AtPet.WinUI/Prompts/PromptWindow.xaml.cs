@@ -40,8 +40,7 @@ public sealed partial class PromptWindow : Window
 
         AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(Icon.Handle));
         AppWindow.SetPresenter(CreatePresenter());
-        // The default title bar stays light even when apps are dark.
-        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        this.FollowTheme(host.Settings);
         view.HeightWanted += Fit;
         Title = viewModel.Title;
         viewModel.PropertyChanged += OnViewModelChanged;

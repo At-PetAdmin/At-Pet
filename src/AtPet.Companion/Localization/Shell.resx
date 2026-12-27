@@ -214,6 +214,10 @@
   <data name="General_GravityStrength" xml:space="preserve"><value>Strength</value></data>
   <data name="General_GravityValue" xml:space="preserve"><value>{0:0.0}×</value></data>
   <data name="General_App" xml:space="preserve"><value>App</value></data>
+  <data name="General_Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="General_ThemeSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="General_ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="General_ThemeDark" xml:space="preserve"><value>Dark</value></data>
   <data name="General_Language" xml:space="preserve"><value>Language</value></data>
   <data name="General_Data" xml:space="preserve"><value>Settings and imported pets</value></data>
   <data name="General_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
