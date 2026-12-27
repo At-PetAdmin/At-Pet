@@ -77,7 +77,7 @@ internal sealed class ShellDialogs(ShellWindow window) : IShellDialogs
         if (open != null) return ContentDialogResult.None;
         dialog.XamlRoot = window.Content.XamlRoot;
         dialog.Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"];
-        dialog.RequestedTheme = ((FrameworkElement)window.Content).ActualTheme;
+        dialog.RequestedTheme = ((FrameworkElement)window.Content).RequestedTheme;
         dialog.Language = Strings.LanguageTag;
         dialog.CloseButtonText = Strings.Get("Dialog_Cancel");
         open = dialog;

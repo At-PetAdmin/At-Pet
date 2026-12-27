@@ -43,7 +43,8 @@ public sealed class SettingsServiceTests : IDisposable
     {
         AppSettings expected = new()
         {
-            SelectedPet = "My Pet", Language = AppLanguage.Chinese, FreeMovement = false, Gravity = true, GravityScale = 1.75,
+            SelectedPet = "My Pet", Language = AppLanguage.Chinese, Theme = AppTheme.Dark,
+            FreeMovement = false, Gravity = true, GravityScale = 1.75,
             ApiPort = 18765, RequireApiKey = false, GatewayEnabled = false, ForwardPermissions = false, ShowSubagents = true
         };
         expected = expected with
@@ -67,6 +68,18 @@ public sealed class SettingsServiceTests : IDisposable
         string json = System.IO.File.ReadAllText(File);
         Assert.Contains("\n  \"selectedPet\": \"My Pet\"", json);
         Assert.Contains("\"language\": \"Chinese\"", json);
+        Assert.Contains("\"theme\": \"Dark\"", json);
+    }
+
+    [Theory]
+    [InlineData("""{"gravity":true}""")]
+    [InlineData("""{"gravity":true,"theme":99}""")]
+    public void Old_or_undefined_theme_uses_the_system_setting(string json)
+    {
+        Write(File, json);
+        var current = Reopen();
+        Assert.Equal(AppTheme.System, current.Theme);
+        Assert.True(current.Gravity);
     }
 
     [Fact]

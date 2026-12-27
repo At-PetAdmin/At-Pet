@@ -38,7 +38,7 @@ public sealed partial class ShellWindow : Window
         SetTitleBar(Caption);
         // The search box makes the title bar 48 high, and the system's buttons should fill it.
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        this.FollowTheme(host.Settings);
         Strings.PropertyChanged += (_, _) => NameTitleBarParts();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         UseMaterial(MicaController.IsSupported(), DesktopAcrylicController.IsSupported());

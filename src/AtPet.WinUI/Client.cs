@@ -119,6 +119,7 @@ internal sealed class Client : IShell
     void Enter(StagePet pet)
     {
         var window = new PetWindow(pet, menu, host.Texts);
+        window.FollowTheme(host.Settings, hasTitleBar: false);
         window.Faulted += error => log.Write("Pet " + pet.Actor.Pet.Id, error);
         window.Undrawable += (definition, error) =>
         {

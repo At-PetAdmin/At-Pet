@@ -214,6 +214,10 @@
   <data name="General_GravityStrength" xml:space="preserve"><value>重力强度</value></data>
   <data name="General_GravityValue" xml:space="preserve"><value>{0:0.0}×</value></data>
   <data name="General_App" xml:space="preserve"><value>应用</value></data>
+  <data name="General_Theme" xml:space="preserve"><value>主题</value></data>
+  <data name="General_ThemeSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="General_ThemeLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="General_ThemeDark" xml:space="preserve"><value>深色</value></data>
   <data name="General_Language" xml:space="preserve"><value>语言</value></data>
   <data name="General_Data" xml:space="preserve"><value>设置和导入的桌宠</value></data>
   <data name="General_OpenFolder" xml:space="preserve"><value>打开文件夹</value></data>

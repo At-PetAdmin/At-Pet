@@ -28,6 +28,14 @@
       </controls:SettingsCard>
 
       <TextBlock Style="{StaticResource SectionTitleStyle}" Text="{x:Bind Strings.Get('General_App')}" />
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Theme')}">
+        <ComboBox MinWidth="160" SelectedIndex="{x:Bind ViewModel.Theme, Mode=TwoWay}"
+            AutomationProperties.Name="{x:Bind Strings.Get('General_Theme')}">
+          <ComboBoxItem Content="{x:Bind Strings.Get('General_ThemeSystem')}" />
+          <ComboBoxItem Content="{x:Bind Strings.Get('General_ThemeLight')}" />
+          <ComboBoxItem Content="{x:Bind Strings.Get('General_ThemeDark')}" />
+        </ComboBox>
+      </controls:SettingsCard>
       <controls:SettingsCard Header="{x:Bind Strings.Get('General_Language')}">
         <ComboBox MinWidth="160" ItemsSource="{x:Bind ViewModel.Languages, Mode=OneTime}" SelectedIndex="{x:Bind ViewModel.Language, Mode=TwoWay}"
             AutomationProperties.Name="{x:Bind Strings.Get('General_Language')}" />

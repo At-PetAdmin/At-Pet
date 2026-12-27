@@ -5,6 +5,7 @@ using AtPet.Core.Pets;
 namespace AtPet.Core.Settings;
 
 public enum AppLanguage { English, Chinese }
+public enum AppTheme { System, Light, Dark }
 
 /// <summary>Everything the user can change. Immutable: edit with <see cref="SettingsService.Update"/>.</summary>
 public sealed record AppSettings
@@ -14,6 +15,7 @@ public sealed record AppSettings
     public int Version { get; init; } = 1;
     public string SelectedPet { get; init; } = PetLibrary.DefaultPet;
     public AppLanguage Language { get; init; } = SystemLanguage;
+    public AppTheme Theme { get; init; } = AppTheme.System;
 
     public bool FreeMovement { get; init; } = true;
     public bool Gravity { get; init; }
@@ -50,6 +52,7 @@ public sealed record AppSettings
         Version = 1,
         SelectedPet = PetLibrary.IsSafeName(SelectedPet) ? SelectedPet : PetLibrary.DefaultPet,
         Language = Enum.IsDefined(Language) ? Language : SystemLanguage,
+        Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
         GravityScale = ClampGravity(GravityScale),
         SizePercent = Map<int>.Of(SizePercent, (pet, _) => PetLibrary.IsSafeName(pet), size => Math.Clamp(size, 50, 200)),
         ClipFps = Map<int>.Of(ClipFps, (clip, _) => clip.Length > 0, fps => Math.Clamp(fps, 1, 30)),

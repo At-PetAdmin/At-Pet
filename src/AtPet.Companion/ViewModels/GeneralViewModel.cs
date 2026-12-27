@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtPet.Companion.ViewModels;
 
-/// <summary>How pets move, the language, and where things are.</summary>
+/// <summary>How pets move, language, appearance and where things are.</summary>
 public sealed partial class GeneralViewModel : ObservableObject
 {
     readonly CompanionHost host;
@@ -35,6 +35,16 @@ public sealed partial class GeneralViewModel : ObservableObject
     }
 
     public string GravityStrengthText => Strings.Format("General_GravityValue", GravityStrength);
+
+    /// <summary>Index in the theme picker, in the order of <see cref="AppTheme"/>.</summary>
+    public int Theme
+    {
+        get => (int)host.Settings.Current.Theme;
+        set
+        {
+            if (Enum.IsDefined((AppTheme)value)) host.Settings.Update(s => s with { Theme = (AppTheme)value });
+        }
+    }
 
     /// <summary>Each in its own language, so that a wrong choice can be undone. In the order of <see cref="AppLanguage"/>.</summary>
     public IReadOnlyList<string> Languages { get; } = ["English", "简体中文"];

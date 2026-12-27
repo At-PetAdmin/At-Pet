@@ -123,6 +123,23 @@ public sealed class ShellViewModelTests
     });
 
     [Fact]
+    public void Theme_follows_the_picker_and_survives_relocalization() => Run((_, test) =>
+    {
+        var general = test.Shell.General;
+        Assert.Equal((int)AppTheme.System, general.Theme);
+        general.Theme = 2;
+        general.Language = (int)AppLanguage.Chinese;
+        general.Theme = -1;
+        Assert.Equal(AppTheme.Dark, test.Host.Settings.Current.Theme);
+        Assert.Equal(2, general.Theme);
+        general.Theme = 1;
+        Assert.Equal(AppTheme.Light, test.Host.Settings.Current.Theme);
+        general.Theme = 0;
+        Assert.Equal(AppTheme.System, test.Host.Settings.Current.Theme);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public void General_settings_follow_the_menu_of_the_pet() => Run((_, test) =>
     {
         int refreshed = 0;
