@@ -16,8 +16,9 @@ Written in C# 15 on .NET 11, with WinUI 3. Community: [QQ group](https://qm.qq.c
 
 ## Features
 
-- **Pets on your desktop.** Drag them anywhere, poke them, let them roam or fall to the taskbar. Clicks beside the
-  pet go to the window behind it. Right-click a pet or the tray icon for everything else.
+- **Pets on your desktop.** Drag them anywhere, poke them or let them roam. Turn on **Gravity** in **General** to toss
+  a pet and watch it bounce. Hold it still before releasing to drop it straight down. Clicks beside the pet go to
+  the window behind it. Right-click a pet or the tray icon for everything else.
 - **Pet library.** Five pets are included. Preview every animation, set size and speed, and import
   [your own](docs/pets.md) from a `pet.json` with a sprite sheet. Pets can have their own lines.
 - **20 known Agents**, among them Claude Code, Codex, Copilot, OpenCode and Qwen Code. Nine connect with one click.

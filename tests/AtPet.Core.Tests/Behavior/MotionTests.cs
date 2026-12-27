@@ -19,6 +19,51 @@ public sealed class MotionTests
     }
 
     [Fact]
+    public void A_throw_is_capped_as_a_vector_and_reflects_off_the_ceiling_and_wall()
+    {
+        Motion motion = new() { X = 4, Y = 4 };
+        motion.Throw(default, new(-300, -400), .05, 2);
+        Assert.Equal((-2250, -3000), (motion.VelocityX, motion.VelocityY));
+        motion.Advance(.016, 800, 600, 0, Motion.Gravity * 2, 4, 8, 2);
+        Assert.InRange(motion.VelocityX, 1200, 1350);
+        Assert.InRange(motion.VelocityY, 1750, 1900);
+        Assert.True(motion.X > 0 && motion.Y > 0);
+    }
+
+    [Theory]
+    [InlineData(.1, 30)]
+    [InlineData(1, 60)]
+    [InlineData(3, 144)]
+    [InlineData(3, 4)]
+    public void Impacts_lose_energy_and_come_to_rest(double strength, int hz)
+    {
+        Motion motion = new();
+        motion.Throw(default, new(100, 45), .05, 1);
+        bool bounced = false;
+        for (int i = 0; i < 30 * hz; i++)
+        {
+            motion.Advance(1d / hz, 900, 740, 0, Motion.Gravity * strength, 4, 8);
+            Assert.InRange(motion.X, 0, 900);
+            Assert.InRange(motion.Y, 0, 740);
+            Assert.InRange(motion.VelocityY, -740, 1125);
+            Assert.InRange(motion.Squash, 0, .3);
+            if (motion.VelocityY < 0) bounced = true;
+        }
+        Assert.True(bounced);
+        Assert.False(motion.IsMoving(740));
+        Assert.Equal(740, motion.Y);
+    }
+
+    [Fact]
+    public void Short_or_slow_gestures_do_not_throw()
+    {
+        Motion motion = new();
+        motion.Throw(default, new(100, -100), .005, 1);
+        motion.Throw(default, new(7, 0), .08, 1);
+        Assert.False(motion.IsMoving(0));
+    }
+
+    [Fact]
     public void Fractions_of_a_frame_are_kept()
     {
         Motion motion = new() { X = 3 };

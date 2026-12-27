@@ -11,6 +11,8 @@ public readonly record struct PetFrame(PixelRect Bounds, int SpeechHeight, Anima
     bool Mirrored, string? Speech, TimeSpan Next)
 {
     public int SheetIndex => Clip.Frames[ClipFrame];
+    /// <summary>Fraction of sprite height compressed at the feet just after landing.</summary>
+    public double Squash { get; init; }
 }
 
 /// <summary>
@@ -22,12 +24,13 @@ public sealed class PetActor : IDisposable
 {
     // Device-independent pixels.
     const double SpeechStrip = 56, MinWidth = 120, MinSprite = 80, MaxSprite = 480;
-    const double WalkSpeed = 56, Gravity = 1150, DragThreshold = 5;
+    const double WalkSpeed = 56, DragThreshold = 5;
     const double RecallMarginX = 48, RecallMarginY = 24, SlotSize = 200;
 
     // Seconds.
     const double SpeechTime = 5, ReactionTime = 1.6, SettleTime = 8;
     const double MovingTick = .016, RestingTick = .125, MinTick = .01;
+    const double ThrowWindow = .09;
 
     const int MaxSpeech = 180;
 
@@ -51,6 +54,7 @@ public sealed class PetActor : IDisposable
     double lastTick, nextWalk = SettleTime, walkUntil, reactionUntil, speechUntil, nextIdleQuote;
 
     PixelPoint? press;
+    readonly List<(double Time, PixelPoint Pointer)> samples = [];
     /// <summary>Pointer position inside the window in device-independent pixels, valid on every monitor.</summary>
     (double X, double Y) grab;
     bool isDragging;
@@ -94,7 +98,8 @@ public sealed class PetActor : IDisposable
         }
     }
 
-    public PetFrame Frame => new(Bounds, Math.Min(ToPixels(SpeechStrip), size.Height), clip, motion.Frame, isMirrored, speech, Wait());
+    public PetFrame Frame => new(Bounds, Math.Min(ToPixels(SpeechStrip), size.Height), clip, motion.Frame, isMirrored, speech, Wait())
+        { Squash = motion.Squash };
 
     /// <summary>Raised when something changed that must be drawn before the next scheduled tick.</summary>
     public event Action? Invalidated;
@@ -122,7 +127,11 @@ public sealed class PetActor : IDisposable
             nextIdleQuote = NextIdleQuote(now);
         }
 
-        bool canWalk = isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil && motion.VelocityY == 0;
+        double scale = display.Scale;
+        double maxX = Math.Max(0, display.WorkArea.Width - size.Width), maxY = Math.Max(0, display.WorkArea.Height - size.Height);
+        double gravity = settings.Current.Gravity ? Motion.Gravity * scale * AppSettings.ClampGravity(settings.Current.GravityScale) : 0;
+        bool canWalk = isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil &&
+            (gravity == 0 || !motion.IsMoving(maxY));
         if (canWalk && now >= nextWalk)
         {
             walkUntil = now + random.Next(3, 7);
@@ -135,18 +144,11 @@ public sealed class PetActor : IDisposable
         isMirrored = isLeft && walk?.Name == "walk";
 
         var next = walk ?? Pet.Find(Action(now)) ?? Pet.DefaultClip;
-        if (next != clip)
-        {
-            Play(next);
-            // The time since the last tick belongs to the clip that just ended.
-            elapsed = 0;
-        }
-
-        double scale = display.Scale;
-        double maxX = Math.Max(0, display.WorkArea.Width - size.Width), maxY = Math.Max(0, display.WorkArea.Height - size.Height);
-        double gravity = settings.Current.Gravity ? Gravity * scale * AppSettings.ClampGravity(settings.Current.GravityScale) : 0;
-        motion.Advance(elapsed, maxX, maxY, walk != null ? WalkSpeed * scale : 0, gravity, clip.Frames.Length, Fps);
-        isMoving = walk != null || gravity > 0 && motion.Y < maxY;
+        // Changing the clip restarts the animation clock, but must not skip a step of a throw.
+        double speed = walk == clip ? WalkSpeed * scale : 0;
+        motion.Advance(elapsed, maxX, maxY, speed, gravity, clip.Frames.Length, Fps, scale);
+        if (next != clip) Play(next);
+        isMoving = walk != null || gravity > 0 && motion.IsMoving(maxY);
         return Frame;
     }
 
@@ -237,6 +239,8 @@ public sealed class PetActor : IDisposable
     {
         var bounds = Bounds;
         press = pointer;
+        samples.Clear();
+        samples.Add((Now, pointer));
         grab = ((pointer.X - bounds.X) / display.Scale, (pointer.Y - bounds.Y) / display.Scale);
         isDragging = false;
         walkUntil = 0;
@@ -247,6 +251,8 @@ public sealed class PetActor : IDisposable
         if (press is not { } origin) return;
         if (!isDragging && Math.Abs(pointer.X - origin.X) + Math.Abs(pointer.Y - origin.Y) < DragThreshold * display.Scale) return;
         isDragging = true;
+        if (samples.Count == 64) samples.RemoveAt(0);
+        samples.Add((Now, pointer));
         home = null;
         var target = displays.Nearest(pointer);
         if (target != display) Fit(target);
@@ -254,14 +260,27 @@ public sealed class PetActor : IDisposable
         Invalidated?.Invoke();
     }
 
+    void Throw(PixelPoint? release, double now)
+    {
+        // A pause before release is a drop, even after a fast drag.
+        if (now - samples[^1].Time >= ThrowWindow) return;
+        int first = samples.Count - 1;
+        while (first > 0 && now - samples[first].Time < ThrowWindow && now - samples[first - 1].Time <= 2 * ThrowWindow)
+            first--;
+        var (time, pointer) = samples[first];
+        motion.Throw(pointer, release ?? samples[^1].Pointer, now - time, display.Scale);
+    }
+
     /// <returns>True when this was a click rather than a drag; the caller decides what a click does.</returns>
-    public bool EndPress(bool cancelled = false)
+    public bool EndPress(bool cancelled = false, PixelPoint? release = null)
     {
         if (press == null) return false;
         bool isClick = !isDragging && !cancelled;
+        lastTick = Now;
+        if (isDragging && !cancelled && settings.Current.Gravity) Throw(release, lastTick);
+        samples.Clear();
         press = null;
         isDragging = false;
-        lastTick = Now;
         StandStill();
         Refresh();
         return isClick;
@@ -272,6 +291,7 @@ public sealed class PetActor : IDisposable
 
     void OnSettingsChanged(AppSettings changed)
     {
+        if (!changed.Gravity) motion.Stop();
         int percent = changed.SizeOf(Pet.Id);
         if (percent != sizePercent)
         {
@@ -383,7 +403,8 @@ public sealed class PetActor : IDisposable
     {
         var area = display.WorkArea;
         var corner = area.Clamp(point, size);
-        (motion.X, motion.Y, motion.VelocityY) = (corner.X - area.X, corner.Y - area.Y, 0);
+        motion.Stop();
+        (motion.X, motion.Y) = (corner.X - area.X, corner.Y - area.Y);
     }
 
     /// <summary>Rounds up, except for the noise of the multiplication.</summary>

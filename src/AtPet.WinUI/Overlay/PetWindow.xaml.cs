@@ -44,7 +44,8 @@ internal sealed partial class PetWindow : Window
     SpriteFrame? sprite, previousSprite;
     HitArea hitArea;
 
-    readonly record struct HitArea(SpriteFrame? Sprite, SpriteFrame? Previous, PixelRect Bubble, PixelSize Window);
+    readonly record struct HitArea(SpriteFrame? Sprite, SpriteFrame? Previous, PixelRect Bubble, PixelSize Window,
+        double Squash, double PreviousSquash);
 
     public PetWindow(StagePet pet, PetMenu menu, Texts texts)
     {
@@ -182,6 +183,8 @@ internal sealed partial class PetWindow : Window
         if (Title != definition.Name) AutomationProperties.SetName(Sprite, Title = definition.Name);
 
         var before = sprite;
+        Landing.ScaleX = 1 + .6 * frame.Squash;
+        Landing.ScaleY = 1 - frame.Squash;
         Sprite.Show(definition, frame.SheetIndex, frame.Mirrored);
         if (sprite == before) previousSprite = sprite;
         LimitToVisibleParts();
@@ -225,14 +228,15 @@ internal sealed partial class PetWindow : Window
     {
         double scale = this.Scale();
         var window = new PixelSize(frame.Bounds.Width, frame.Bounds.Height);
-        var area = new HitArea(sprite, previousSprite, BubbleBounds(scale), window);
+        var area = new HitArea(sprite, previousSprite, BubbleBounds(scale), window, frame.Squash, hitArea.Squash);
         if (area == hitArea) return;
         hitArea = area;
         int tolerance = (int)Math.Round(GrabTolerance * scale);
-        HitRegion.Apply(handle, Part(sprite), Part(previousSprite), new([area.Bubble], default));
+        HitRegion.Apply(handle, Part(sprite, area.Squash), Part(previousSprite, area.PreviousSquash), new([area.Bubble], default));
 
-        HitPart Part(SpriteFrame? shown) => shown == null ? default
-            : new(shown.Outline(tolerance), new((window.Width - shown.Size.Width) / 2, window.Height - shown.Size.Height));
+        HitPart Part(SpriteFrame? shown, double squash) => shown == null ? default
+            : new(shown.Outline(tolerance), new((window.Width - shown.Size.Width) / 2, window.Height - shown.Size.Height),
+                new(1 + .6 * squash, 1 - squash, window.Width / 2d, window.Height));
     }
 
     PixelRect BubbleBounds(double scale)
@@ -275,7 +279,7 @@ internal sealed partial class PetWindow : Window
     {
         pressedBy = null;
         Root.ReleasePointerCapture(e.Pointer);
-        if (pet.Actor.EndPress()) pet.Actor.Poke(texts["Pet_PokeFallback"]);
+        if (pet.Actor.EndPress(release: Locate(e))) pet.Actor.Poke(texts["Pet_PokeFallback"]);
     }
 
     void CancelPress()

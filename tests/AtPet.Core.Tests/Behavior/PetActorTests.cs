@@ -374,9 +374,17 @@ public sealed class PetActorTests : IAsyncDisposable
 
         settings.Update(current => current with { Gravity = true });
         Assert.Equal(TimeSpan.FromMilliseconds(16), actor.Frame.Next);
-        Run(actor, .5, frame => Assert.Equal(16, frame.Next.TotalMilliseconds));
-        Assert.Equal(1150 * .5 * .5 / 2, actor.Frame.Bounds.Y - top, 1.0);
-        Run(actor, 2);
+        Run(actor, .32, frame => Assert.Equal(16, frame.Next.TotalMilliseconds));
+        Assert.Equal(130, actor.Frame.Bounds.Y - top);
+        bool landed = false, rebounded = false;
+        Run(actor, 3, frame =>
+        {
+            Assert.True(Full.WorkArea.Contains(frame.Bounds));
+            if (frame.Squash > .2) landed = true;
+            if (landed && frame.Bounds.Bottom < Full.WorkArea.Bottom - 50) rebounded = true;
+        });
+        Assert.True(rebounded);
+        Assert.Equal(0, actor.Frame.Squash);
         Assert.Equal(1040, actor.Frame.Bounds.Bottom);
         Assert.True(actor.Frame.Next > TimeSpan.FromMilliseconds(16));
     }
@@ -394,7 +402,65 @@ public sealed class PetActorTests : IAsyncDisposable
         int top = actor.Frame.Bounds.Y;
         time.Advance(TimeSpan.FromMilliseconds(200));
         double factor = display * (double.IsNaN(scale) ? 1 : scale);
-        Assert.Equal(top + (int)Math.Round(1150 * factor * .04 / 2), actor.Tick().Bounds.Y);
+        Assert.Equal(top + (int)Math.Round(.65 * factor * 12.5 * 12.5 / 2), actor.Tick().Bounds.Y);
+    }
+
+    [Fact]
+    public void The_last_part_of_a_drag_sets_the_throw_and_disabling_gravity_cancels_it()
+    {
+        settings.Update(s => s with { Gravity = true, FreeMovement = false });
+        var actor = Create();
+        actor.BeginPress(Center(actor));
+        actor.DragTo(new(700, 500));
+        time.Advance(TimeSpan.FromSeconds(1));
+        actor.DragTo(new(800, 500));
+        time.Advance(TimeSpan.FromMilliseconds(80));
+        actor.DragTo(new(840, 460));
+        Assert.False(actor.EndPress(release: new(848, 452)));
+        var start = Center(actor);
+        Run(actor, .08);
+        Assert.InRange(Center(actor).X - start.X, 42, 45);
+        Assert.InRange(Center(actor).Y - start.Y, -41, -39);
+        settings.Update(s => s with { Gravity = false });
+        var stopped = actor.Frame.Bounds;
+        Run(actor, 1, frame => Assert.Equal(stopped, frame.Bounds));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 120)]
+    public void Cancelling_or_holding_a_drag_drops_without_throwing(bool cancelled, int pause)
+    {
+        settings.Update(s => s with { Gravity = true });
+        var actor = Create();
+        actor.BeginPress(Center(actor));
+        time.Advance(TimeSpan.FromMilliseconds(45));
+        actor.DragTo(new(700, 500));
+        time.Advance(TimeSpan.FromMilliseconds(pause));
+        Assert.False(actor.EndPress(cancelled));
+        Run(actor, .16);
+        Assert.Equal(new PixelPoint(700, 532), Center(actor));
+    }
+
+    [Fact]
+    public void A_horizontal_throw_along_the_floor_keeps_ticking_until_it_stops()
+    {
+        settings.Update(s => s with { Gravity = true });
+        var actor = Create();
+        actor.Arrange(0);
+        var p = Center(actor);
+        actor.BeginPress(p);
+        time.Advance(TimeSpan.FromMilliseconds(80));
+        actor.DragTo(new(p.X + 80, p.Y));
+        actor.EndPress();
+        Assert.Equal(16, actor.Frame.Next.TotalMilliseconds);
+        Run(actor, .1);
+        Assert.True(Center(actor).X > p.X + 160);
+        Run(actor, 2);
+        var rest = actor.Frame.Bounds;
+        Assert.Equal(Full.WorkArea.Bottom, rest.Bottom);
+        Assert.True(actor.Frame.Next.TotalMilliseconds > 16);
+        Run(actor, 1, f => Assert.Equal(rest, f.Bounds));
     }
 
     // ---- Roaming
