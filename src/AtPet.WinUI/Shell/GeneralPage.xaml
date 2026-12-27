@@ -46,6 +46,13 @@
       <controls:SettingsCard Header="{x:Bind Strings.Get('App_Name')}" Description="{x:Bind ViewModel.VersionText}">
         <HyperlinkButton Margin="0,0,-12,0" NavigateUri="https://github.com/At-PetAdmin/At-Pet" Content="{x:Bind Strings.Get('General_Project')}" />
       </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_Updates')}" Description="{x:Bind Updates.Status}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <HyperlinkButton NavigateUri="{x:Bind Updates.Notes}" Content="{x:Bind Strings.Get('General_ReleaseNotes')}" />
+          <Button Command="{x:Bind Updates.RunCommand}" Content="{x:Bind Updates.Button}" Visibility="{x:Bind Updates.IsReady}" />
+          <Button Command="{x:Bind Updates.RunCancelCommand}" Content="{x:Bind Strings.Get('Dialog_Cancel')}" Visibility="{x:Bind Updates.IsBusy}" />
+        </StackPanel>
+      </controls:SettingsCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

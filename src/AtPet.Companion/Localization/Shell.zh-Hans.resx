@@ -223,6 +223,21 @@
   <data name="General_OpenFolder" xml:space="preserve"><value>打开文件夹</value></data>
   <data name="General_Version" xml:space="preserve"><value>版本 {0}，MIT 许可证</value></data>
   <data name="General_Project" xml:space="preserve"><value>GitHub 项目主页</value></data>
+  <data name="General_Updates" xml:space="preserve"><value>更新</value></data>
+  <data name="General_CheckUpdates" xml:space="preserve"><value>检查更新</value></data>
+  <data name="General_DownloadUpdate" xml:space="preserve"><value>下载更新</value></data>
+  <data name="General_UpdateHint" xml:space="preserve"><value>检查 GitHub 上是否有新的正式版。</value></data>
+  <data name="General_Checking" xml:space="preserve"><value>正在检查更新…</value></data>
+  <data name="General_UpToDate" xml:space="preserve"><value>当前版本 {2} 已是最新版本。</value></data>
+  <data name="General_UpdateAvailable" xml:space="preserve"><value>发现新版本 {0}，当前版本为 {2}。</value></data>
+  <data name="General_Downloading" xml:space="preserve"><value>正在下载 {0}… {1}%</value></data>
+  <data name="General_InstallVersion" xml:space="preserve"><value>安装 At-Pet {0}？</value></data>
+  <data name="General_KeepSettings" xml:space="preserve"><value>At-Pet 将退出并打开安装向导。请先处理待确认的请求。升级会保留桌宠、设置和 Agent 连接。</value></data>
+  <data name="General_ExitInstall" xml:space="preserve"><value>退出并安装</value></data>
+  <data name="General_CheckFailed" xml:space="preserve"><value>检查更新失败，请重试或查看发布说明。</value></data>
+  <data name="General_UpdateFailed" xml:space="preserve"><value>下载、校验或启动安装包失败，请重新检查或查看发布说明。</value></data>
+  <data name="General_UpdateSaveError" xml:space="preserve"><value>设置未能保存，请先解决保存问题再更新。</value></data>
+  <data name="General_ReleaseNotes" xml:space="preserve"><value>发布说明</value></data>
   <data name="Prompt_PermissionTitle" xml:space="preserve"><value>权限请求</value></data>
   <data name="Prompt_QuestionTitle" xml:space="preserve"><value>提问</value></data>
   <data name="Prompt_WantsTool" xml:space="preserve"><value>{0} 请求使用 {1}</value></data>

@@ -39,7 +39,11 @@ Choose `At-Pet-windows-amd64-Setup.exe` for Intel or AMD, or `At-Pet-windows-arm
 Double-click it to install for your account. Choose a writable folder or keep `%LOCALAPPDATA%\Programs\At-Pet`.
 Open At-Pet from Start and [connect your Agents](docs/integrations.md).
 
-To update, quit At-Pet from the tray and run the newer installer. It reuses your installation folder and keeps your
+In **General → Updates**, choose **Check for updates** to look for a stable release on GitHub. Select **Download**
+to get the installer for this PC. After At-Pet checks the size and SHA-256, choose **Exit and install** to open
+the setup wizard. Use **Release notes** for details or a manual download.
+
+To update manually, quit At-Pet from the tray and run the newer installer. It reuses your installation folder and keeps your
 settings and pets. Run the same installer again to repair missing files. Setup leaves old portable folders alone.
 For older releases that only offer ZIPs, follow the instructions in their release notes.
 

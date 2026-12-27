@@ -223,6 +223,21 @@
   <data name="General_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
   <data name="General_Version" xml:space="preserve"><value>Version {0}, MIT License</value></data>
   <data name="General_Project" xml:space="preserve"><value>Project on GitHub</value></data>
+  <data name="General_Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="General_CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="General_DownloadUpdate" xml:space="preserve"><value>Download</value></data>
+  <data name="General_UpdateHint" xml:space="preserve"><value>Check GitHub for a new stable version.</value></data>
+  <data name="General_Checking" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="General_UpToDate" xml:space="preserve"><value>At-Pet {2} is up to date.</value></data>
+  <data name="General_UpdateAvailable" xml:space="preserve"><value>At-Pet {0} is available. You have {2}.</value></data>
+  <data name="General_Downloading" xml:space="preserve"><value>Downloading {0}… {1}%</value></data>
+  <data name="General_InstallVersion" xml:space="preserve"><value>Install At-Pet {0}?</value></data>
+  <data name="General_KeepSettings" xml:space="preserve"><value>At-Pet will exit and open the installer. Finish any pending requests first. The installer keeps your pets, settings and Agent connections.</value></data>
+  <data name="General_ExitInstall" xml:space="preserve"><value>Exit and install</value></data>
+  <data name="General_CheckFailed" xml:space="preserve"><value>Could not check for updates. Try again or open the release notes.</value></data>
+  <data name="General_UpdateFailed" xml:space="preserve"><value>Could not download, verify or open the installer. Check again or use the release notes.</value></data>
+  <data name="General_UpdateSaveError" xml:space="preserve"><value>Settings could not be saved. Resolve the save error before updating.</value></data>
+  <data name="General_ReleaseNotes" xml:space="preserve"><value>Release notes</value></data>
   <data name="Prompt_PermissionTitle" xml:space="preserve"><value>Permission request</value></data>
   <data name="Prompt_QuestionTitle" xml:space="preserve"><value>Question</value></data>
   <data name="Prompt_WantsTool" xml:space="preserve"><value>{0} wants to use {1}</value></data>

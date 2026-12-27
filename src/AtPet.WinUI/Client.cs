@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AtPet.Companion;
 using AtPet.Companion.Stage;
 using AtPet.Core;
@@ -21,6 +22,8 @@ internal sealed class Client : IShell
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
     readonly CompanionHost host;
+    const string InstallerMutex = @"Local\Ni-ShuWu.At-Pet.Running";
+    Mutex installerGuard = new(false, InstallerMutex);
     readonly CrashLog log;
     readonly Action leaving, exit;
     readonly DispatcherUiThread ui = DispatcherUiThread.Current;
@@ -63,8 +66,30 @@ internal sealed class Client : IShell
     public void Open(ShellPage page)
     {
         if (stopping != null) return;
-        shell ??= new(host);
+        if (shell == null)
+        {
+            shell = new(host);
+            shell.ViewModel.General.Updates.Install += Install;
+        }
         shell.Open(page);
+    }
+
+    void Install(string path)
+    {
+        if (stopping != null) throw new InvalidOperationException();
+        // Setup checks this mutex on startup. Keep the app running if Windows refuses the launch.
+        installerGuard.Dispose();
+        try
+        {
+            using var setup = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })
+                ?? throw new InvalidOperationException();
+        }
+        catch
+        {
+            installerGuard = new(false, InstallerMutex);
+            throw;
+        }
+        Quit();
     }
 
     public async void Quit()

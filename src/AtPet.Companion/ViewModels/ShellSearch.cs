@@ -48,6 +48,7 @@ internal static class ShellSearch
         foreach (var agent in shell.Agents.All) yield return new(agent.Name, agents, ShellPage.Agents);
         foreach (string key in GatewaySettings) yield return new(strings.Get(key), agents, ShellPage.Agents);
         foreach (string key in GeneralSettings) yield return new(strings.Get(key), general, ShellPage.General);
+        yield return new(strings.Get("General_Updates"), general, ShellPage.General);
     }
 
     /// <summary>0 for the start of the name, 1 for the start of a later word, 2 for anywhere else.</summary>
