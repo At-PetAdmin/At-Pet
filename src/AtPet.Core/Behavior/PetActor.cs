@@ -11,7 +11,7 @@ public readonly record struct PetFrame(PixelRect Bounds, int SpeechHeight, Anima
     bool Mirrored, string? Speech, TimeSpan Next)
 {
     public int SheetIndex => Clip.Frames[ClipFrame];
-    /// <summary>Fraction of sprite height compressed at the feet just after landing.</summary>
+    /// <summary>Fraction of sprite height compressed at the feet when landing or moving to music.</summary>
     public double Squash { get; init; }
 }
 
@@ -114,7 +114,7 @@ public sealed class PetActor : IDisposable
     PixelRect Bounds => new(display.WorkArea.X + (int)Math.Round(motion.X), display.WorkArea.Y + (int)Math.Round(motion.Y),
         size.Width, size.Height);
 
-    public PetFrame Tick()
+    public PetFrame Tick(MusicBeat? music = null)
     {
         double now = Now, elapsed = now - lastTick;
         lastTick = now;
@@ -134,7 +134,7 @@ public sealed class PetActor : IDisposable
         double scale = display.Scale;
         double maxX = Math.Max(0, display.WorkArea.Width - size.Width), maxY = Math.Max(0, display.WorkArea.Height - size.Height);
         double gravity = dock == null && settings.Current.Gravity ? Motion.Gravity * scale * AppSettings.ClampGravity(settings.Current.GravityScale) : 0;
-        bool canWalk = dock == null && isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil &&
+        bool canWalk = music == null && dock == null && isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil &&
             (gravity == 0 || !motion.IsMoving(maxY));
         if (canWalk && now >= nextWalk)
         {
@@ -153,6 +153,9 @@ public sealed class PetActor : IDisposable
         motion.Advance(elapsed, maxX, maxY, speed, gravity, clip.Frames.Length, Fps, scale);
         if (next != clip) Play(next);
         isMoving = walk != null || gravity > 0 && motion.IsMoving(maxY);
+        // Keep the beat out of Motion: it must never impart velocity or trigger a landing.
+        if (music is { } beat && !IsSleeping && !isMoving && preview == null)
+            return Frame with { Squash = beat.Squash, Next = TimeSpan.FromSeconds(MovingTick) };
         return Frame;
     }
 
@@ -285,7 +288,7 @@ public sealed class PetActor : IDisposable
         lastTick = Now;
         if (isDragging && !cancelled)
         {
-            if (displays is IWindowMap windows)
+            if (settings.Current.WindowDocking && displays is IWindowMap windows)
                 dock = WindowDock.Find(windows, Bounds, SpriteSize(), ToPixels(20));
             if (dock == null && settings.Current.Gravity) Throw(release, lastTick);
         }
@@ -302,6 +305,11 @@ public sealed class PetActor : IDisposable
 
     void OnSettingsChanged(AppSettings changed)
     {
+        if (!changed.WindowDocking && dock != null)
+        {
+            dock = null;
+            StandStill();
+        }
         if (!changed.Gravity) motion.Stop();
         int percent = changed.SizeOf(Pet.Id);
         if (percent != sizePercent)

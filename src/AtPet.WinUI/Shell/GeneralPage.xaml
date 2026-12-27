@@ -15,6 +15,10 @@
         <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ViewModel.Roams, Mode=TwoWay}"
             AutomationProperties.Name="{x:Bind Strings.Get('General_Roam')}" />
       </controls:SettingsCard>
+      <controls:SettingsCard Header="{x:Bind Strings.Get('General_WindowDocking')}" Description="{x:Bind Strings.Get('General_WindowDockingHint')}">
+        <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ViewModel.WindowDocking, Mode=TwoWay}"
+            AutomationProperties.Name="{x:Bind Strings.Get('General_WindowDocking')}" />
+      </controls:SettingsCard>
       <controls:SettingsCard Header="{x:Bind Strings.Get('General_Gravity')}" Description="{x:Bind Strings.Get('General_GravityHint')}">
         <ToggleSwitch Style="{StaticResource PlainSwitchStyle}" IsOn="{x:Bind ViewModel.HasGravity, Mode=TwoWay}"
             AutomationProperties.Name="{x:Bind Strings.Get('General_Gravity')}" />

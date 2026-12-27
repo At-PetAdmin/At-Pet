@@ -209,6 +209,8 @@
   <data name="General_Movement" xml:space="preserve"><value>Movement</value></data>
   <data name="General_Roam" xml:space="preserve"><value>Roam freely</value></data>
   <data name="General_RoamHint" xml:space="preserve"><value>The pet goes for a walk now and then</value></data>
+  <data name="General_WindowDocking" xml:space="preserve"><value>Snap to window edges</value></data>
+  <data name="General_WindowDockingHint" xml:space="preserve"><value>Drop a pet near the top or either side of a window to make it move with the window.</value></data>
   <data name="General_Gravity" xml:space="preserve"><value>Gravity</value></data>
   <data name="General_GravityHint" xml:space="preserve"><value>Drag and release to toss the pet. It bounces when it lands.</value></data>
   <data name="General_GravityStrength" xml:space="preserve"><value>Strength</value></data>

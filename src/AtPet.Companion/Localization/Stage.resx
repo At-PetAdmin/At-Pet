@@ -12,6 +12,8 @@
   <data name="Menu_DismissAll" xml:space="preserve"><value>Dismiss the others</value></data>
   <data name="Menu_Roam" xml:space="preserve"><value>Roam freely</value></data>
   <data name="Menu_Gravity" xml:space="preserve"><value>Gravity</value></data>
+  <data name="Menu_MusicBounce" xml:space="preserve"><value>Bounce to music</value></data>
+  <data name="Pet_MusicUnavailable" xml:space="preserve"><value>Can't hear system audio. Check your output device and try again.</value></data>
   <data name="Menu_Sleep" xml:space="preserve"><value>Sleep</value></data>
   <data name="Menu_Wake" xml:space="preserve"><value>Wake up</value></data>
   <data name="Menu_Hide" xml:space="preserve"><value>Hide pets</value></data>

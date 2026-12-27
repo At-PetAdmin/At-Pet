@@ -18,10 +18,53 @@ public sealed class PetActorTests : IAsyncDisposable
 
     public PetActorTests() => settings = new(profile.Paths, time);
 
+    [Fact]
+    public void Music_compresses_at_the_feet_without_walking_or_jumping()
+    {
+        settings.Update(s => s with { FreeMovement = true, Gravity = true });
+        using var actor = Create();
+        Run(actor, 2);
+        var placed = actor.Frame.Bounds;
+        for (int i = 0; i < 700; i++)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(16));
+            var beat = new MusicBeat(.4, i * .016);
+            var frame = actor.Tick(beat);
+            Assert.Equal(placed, frame.Bounds);
+            Assert.Equal(beat.Squash, frame.Squash);
+            Assert.Equal(TimeSpan.FromMilliseconds(16), frame.Next);
+        }
+        Assert.Equal(0, actor.Tick().Squash);
+        actor.ToggleSleep();
+        Assert.Equal(0, actor.Tick(new(.5, 0)).Squash);
+        actor.ToggleSleep();
+        actor.BeginPress(Center(actor));
+        Assert.Equal(0, actor.Tick(new(.5, 0)).Squash);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await settings.DisposeAsync();
         profile.Dispose();
+    }
+
+    [Fact]
+    public void Disabling_window_docking_releases_the_pet_until_another_drag_after_reenabling()
+    {
+        settings.Update(s => s with { Gravity = false, FreeMovement = false });
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        DragTo(actor, new(700, 330));
+        Assert.Equal(400, actor.Frame.Bounds.Bottom);
+        settings.Update(s => s with { WindowDocking = false });
+        displays.Host = new(500, 450, 600, 400);
+        Assert.Equal(400, actor.Tick().Bounds.Bottom);
+        DragTo(actor, new(445, 572));
+        Assert.Equal(445, Center(actor).X);
+        settings.Update(s => s with { WindowDocking = true });
+        Assert.Equal(445, Center(actor).X);
+        DragTo(actor, new(455, 572));
+        Assert.Equal(450, Center(actor).X);
     }
 
     [Fact]

@@ -1,5 +1,12 @@
 ASFW_ANY
+_AUDCLNT_BUFFERFLAGS
+AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+AUDCLNT_STREAMFLAGS_EVENTCALLBACK
+AUDCLNT_STREAMFLAGS_LOOPBACK
 AllowSetForegroundWindow
+CoCreateInstance
+CoInitializeEx
+CoUninitialize
 CombineRgn
 CreateRectRgn
 DWMWA_COLOR_NONE
@@ -25,10 +32,14 @@ GetWindowRect
 GetWindowThreadProcessId
 HTNOWHERE
 HWND_TOPMOST
+IAudioCaptureClient
+IAudioClient
+IMMDeviceEnumerator
 IsIconic
 IsWindowVisible
 MA_NOACTIVATE
 MessageBox
+MMDeviceEnumerator
 MonitorFromPoint
 PBT_APMRESUMEAUTOMATIC
 RDH_RECTANGLES
@@ -40,6 +51,7 @@ SetWindowLongPtr
 SetWindowPos
 SetWindowRgn
 SetWindowSubclass
+WAVE_FORMAT_IEEE_FLOAT
 WINDOW_EX_STYLE
 WM_DISPLAYCHANGE
 WM_DPICHANGED

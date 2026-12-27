@@ -12,6 +12,8 @@
   <data name="Menu_DismissAll" xml:space="preserve"><value>收回其他桌宠</value></data>
   <data name="Menu_Roam" xml:space="preserve"><value>自由移动</value></data>
   <data name="Menu_Gravity" xml:space="preserve"><value>重力</value></data>
+  <data name="Menu_MusicBounce" xml:space="preserve"><value>跟着音乐弹弹弹</value></data>
+  <data name="Pet_MusicUnavailable" xml:space="preserve"><value>听不到系统声音，请检查播放设备后再试。</value></data>
   <data name="Menu_Sleep" xml:space="preserve"><value>睡觉</value></data>
   <data name="Menu_Wake" xml:space="preserve"><value>叫醒</value></data>
   <data name="Menu_Hide" xml:space="preserve"><value>隐藏桌宠</value></data>

@@ -44,7 +44,7 @@ public sealed class SettingsServiceTests : IDisposable
         AppSettings expected = new()
         {
             SelectedPet = "My Pet", Language = AppLanguage.Chinese, Theme = AppTheme.Dark,
-            FreeMovement = false, Gravity = true, GravityScale = 1.75,
+            FreeMovement = false, WindowDocking = false, Gravity = true, GravityScale = 1.75,
             ApiPort = 18765, RequireApiKey = false, GatewayEnabled = false, ForwardPermissions = false, ShowSubagents = true
         };
         expected = expected with

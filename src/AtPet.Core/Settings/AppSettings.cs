@@ -18,6 +18,7 @@ public sealed record AppSettings
     public AppTheme Theme { get; init; } = AppTheme.System;
 
     public bool FreeMovement { get; init; } = true;
+    public bool WindowDocking { get; init; } = true;
     public bool Gravity { get; init; }
     public double GravityScale { get; init; } = 1;
     public ImmutableSortedDictionary<string, int> SizePercent { get; init; } = Map<int>.Empty;

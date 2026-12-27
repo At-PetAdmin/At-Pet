@@ -19,7 +19,7 @@ internal static class ShellSearch
         ["Gateway_Title", "Gateway_Receive", "Gateway_Forward", "Gateway_Subagents", "Gateway_Key", "Gateway_Port"];
 
     static readonly string[] GeneralSettings =
-        ["General_Roam", "General_Gravity", "General_Theme", "General_Language", "General_Data"];
+        ["General_Roam", "General_WindowDocking", "General_Gravity", "General_Theme", "General_Language", "General_Data"];
 
     public static IReadOnlyList<SearchResult> Find(ShellViewModel shell, string text)
     {
