@@ -176,14 +176,21 @@ public sealed class StageDirectorTests
         test.Show(sessions);
         Assert.Single(test.Stage.Pets);
 
+        var original = test.Stage.Main.Actor.Frame;
         test.Settings.Update(s => s with { ShowSubagents = true });
         test.Show(sessions);
         Assert.Equal(["default", "default"], test.PetIds);
-        Assert.Equal("tool", test["sub/client/openaicodex/s"].Frame.Clip.Name);
+        var child = test["sub/client/openaicodex/s"];
+        Assert.Equal("tool", child.Frame.Clip.Name);
+        Assert.Equal(original.Bounds.Height, test.Stage.Main.Actor.Frame.Bounds.Height);
+        Assert.Equal(original.SpeechHeight, child.Frame.SpeechHeight);
+        Assert.Equal(Math.Ceiling((original.Bounds.Height - original.SpeechHeight) * .75),
+            child.Frame.Bounds.Height - child.Frame.SpeechHeight);
 
         test.Stage.SelectPet("builtin-gemini");
         test.Show(sessions);
         Assert.Equal(["builtin-gemini", "builtin-gemini"], test.PetIds);
+        Assert.True(child.Frame.Bounds.Height < test.Stage.Main.Actor.Frame.Bounds.Height);
 
         test.Settings.Update(s => s with { ShowSubagents = false });
         test.Show(sessions);

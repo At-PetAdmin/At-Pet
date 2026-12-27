@@ -24,6 +24,82 @@ public sealed class PetActorTests : IAsyncDisposable
         profile.Dispose();
     }
 
+    [Fact]
+    public void Dock_follows_top_through_resize_and_releases_on_close()
+    {
+        settings.Update(s => s with { Gravity = true, FreeMovement = true });
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        DragTo(actor, new(700, 330));
+        Assert.Equal(400, actor.Frame.Bounds.Bottom);
+        displays.Host = new(500, 450, 800, 300);
+        Run(actor, 10);
+        Assert.Equal((900, 450), (Center(actor).X, actor.Frame.Bounds.Bottom));
+        displays.Host = null;
+        Run(actor, .2);
+        Assert.True(actor.Frame.Bounds.Bottom > 450);
+    }
+
+    [Theory]
+    [InlineData(345, 350, 450)]
+    [InlineData(1055, 1050, 1350)]
+    public void Dock_uses_sprite_sides_and_can_be_dragged_free(int drop, int snapped, int moved)
+    {
+        settings.Update(s => s with { Gravity = false });
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        DragTo(actor, new(drop, 572));
+        Assert.Equal(snapped, Center(actor).X);
+        displays.Host = new(500, 400, 800, 200);
+        actor.Tick();
+        Assert.Equal((moved, 550), (Center(actor).X, actor.Frame.Bounds.Bottom));
+        DragTo(actor, new(800, 700));
+        displays.Host = new(300, 300, 400, 300);
+        actor.Tick();
+        Assert.Equal(new PixelPoint(800, 700), Center(actor));
+    }
+
+    [Fact]
+    public void Recall_and_cancel_do_not_leave_a_pet_attached()
+    {
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        actor.BeginPress(Center(actor));
+        actor.DragTo(new(700, 330));
+        actor.EndPress(cancelled: true);
+        Assert.Equal(408, actor.Frame.Bounds.Bottom);
+        DragTo(actor, new(710, 330));
+        Assert.Equal(400, actor.Frame.Bounds.Bottom);
+        actor.Recall();
+        Assert.True(actor.Frame.Bounds.Bottom > 900);
+    }
+
+    [Fact]
+    public void Dock_rescales_on_another_monitor_and_detaches_if_there_is_no_room()
+    {
+        displays.Others = [new(new(-1920, 0, 1920, 1040), 1.5)];
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        DragTo(actor, new(700, 330));
+        displays.Host = new(-1200, 500, 600, 400);
+        var placed = actor.Tick().Bounds;
+        Assert.Equal((-900, 500, 234), (Center(actor).X, placed.Bottom, placed.Height));
+        displays.Host = new(-1200, 0, 600, 400);
+        Assert.Equal(placed, actor.Tick().Bounds);
+        displays.Host = new(-1200, 600, 600, 400);
+        Assert.Equal(placed, actor.Tick().Bounds);
+    }
+
+    [Fact]
+    public void A_covered_edge_is_not_a_drop_target()
+    {
+        displays.Foreground = new(200, 200, 1000, 700);
+        displays.Host = new(400, 400, 600, 400);
+        using var actor = Create();
+        DragTo(actor, new(700, 330));
+        Assert.Equal(408, actor.Frame.Bounds.Bottom);
+    }
+
     // ---- Animation
 
     [Fact]
@@ -806,8 +882,13 @@ public sealed class PetActorTests : IAsyncDisposable
         public override int Next(int minValue, int maxValue) => minValue;
     }
 
-    sealed class Displays(Display primary) : IDisplayMap
+    sealed class Displays(Display primary) : IDisplayMap, IWindowMap
     {
+        public PixelRect? Host { get; set; }
+        public PixelRect? Foreground { get; set; }
+        public IEnumerable<WindowId> Windows() => [new(2, 2), new(1, 1)];
+        public PixelRect? BoundsOf(WindowId window) => window.Handle == 1 ? Host : Foreground;
+
         public Display Primary { get; set; } = primary;
         public ImmutableArray<Display> Others { get; set; } = [];
 

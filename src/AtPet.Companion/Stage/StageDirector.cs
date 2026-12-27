@@ -239,7 +239,7 @@ public sealed class StageDirector
     bool TryStage(Cast cast)
     {
         foreach (string key in agents.Keys.Except(cast.Agents.Select(entry => entry.Part.Key)).ToArray()) Leave(agents[key].Pet);
-        foreach (var (part, _) in cast.Agents)
+        foreach (var (part, sessions) in cast.Agents)
         {
             var known = agents.GetValueOrDefault(part.Key);
             if (known?.Pet.Actor.Pet.Id == part.PetId) continue;
@@ -254,7 +254,7 @@ public sealed class StageDirector
                 continue;
             }
             int place = Enumerable.Range(0, MaxAgentPets).First(free => agents.Values.All(agent => agent.Place != free));
-            var pet = new StagePet(part.Key, PetRole.Agent, NewActor(definition));
+            var pet = new StagePet(part.Key, PetRole.Agent, NewActor(definition, sessions[0].IsSubagent));
             agents.Add(part.Key, new(pet, new(time), place));
             Enter(pet, 1 + summoned.Count + place);
         }
@@ -300,7 +300,7 @@ public sealed class StageDirector
         pet.Actor.Dispose();
     }
 
-    PetActor NewActor(PetDefinition pet) => new(pet, settings, displays, time, random);
+    PetActor NewActor(PetDefinition pet, bool miniature = false) => new(pet, settings, displays, time, random, miniature);
 
     PetDefinition? TryLoad(string id)
     {
