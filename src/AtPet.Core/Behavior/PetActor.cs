@@ -42,6 +42,8 @@ public sealed class PetActor : IDisposable
     readonly Motion motion = new();
     readonly Dictionary<QuoteCategory, string> lastQuotes = [];
 
+    readonly bool miniature;
+    WindowDock? dock;
     Display display;
     PixelSize size;
     int sizePercent;
@@ -59,8 +61,9 @@ public sealed class PetActor : IDisposable
     (double X, double Y) grab;
     bool isDragging;
 
-    public PetActor(PetDefinition pet, SettingsService settings, IDisplayMap displays, TimeProvider time, Random random)
+    public PetActor(PetDefinition pet, SettingsService settings, IDisplayMap displays, TimeProvider time, Random random, bool miniature = false)
     {
+        this.miniature = miniature;
         (Pet, this.settings, this.displays, this.time, this.random) = (pet, settings, displays, time, random);
         start = time.GetTimestamp();
         clip = pet.DefaultClip;
@@ -119,6 +122,7 @@ public sealed class PetActor : IDisposable
         if (IsFrozen) return Frame;
 
         FollowDisplays();
+        FollowWindow();
 
         bool isIdle = !IsSleeping && activity == null && preview == null;
         if (now >= nextIdleQuote)
@@ -129,8 +133,8 @@ public sealed class PetActor : IDisposable
 
         double scale = display.Scale;
         double maxX = Math.Max(0, display.WorkArea.Width - size.Width), maxY = Math.Max(0, display.WorkArea.Height - size.Height);
-        double gravity = settings.Current.Gravity ? Motion.Gravity * scale * AppSettings.ClampGravity(settings.Current.GravityScale) : 0;
-        bool canWalk = isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil &&
+        double gravity = dock == null && settings.Current.Gravity ? Motion.Gravity * scale * AppSettings.ClampGravity(settings.Current.GravityScale) : 0;
+        bool canWalk = dock == null && isIdle && !Anchored && settings.Current.FreeMovement && now >= reactionUntil &&
             (gravity == 0 || !motion.IsMoving(maxY));
         if (canWalk && now >= nextWalk)
         {
@@ -227,6 +231,7 @@ public sealed class PetActor : IDisposable
     /// <summary>Place in the row of pets along the bottom of the primary display.</summary>
     public void Arrange(int slot)
     {
+        dock = null;
         home = null;
         Fit(displays.Primary);
         var area = display.WorkArea;
@@ -250,6 +255,7 @@ public sealed class PetActor : IDisposable
     {
         if (press is not { } origin) return;
         if (!isDragging && Math.Abs(pointer.X - origin.X) + Math.Abs(pointer.Y - origin.Y) < DragThreshold * display.Scale) return;
+        dock = null;
         isDragging = true;
         if (samples.Count == 64) samples.RemoveAt(0);
         samples.Add((Now, pointer));
@@ -277,7 +283,12 @@ public sealed class PetActor : IDisposable
         if (press == null) return false;
         bool isClick = !isDragging && !cancelled;
         lastTick = Now;
-        if (isDragging && !cancelled && settings.Current.Gravity) Throw(release, lastTick);
+        if (isDragging && !cancelled)
+        {
+            if (displays is IWindowMap windows)
+                dock = WindowDock.Find(windows, Bounds, SpriteSize(), ToPixels(20));
+            if (dock == null && settings.Current.Gravity) Throw(release, lastTick);
+        }
         samples.Clear();
         press = null;
         isDragging = false;
@@ -346,7 +357,7 @@ public sealed class PetActor : IDisposable
     TimeSpan Wait()
     {
         double wait = IsFrozen ? RestingTick
-            : isMoving ? MovingTick
+            : isMoving || dock != null ? MovingTick
             : Math.Min(RestingTick, (1 - motion.Phase) / Fps);
         if (speech != null) wait = Math.Min(wait, speechUntil - Now);
         return TimeSpan.FromMilliseconds(Math.Ceiling(Math.Max(wait, MinTick) * 1000));
@@ -354,6 +365,7 @@ public sealed class PetActor : IDisposable
 
     void PlaceInCorner()
     {
+        dock = null;
         home = null;
         Fit(displays.Primary);
         var area = display.WorkArea;
@@ -379,6 +391,33 @@ public sealed class PetActor : IDisposable
         StandAt(place, nearest);
     }
 
+    PixelSize SpriteSize()
+    {
+        double fit = Math.Min((double)size.Width / Pet.Cell.Width, (double)(size.Height - ToPixels(SpeechStrip)) / Pet.Cell.Height);
+        return new((int)Math.Round(Pet.Cell.Width * fit), (int)Math.Round(Pet.Cell.Height * fit));
+    }
+
+    void FollowWindow()
+    {
+        if (dock is not { } anchor || displays is not IWindowMap windows) return;
+        if (windows.BoundsOf(anchor.Window) is { } bounds)
+        {
+            var before = display;
+            var target = displays.Nearest(anchor.Contact(bounds));
+            if (target != display) Fit(target);
+            var place = anchor.Position(bounds, size, SpriteSize());
+            if (display.WorkArea.Contains(new(place.X, place.Y, size.Width, size.Height)))
+            {
+                home = null;
+                Place(place);
+                return;
+            }
+            if (before != display) Fit(before);
+        }
+        dock = null;
+        StandStill();
+    }
+
     Display DisplayAt(PixelRect place) => displays.Nearest(new(place.X + place.Width / 2, place.Y + place.Height / 2));
 
     /// <summary>Fits a changed pet or display while its feet stay where they were.</summary>
@@ -396,6 +435,7 @@ public sealed class PetActor : IDisposable
         double height = Math.Clamp(Pet.Cell.Height * Pet.Scale, MinSprite, MaxSprite);
         double factor = Math.Min(sizePercent / 100d, Math.Min(target.WorkArea.Width / target.Scale / width,
             Math.Max(1, target.WorkArea.Height / target.Scale - SpeechStrip) / height));
+        if (miniature) factor *= .75;
         size = new(ToPixels(Math.Max(MinWidth, width * factor)), ToPixels(SpeechStrip + height * factor));
     }
 
