@@ -34,7 +34,10 @@
 从 [Releases](https://github.com/At-PetAdmin/At-Pet/releases) 下载一个安装程序。Intel 和 AMD 电脑选 `At-Pet-windows-amd64-Setup.exe`，Windows on Arm 选 `At-Pet-windows-arm64-Setup.exe`。
 双击安装到当前账户，可选自己有写入权限的目录。默认位置是 `%LOCALAPPDATA%\Programs\At-Pet`。从开始菜单打开 At-Pet，在 **Agent** 页[接入 Agent](docs/integrations.md)（英文）。
 
-升级时从托盘退出 At-Pet，双击新版安装程序。安装程序会沿用原目录，保留设置和桌宠。再次运行同一版本可修复缺失的程序文件。
+在**通用 → 更新**中点**检查更新**，即可查询 GitHub 上的最新正式版。点**下载更新**获取适合本机的安装包。
+大小和 SHA-256 校验通过后，点**退出并安装**打开安装向导。也可以点**发布说明**查看详情或手动下载。
+
+手动升级时从托盘退出 At-Pet，双击新版安装程序。安装程序会沿用原目录，保留设置和桌宠。再次运行同一版本可修复缺失的程序文件。
 安装版不接管旧的解压目录。仅提供 ZIP 的历史版本请按对应版本说明使用。
 
 Windows 可能不信任项目的自签名证书。请核对发布说明中的 SHA256，确认下载的文件完整。

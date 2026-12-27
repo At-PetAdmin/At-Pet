@@ -14,4 +14,5 @@ public sealed partial class GeneralPage : UserControl
 
     internal GeneralViewModel ViewModel { get; }
     UiStrings Strings => ViewModel.Strings;
+    UpdateViewModel Updates => ViewModel.Updates;
 }

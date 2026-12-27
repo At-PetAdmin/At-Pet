@@ -1,4 +1,5 @@
 using System.Reflection;
+using AtPet.Companion.Updates;
 using AtPet.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,8 +12,13 @@ public sealed partial class GeneralViewModel : ObservableObject
     readonly CompanionHost host;
     readonly IShellDialogs dialogs;
 
-    internal GeneralViewModel(CompanionHost host, UiStrings strings, IShellDialogs dialogs) =>
+    internal GeneralViewModel(CompanionHost host, UiStrings strings, IShellDialogs dialogs)
+    {
         (this.host, Strings, this.dialogs) = (host, strings, dialogs);
+        Updates = new(host.Settings, strings, dialogs, ReleaseService.Default, Version);
+    }
+
+    public UpdateViewModel Updates { get; }
 
     public UiStrings Strings { get; }
 
@@ -60,5 +66,9 @@ public sealed partial class GeneralViewModel : ObservableObject
         await dialogs.OpenFolderAsync(DataFolder);
     }
 
-    internal void Refresh() => OnPropertyChanged(string.Empty);
+    internal void Refresh()
+    {
+        Updates.Refresh();
+        OnPropertyChanged(string.Empty);
+    }
 }

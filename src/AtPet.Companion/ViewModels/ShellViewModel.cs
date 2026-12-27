@@ -75,6 +75,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (!isOpen) return;
         isOpen = false;
+        General.Updates.RunCommand.Cancel();
         Strings.PropertyChanged -= OnLanguageChanged;
         host.Settings.Changed -= OnSettingsChanged;
         host.Settings.SaveStateChanged -= OnSaveStateChanged;
