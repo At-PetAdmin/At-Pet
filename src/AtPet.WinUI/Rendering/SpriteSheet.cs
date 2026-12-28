@@ -13,6 +13,7 @@ internal sealed class SpriteFrame(byte[] pixels, PixelSize size)
 
     public byte[] Pixels => pixels;
     public PixelSize Size => size;
+    public int BottomInset { get; } = Silhouette.BottomInset(pixels, size);
 
     public ImmutableArray<PixelRect> Outline(int tolerance)
     {

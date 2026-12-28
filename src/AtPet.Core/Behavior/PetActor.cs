@@ -11,8 +11,11 @@ public readonly record struct PetFrame(PixelRect Bounds, int SpeechHeight, Anima
     bool Mirrored, string? Speech, TimeSpan Next)
 {
     public int SheetIndex => Clip.Frames[ClipFrame];
-    /// <summary>Fraction of sprite height compressed at the feet when landing or moving to music.</summary>
+    /// <summary>Compression at the feet. A negative value is the stretch just after a beat.</summary>
     public double Squash { get; init; }
+    public bool OnBeat { get; init; }
+    public double ScaleX => 1 + (OnBeat ? .42 : .6) * Squash;
+    public double ScaleY => 1 - Squash;
 }
 
 /// <summary>
@@ -155,7 +158,7 @@ public sealed class PetActor : IDisposable
         isMoving = walk != null || gravity > 0 && motion.IsMoving(maxY);
         // Keep the beat out of Motion: it must never impart velocity or trigger a landing.
         if (music is { } beat && !IsSleeping && !isMoving && preview == null)
-            return Frame with { Squash = beat.Squash, Next = TimeSpan.FromSeconds(MovingTick) };
+            return Frame with { OnBeat = true, Squash = beat.Squash, Next = TimeSpan.FromSeconds(MovingTick) };
         return Frame;
     }
 

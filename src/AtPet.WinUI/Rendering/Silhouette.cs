@@ -9,6 +9,13 @@ internal static class Silhouette
     // Fainter pixels cannot be seen. Some sheets contain stray ones far away from the pet.
     const byte Visible = 12;
 
+    public static int BottomInset(ReadOnlySpan<byte> bgra, PixelSize size)
+    {
+        for (int i = bgra.Length - 1; i >= 0; i -= 4)
+            if (bgra[i] >= Visible) return size.Height - 1 - i / 4 / size.Width;
+        return 0;
+    }
+
     /// <param name="tolerance">How far, in pixels, the outline extends beyond the last visible pixel.</param>
     public static ImmutableArray<PixelRect> Trace(ReadOnlySpan<byte> bgra, PixelSize size, int tolerance)
     {
