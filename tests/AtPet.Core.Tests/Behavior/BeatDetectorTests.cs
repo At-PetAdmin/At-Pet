@@ -36,6 +36,26 @@ public sealed class BeatDetectorTests
     }
 
     [Fact]
+    public void Shifting_accents_do_not_snap_the_animation_to_the_opposite_phase()
+    {
+        var detector = new BeatDetector(Rate, 2);
+        var music = Drums(120);
+        const int step = 2 * Rate / 100;
+        Assert.Null(detector.Push(music.AsSpan(0, 190 * step)));
+        var previous = detector.Push(music.AsSpan(190 * step))!.Value;
+        // Start the next phrase between the beats of the first.
+        for (int i = 25 * step; i < music.Length; i += step)
+        {
+            var current = detector.Push(music.AsSpan(i, step))!.Value;
+            double cycles = current.Age / current.Period - previous.Age / previous.Period;
+            Assert.InRange(Math.IEEERemainder(cycles, 1) * current.Period, .0089, .0111);
+            previous = current;
+        }
+        Assert.Equal(120, previous.Bpm);
+        Assert.InRange(previous.Age, .025, .055);
+    }
+
+    [Fact]
     public void Changes_tempo_and_stops_after_silence()
     {
         var detector = new BeatDetector(Rate, 2);
@@ -54,6 +74,21 @@ public sealed class BeatDetectorTests
     }
 
     [Theory]
+    [InlineData(60)]
+    [InlineData(120)]
+    [InlineData(210)]
+    public void Squeeze_holds_then_snaps_up_and_overshoots_without_a_second_beat(int bpm)
+    {
+        double period = 60d / bpm;
+        double Height(int frame) => 1 - new MusicBeat(period, period * frame / 15).Squash;
+        Assert.Equal(.49, Height(0), 3);
+        Assert.Equal(.54, Height(3), 3);
+        Assert.Equal(.945, Height(4), 3);
+        Assert.Equal(1.067, Height(9), 3);
+        Assert.Equal(.49, Height(15), 3);
+    }
+
+    [Theory]
     [InlineData(90, 3)]
     [InlineData(120, 4)]
     [InlineData(180, 6)]
@@ -64,7 +99,7 @@ public sealed class BeatDetectorTests
         for (int i = 0; i < 2000; i++)
         {
             double squash = new MusicBeat(60d / bpm, i / 1000d).Squash;
-            Assert.InRange(squash, 0, .2);
+            Assert.InRange(squash, -.067, .51);
             if (squash >= .1 && !compressed && i != 0) squeezes++;
             compressed = squash >= .1;
         }

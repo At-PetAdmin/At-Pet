@@ -32,9 +32,14 @@ public sealed class PetActorTests : IAsyncDisposable
             var frame = actor.Tick(beat);
             Assert.Equal(placed, frame.Bounds);
             Assert.Equal(beat.Squash, frame.Squash);
+            Assert.True(frame.OnBeat);
+            Assert.Equal(1 + .42 * beat.Squash, frame.ScaleX);
+            Assert.Equal(1 - beat.Squash, frame.ScaleY);
             Assert.Equal(TimeSpan.FromMilliseconds(16), frame.Next);
         }
-        Assert.Equal(0, actor.Tick().Squash);
+        var stopped = actor.Tick();
+        Assert.False(stopped.OnBeat);
+        Assert.Equal((1d, 1d), (stopped.ScaleX, stopped.ScaleY));
         actor.ToggleSleep();
         Assert.Equal(0, actor.Tick(new(.5, 0)).Squash);
         actor.ToggleSleep();

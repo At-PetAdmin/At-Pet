@@ -5,6 +5,7 @@
   <Grid x:Name="Root" Background="Transparent">
     <Grid.RowDefinitions>
       <RowDefinition x:Name="SpeechRow" Height="56" />
+      <RowDefinition x:Name="StretchRow" Height="0" />
       <RowDefinition />
     </Grid.RowDefinitions>
     <!-- Core reserves a strip of fixed height, so this text cannot follow the system text size. -->
@@ -18,7 +19,7 @@
           TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2"
           AutomationProperties.LiveSetting="Polite" />
     </Border>
-    <rendering:SpriteView x:Name="Sprite" Grid.Row="1" RenderTransformOrigin="0.5,1">
+    <rendering:SpriteView x:Name="Sprite" Grid.Row="2" RenderTransformOrigin="0.5,1">
       <rendering:SpriteView.RenderTransform>
         <ScaleTransform x:Name="Landing" />
       </rendering:SpriteView.RenderTransform>
