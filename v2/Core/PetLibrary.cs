@@ -39,8 +39,12 @@ public sealed record Pet(string Id, string Name, string Sprite, int Width, int H
 
 public sealed class PetLibrary(string assets, string data)
 {
+    public const string ClawdId = "builtin-clawd";
+    public const string DefaultId = ClawdId;
+
     private static readonly Dictionary<string, string> Bundled = new()
     {
+        [ClawdId] = "clawd",
         ["default"] = "", ["builtin-chatgpt"] = "chatgpt", ["builtin-claude"] = "claude",
         ["builtin-deepseek"] = "deepseek", ["builtin-gemini"] = "gemini"
     };
@@ -257,7 +261,8 @@ public sealed class PetLibrary(string assets, string data)
         var initial = root.Text("defaultAnimation") ?? "idle";
         if (!clips.ContainsKey(initial)) initial = clips.ContainsKey("idle") ? "idle" : clips.Keys.First();
         var quoteMap = ResolveQuotes(id, dir, language, root);
-        return new(id, root.Text("name") ?? id, sprite, w, h, Math.Clamp(factor, .25, 8),
+        // High-resolution bundled artwork can use a smaller display scale than imported sheets.
+        return new(id, root.Text("name") ?? id, sprite, w, h, Math.Clamp(factor, IsBundled(id) ? .05 : .25, 8),
             initial, clips, quoteMap["poke"], quoteMap, Math.Clamp(fps, 1, 30));
     }
 

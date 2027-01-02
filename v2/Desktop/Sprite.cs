@@ -19,12 +19,26 @@ internal sealed class Sprite : Control
         return (codec.Info.Width, codec.Info.Height);
     }
 
-    public void ShowFrame(Bitmap sheet, Pet pet, int index, bool flip)
+    // The original still has a large transparent margin above the character.
+    // Use the same viewport for sizing, portraits and both renderers.
+    internal static PixelRect Viewport(string id, int width, int height) =>
+        (id, width, height) == (PetLibrary.ClawdId, 2750, 1850)
+            ? new PixelRect(540, 950, 1600, 900)
+            : new PixelRect(0, 0, width, height);
+
+    internal static Rect FrameSource(Bitmap sheet, Pet pet, int index)
     {
         int columns = sheet.PixelSize.Width / pet.Width;
-        double width = sheet.Size.Width * pet.Width / sheet.PixelSize.Width;
-        double height = sheet.Size.Height * pet.Height / sheet.PixelSize.Height;
-        var crop = new Rect(index % columns * width, index / columns * height, width, height);
+        var view = Viewport(pet.Id, pet.Width, pet.Height);
+        double x = sheet.Size.Width / sheet.PixelSize.Width;
+        double y = sheet.Size.Height / sheet.PixelSize.Height;
+        return new Rect((index % columns * pet.Width + view.X) * x, (index / columns * pet.Height + view.Y) * y,
+            view.Width * x, view.Height * y);
+    }
+
+    public void ShowFrame(Bitmap sheet, Pet pet, int index, bool flip)
+    {
+        var crop = FrameSource(sheet, pet, index);
         if (atlas == sheet && mirror == flip && source == crop) return;
         atlas = sheet;
         mirror = flip;

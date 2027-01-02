@@ -103,7 +103,7 @@ internal sealed class PetWindow : Window
         layout.Children.Add(bubble);
         layout.Children.Add(sprite);
         Content = layout;
-        if (!SelectPet(initialPet ?? Settings.Selected, false)) SelectPet("default", false);
+        SelectOrFallback(initialPet ?? Settings.Selected, false);
         BuildMenu(primary);
         PointerPressed += Pressed;
         PointerMoved += Moved;
@@ -269,6 +269,7 @@ internal sealed class PetWindow : Window
 
     internal static string DisplayName(string id) => id switch
     {
+        PetLibrary.ClawdId => "Clawd",
         "default" => "Octocat", "builtin-chatgpt" => "ChatGPT", "builtin-claude" => "Claude",
         "builtin-deepseek" => "DeepSeek", "builtin-gemini" => "Gemini", _ => id
     };
@@ -327,7 +328,7 @@ internal sealed class PetWindow : Window
 
     internal void ReloadCurrentPet()
     {
-        if (!SelectPet(Pet.Id, save: false)) SelectPet("default", save: !isCompanion);
+        if (!SelectPet(Pet.Id, save: false)) SelectOrFallback(PetLibrary.DefaultId, save: !isCompanion);
     }
 
     internal void NotifyLanguageChanged()
@@ -388,6 +389,14 @@ internal sealed class PetWindow : Window
         }
     }
 
+    internal void SelectOrFallback(string id, bool save = true)
+    {
+        if (SelectPet(id, save)) return;
+        if (id != PetLibrary.DefaultId && SelectPet(PetLibrary.DefaultId, save)) return;
+        // Keep the original Octocat ID valid for existing profiles and as a recovery asset.
+        SelectPet("default", save);
+    }
+
     internal bool SelectPet(string id, bool save = true)
     {
         Pet next;
@@ -409,7 +418,11 @@ internal sealed class PetWindow : Window
         Pet = next;
         if (!isCompanion) Settings.Selected = id;
         sleeping = false;
-        if (previous != null) bubble.IsVisible = false;
+        if (previous != null)
+        {
+            bubble.IsVisible = false;
+            speechUntil = 0;
+        }
         preview = null;
         walkUntil = reactionUntil = 0;
         nextMove = Now + 8;
@@ -435,8 +448,9 @@ internal sealed class PetWindow : Window
     {
         double factor = Settings.Size(Pet.Id) / 100d;
         if (IsDoNotDisturb) factor *= 0.55;
-        double width = Math.Clamp(Pet.Width * Pet.Scale, 80, 480);
-        double height = Math.Clamp(Pet.Height * Pet.Scale, 80, 480);
+        var view = Sprite.Viewport(Pet.Id, Pet.Width, Pet.Height);
+        double width = Math.Clamp(view.Width * Pet.Scale, 80, 480);
+        double height = Math.Clamp(view.Height * Pet.Scale, 80, 480);
         if (screen != null)
         {
             factor = Math.Min(factor, screen.WorkingArea.Width / screen.Scaling / width);
@@ -711,7 +725,7 @@ internal sealed class PetWindow : Window
         double now = Now;
         double elapsed = now - last;
         last = now;
-        if (now >= speechUntil) bubble.IsVisible = false;
+        if (now >= speechUntil && Pet.Id != PetLibrary.ClawdId) bubble.IsVisible = false;
         if (press != null || menuOpen) return;
 
         if (OperatingSystem.IsWindows() && now > 2.5 && now - lastFullscreenPoll >= 1.0 && preferences == null)
@@ -780,6 +794,12 @@ internal sealed class PetWindow : Window
             Play(clip);
             // The elapsed interval belongs to the outgoing animation.
             elapsed = 0;
+        }
+        // Clawd has a single still. Show the state in the bubble when no message takes priority.
+        if (Pet.Id == PetLibrary.ClawdId && now >= speechUntil)
+        {
+            bubble.IsVisible = clip.Name != Pet.Default && !IsDoNotDisturb;
+            if (bubble.IsVisible) speech.Text = LocalizedClipName(clip.Name);
         }
         int fps = Settings.Fps(Pet.Id, clip);
         double maxX = Math.Max(0, area.Width - Math.Ceiling(Width * dpi));

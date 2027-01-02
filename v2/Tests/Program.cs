@@ -140,10 +140,10 @@ try
     File.WriteAllText(path, "null");
     Check(Reopen().Selected == "My Pet", "Valid backup survived recovery");
     File.WriteAllText(path + ".bak", """{"AnimationFps":null}""");
-    Check(Reopen() is { Selected: "default", Gravity: false, FreeMovement: true }, "Fallback to defaults");
+    Check(Reopen() is { Selected: "builtin-clawd", Gravity: false, FreeMovement: true }, "Fallback to defaults");
     File.Delete(path + ".bak");
     File.WriteAllBytes(path, truncated);
-    Check(Reopen().Selected == "default" && File.ReadAllBytes(path).SequenceEqual(truncated),
+    Check(Reopen().Selected == "builtin-clawd" && File.ReadAllBytes(path).SequenceEqual(truncated),
         "Truncated JSON without a backup");
     var blockerFile = Path.Combine(temp.FullName, "readonly-blocker");
     File.WriteAllText(blockerFile, "not a directory");

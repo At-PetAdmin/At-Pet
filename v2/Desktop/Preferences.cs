@@ -73,7 +73,7 @@ internal sealed class Preferences : Window
 
     Pet? previewedPet;
     Bitmap? previewedSheet;
-    string selectedPetId = "default";
+    string selectedPetId = PetLibrary.DefaultId;
     List<string> clipKeys = [];
 
     // Tab 1: Agent Monitoring
@@ -831,7 +831,7 @@ internal sealed class Preferences : Window
             bool wasActive = pet.Pet.Id == id;
             if (pet.Library.DeletePet(id))
             {
-                if (wasActive) pet.SelectPet("default");
+                if (wasActive) pet.SelectOrFallback(PetLibrary.DefaultId);
                 RefreshPetsList(pet.Pet.Id);
                 ShowLibraryNotice(L($"已删除桌宠：{id}", $"Deleted pet: {id}"), isError: false);
             }
@@ -968,8 +968,8 @@ internal sealed class Preferences : Window
 
     string PetLibraryLabel(string id)
     {
-        if (id == "default")
-            return L("At-Pet（内置默认桌宠）", "At-Pet (Built-in Default)");
+        if (id == PetLibrary.DefaultId)
+            return L($"{PetWindow.DisplayName(id)}（内置默认桌宠）", $"{PetWindow.DisplayName(id)} (Built-in Default)");
         if (PetLibrary.IsBundled(id))
             return L($"{PetWindow.DisplayName(id)}（内置）", $"{PetWindow.DisplayName(id)} (Built-in)");
         string name = pet.Library.CustomPetName(id) ?? id;
@@ -987,7 +987,7 @@ internal sealed class Preferences : Window
             portraitBitmaps.Add(bmp);
             int cropW = Math.Min(fw, bmp.PixelSize.Width);
             int cropH = Math.Min(fh, bmp.PixelSize.Height);
-            return new CroppedBitmap(bmp, new PixelRect(0, 0, cropW, cropH));
+            return new CroppedBitmap(bmp, Sprite.Viewport(id, cropW, cropH));
         }
         catch
         {
@@ -1017,7 +1017,7 @@ internal sealed class Preferences : Window
             ? preferredId
             : ids.Contains(pet.Pet.Id)
                 ? pet.Pet.Id
-                : ids.FirstOrDefault() ?? "default";
+                : ids.FirstOrDefault() ?? PetLibrary.DefaultId;
 
         chatTab.RefreshPets(chatEntries, target);
         RefreshAgentPetCombos(chatEntries);

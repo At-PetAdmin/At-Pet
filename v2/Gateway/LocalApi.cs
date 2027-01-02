@@ -150,7 +150,7 @@ public sealed class LocalApi : IAsyncDisposable
         {
             bool all = path == "/summon" && body.Flag("all");
             var value = body.Text(path switch { "/animation" => "name", "/say" => "text", _ => "petId" });
-            if (path == "/summon" && value == "") value = "default";
+            if (path == "/summon" && value == "") value = PetLibrary.DefaultId;
             if (value == "" || !all && path == "/summon" && !PetLibrary.SafeName(value))
                 return Error(400, "invalid command value");
             return State.Enqueue(new(path[1..], value.Limit(4000), all)) ? Accepted() : Error(429, "too many commands");

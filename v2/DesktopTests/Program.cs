@@ -67,8 +67,29 @@ public sealed class TestApp : Application
             Check(tray.IsVisible && tray.Menu?.Items.Count == 9, "tray and native menu");
             Check(tray.Icon != null && pet.Icon != null && (!OperatingSystem.IsWindows() || pet.ShowInTaskbar),
                 "primary Windows taskbar and notification icons");
+            Check(pet.Pet is { Id: "builtin-clawd", Name: "Clawd" } && pet.Current.Name == "idle" &&
+                new SettingsStore(temp.FullName).Load().Selected == "builtin-clawd", "fresh install selects Clawd");
+            CheckRender(pet, "fresh-install");
+            Check(pet.Pet.QuotesFor("poke").Length > 0 && pet.Pet.QuotesFor("done").Length > 0,
+                "Clawd includes interaction and completion quotes");
+            pet.ToggleSleep();
+            Check(pet.Current.Name == "sleep" && pet.Snapshot.Speech == "睡觉", "still pet shows sleep status");
+            pet.ToggleSleep();
+            pet.Present("permission");
+            Check(pet.Snapshot.Speech == "等待授权", "still pet shows pending permission");
+            await Task.Delay(150);
+            CheckRender(pet, "clawd-permission");
+            pet.Present(null);
+            Check(pet.Snapshot.Speech == "", "status clears on idle");
+            pet.Say("keep this message");
+            pet.Present("work");
+            Check(pet.Current.Name == "work" && pet.Snapshot.Speech == "keep this message",
+                "explicit message takes priority over status");
+            pet.Present(null);
             await VerifyRecovery(desktop, pet, tray, temp.FullName);
-            Check(pet.Ids.Count == 5, "built-in catalog");
+            Check(pet.Ids.Count == 6, "built-in catalog");
+            Check(pet.SelectPet("default") && pet.Pet.Name == "Octocat" &&
+                new SettingsStore(temp.FullName).Load().Selected == "default", "legacy Octocat selection persists");
             int frame = pet.Frame;
             await Task.Delay(300);
             Check(frame != pet.Frame, "animation timer");
@@ -77,6 +98,12 @@ public sealed class TestApp : Application
                 Check(pet.SelectPet(id), id);
                 await Task.Delay(120);
                 CheckRender(pet, id);
+                if (id == "builtin-clawd")
+                {
+                    Check(pet.Pet.Walk(true).Name == "idle" && pet.Pet.Walk(false).Name == "idle",
+                        "still pet falls back to idle");
+                    continue;
+                }
                 Check(pet.Pet.Walk(true).Name == (id == "default" ? "walk" : "walkLeft") &&
                       pet.Pet.Walk(false).Name == (id == "default" ? "walk" : "walkRight"), "walk directions");
             }
@@ -379,7 +406,10 @@ public sealed class TestApp : Application
         await http.DeleteAsync("question/" + qid);
         await Until(() => Dialog() == null, "sender cancellation dismisses question");
         await Post("summon", new { all = true });
-        await Until(() => desktop.Windows.OfType<PetWindow>().Count() == 5, "summon all pets");
+        await Until(() => desktop.Windows.OfType<PetWindow>().Count() == 6, "summon all pets");
+        await Post("summon", new { });
+        await Until(() => pet.Pet.Id == "builtin-clawd" && desktop.Windows.OfType<PetWindow>().Count() == 1,
+            "summon without an ID uses Clawd");
         await Post("summon", new { petId = "builtin-claude" });
         await Until(() => pet.Pet.Id == "builtin-claude" && desktop.Windows.OfType<PetWindow>().Count() == 1,
             "switch back to one pet");

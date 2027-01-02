@@ -9,7 +9,7 @@ namespace AtPet;
 
 public sealed class DesktopSettings
 {
-    public string Selected { get; set; } = "default";
+    public string Selected { get; set; } = PetLibrary.DefaultId;
     public bool FreeMovement { get; set; } = true;
     public bool Gravity { get; set; }
     public double GravityScale { get; set; } = 1;
@@ -91,7 +91,7 @@ public sealed class SettingsStore(string data)
             var saved = JsonSerializer.Deserialize<DesktopSettings>(stream);
             if (saved is not { SizePercent: not null, AnimationFps: not null } ||
                 !double.IsFinite(saved.GravityScale)) return null;
-            if (!PetLibrary.SafeName(saved.Selected)) saved.Selected = "default";
+            if (!PetLibrary.SafeName(saved.Selected)) saved.Selected = PetLibrary.DefaultId;
             if (saved.Language is not ("en" or "zh_CN")) saved.Language = "en";
             if (saved.Theme is not ("system" or "light" or "dark")) saved.Theme = "system";
             if (saved.Material is not ("solid" or "frosted" or "acrylic" or "mica")) saved.Material = "mica";
