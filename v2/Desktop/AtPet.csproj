@@ -14,8 +14,8 @@
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../Gateway/Gateway.csproj" />
     <Content Include="../../assets/default/**/*.json;../../assets/default/**/*.png"
-             Link="assets/default/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="assets/default/clawd/*.json;assets/default/clawd/*.png" CopyToOutputDirectory="PreserveNewest" />
+             Link="assets/default/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../assets/branding/app-icon.ico" Link="assets/app-icon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../assets/branding/logo.png" Link="assets/logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -24,5 +24,12 @@
       <_StrayPdbs Include="$(PublishDir)**\*.pdb" />
     </ItemGroup>
     <Delete Files="@(_StrayPdbs)" />
+  </Target>
+  <Target Name="VerifyDefaultPet" AfterTargets="Publish">
+    <ItemGroup>
+      <_DefaultPetFile Include="pet.json;Clawd-Still.png;quotes.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(PublishDir)assets/default/clawd/%(_DefaultPetFile.Identity)')"
+           Text="Missing bundled Clawd file in publish output: %(_DefaultPetFile.Identity)" />
   </Target>
 </Project>

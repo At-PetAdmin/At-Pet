@@ -2,26 +2,33 @@
 
 ## Included pets
 
-The built-in library includes Octocat, ChatGPT, Claude, DeepSeek and Gemini.
+New profiles start with [Clawd](clawd/README.md), a static pet with localized status text.
+Both desktop clients ship its image, manifest and quotes for offline use.
+The existing `default` ID still selects Octocat.
+
+| First start | Waiting for permission (Chinese) | Previous default |
+| --- | --- | --- |
+| ![Clawd](../../docs/screenshots/clawd.png) | ![Clawd with a status bubble](../../docs/screenshots/clawd-permission-zh.png) | ![Octocat](../../docs/screenshots/octocat.png) |
+
 The four AI-inspired pets use the user-supplied sprite sheets and animation
 configurations in `chatgpt/`, `claude/`, `deepseek/` and `gemini/`. Each uses an
 8 x 11 grid of 192 x 208 cells (1536 x 2288 pixels), preserving its original
 animation frames, directional walking and frame rates.
 
-Each additional pet includes 33 English/Chinese lines across `poke`, `done`,
+Each of those four pets includes 33 English/Chinese lines across `poke`, `done`,
 `error`, `cancel` and `idle` in `quotes.json`. Existing `pet.json` poke lines
 are preserved and extended. Per-pet imported quotes take priority, followed by
 the global quote pack, then these embedded defaults. IDs use `builtin-` to
 avoid replacing existing imported pets with the same display name.
 
-All five pets are available without importing files. Built-in resources can be
+All six pets are available without importing files. Built-in resources can be
 previewed, selected, assigned to agents and summoned together, but cannot be
 deleted or edited in place. Imported pets remain editable, see
 [Making your own pets](../../docs/pets.md).
 
 ## Octocat
 
-`spritesheet.png` and `pet.json` in this folder are the default pet. The character is a fan-made chibi homage to GitHub's
+`spritesheet.png` and `pet.json` in this folder define Octocat. The character is a fan-made chibi homage to GitHub's
 Octocat mascot: black cat head, cat ears, peach face mask, large eyes, whiskers,
 four tentacle legs and one curled sucker-covered tentacle tail.
 

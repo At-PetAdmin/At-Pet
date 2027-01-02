@@ -57,7 +57,7 @@ public sealed class ShellViewModelTests
         test.Host.Settings.Update(s => s with { AgentPets = s.AgentPets.Add("claudecode", "builtin-gemini") });
         await test.PostAsync("agent/event", new { sessionId = "s1", agentApp = "claude-code", @event = "thinking" });
         await test.PostAsync("agent/event", new { sessionId = "s2", agentApp = "codex", @event = "thinking" });
-        Assert.Equal(["builtin-gemini", "default"], test.Shell.Tasks.Sessions.Select(item => item.Pose!.Pet.Id));
+        Assert.Equal(["builtin-gemini", "builtin-clawd"], test.Shell.Tasks.Sessions.Select(item => item.Pose!.Pet.Id));
     });
 
     [Fact]

@@ -28,7 +28,8 @@ public sealed class PetException(PetProblem problem, string message, Exception? 
 /// </summary>
 public sealed partial class PetLibrary(AppPaths paths)
 {
-    public const string DefaultPet = "default";
+    public const string Clawd = "builtin-clawd";
+    public const string DefaultPet = Clawd;
 
     const string ManifestName = "pet.json", QuotesName = "quotes.json";
     const long MaxText = 2 << 20, MaxSheet = 64 << 20;
@@ -39,7 +40,8 @@ public sealed partial class PetLibrary(AppPaths paths)
 
     static readonly ImmutableArray<(PetEntry Pet, string Folder)> Bundled =
     [
-        (new(DefaultPet, "Octocat", true), ""),
+        (new(Clawd, "Clawd", true), "clawd"),
+        (new("default", "Octocat", true), ""), // Kept for saved settings and agent bindings.
         (new("builtin-chatgpt", "ChatGPT", true), "chatgpt"),
         (new("builtin-claude", "Claude", true), "claude"),
         (new("builtin-deepseek", "DeepSeek", true), "deepseek"),
@@ -202,10 +204,15 @@ public sealed partial class PetLibrary(AppPaths paths)
         string path = Path.Combine(folder, PetManifest.SpriteOf(root));
         using var image = PetFiles.Open(path, MaxSheet, PetProblem.SpriteMissing);
         var sheet = ReadHeader(image).Size;
-        var manifest = PetManifest.Parse(root, sheet);
+        // The original still has transparent padding. Keep the file intact and show the occupied area.
+        bool clawdStill = id == Clawd && sheet == new PixelSize(2750, 1850);
+        var manifest = PetManifest.Parse(root, sheet, minScale: clawdStill ? .05 : .25);
+        clawdStill &= manifest.Cell == sheet;
         return new()
         {
-            Id = id, Name = PetManifest.NameOf(root) ?? id, SheetPath = path, Sheet = sheet, Cell = manifest.Cell,
+            Id = id, Name = PetManifest.NameOf(root) ?? id, SheetPath = path, Sheet = sheet,
+            Cell = clawdStill ? new PixelSize(1600, 900) : manifest.Cell,
+            Origin = clawdStill ? new PixelPoint(540, 950) : default,
             Scale = manifest.Scale, Clips = manifest.Clips, DefaultClip = manifest.DefaultClip, Quotes = QuoteBook.Empty
         };
     }

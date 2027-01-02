@@ -13,11 +13,22 @@ public sealed class BundledPetsTests : IDisposable
     [Fact]
     public void The_catalog_lists_them_first()
     {
-        Assert.Equal(["Octocat", "ChatGPT", "Claude", "DeepSeek", "Gemini"], profile.Library.List().Select(pet => pet.DisplayName));
+        Assert.Equal(["Clawd", "Octocat", "ChatGPT", "Claude", "DeepSeek", "Gemini"], profile.Library.List().Select(pet => pet.DisplayName));
         Assert.All(profile.Library.List(), pet => Assert.True(pet.IsBundled && PetLibrary.IsBundled(pet.Id)));
     }
 
+    [Fact]
+    public void Fresh_profiles_use_the_local_Clawd_still_and_keep_the_old_id_for_Octocat()
+    {
+        var pet = profile.Library.Load(new AppSettings().SelectedPet, AppLanguage.English);
+        Assert.Equal("builtin-clawd", pet.Id);
+        Assert.Equal(new PixelRect(540, 950, 1600, 900), pet.FrameBounds(0));
+        Assert.Equal("Octocat", profile.Library.Load("default", AppLanguage.English).Name);
+        Assert.All(Enum.GetValues<QuoteCategory>(), category => Assert.NotEmpty(pet.Quotes[category]));
+    }
+
     [Theory]
+    [InlineData("builtin-clawd", "Clawd", 1600, 900, .1, "idle", "idle")]
     [InlineData("default", "Octocat", 160, 192, 1.25, "walk", "walk")]
     [InlineData("builtin-chatgpt", "ChatGPT", 192, 208, 1, "walkLeft", "walkRight")]
     [InlineData("builtin-claude", "Claude", 192, 208, 1, "walkLeft", "walkRight")]

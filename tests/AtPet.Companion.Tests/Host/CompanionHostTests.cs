@@ -109,7 +109,7 @@ public sealed class CompanionHostTests
         await test.PostAsync("say", new { text = "Hello" });
         await test.Until(() => test.Speech == "Hello");
         await test.PostAsync("summon", new { all = true });
-        await test.Until(() => test.Host.Stage.Pets.Count == 5);
+        await test.Until(() => test.Host.Stage.Pets.Count == 6);
     });
 
     [Fact]
