@@ -40,7 +40,8 @@ Copy-Item (Join-Path $root 'LICENSE') $folder
 & (Join-Path $PSScriptRoot 'notices.ps1') -OriginsFile $origins -Output (Join-Path $folder 'THIRD-PARTY-NOTICES.txt')
 
 # --- contents
-foreach ($required in 'AtPet.exe', 'bridge/atpet-bridge.exe', 'Assets/pets/pet.json', 'Assets/pets/spritesheet.png') {
+foreach ($required in 'AtPet.exe', 'bridge/atpet-bridge.exe', 'Assets/pets/pet.json', 'Assets/pets/spritesheet.png',
+    'Assets/pets/clawd/pet.json', 'Assets/pets/clawd/Clawd-Still.png', 'Assets/pets/clawd/quotes.json') {
     if (-not (Test-Path (Join-Path $folder $required))) { throw "The package is missing $required." }
 }
 $symbols = @(Get-ChildItem $folder -Recurse -Filter *.pdb)
@@ -111,10 +112,16 @@ if ($runsHere) {
             & (Join-Path $folder 'bridge/atpet-bridge.exe') hook --profile openai-codex --strict --url "http://127.0.0.1:$port"
         if ($LASTEXITCODE) { throw "The bridge failed with exit code $LASTEXITCODE." }
         $token = ((Get-Content $store -Raw | ConvertFrom-Json).clients | Where-Object id -eq 'admin').token
-        $state = Invoke-RestMethod "http://127.0.0.1:$port/state" -Headers @{ Authorization = "Bearer $token" }
+        # The UI reports the initial pet on its first tick after the gateway starts.
+        for ($i = 0; $i -lt 30; $i++) {
+            $state = Invoke-RestMethod "http://127.0.0.1:$port/state" -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 3
+            if ($state.pets.Count) { break }
+            Start-Sleep -Milliseconds 100
+        }
         if ($state.sessions.sessionId -notcontains 'smoke') { throw 'The event did not reach At-Pet.' }
+        if (!$state.pets.Count -or $state.pets[0].id -ne 'builtin-clawd') { throw 'Fresh startup did not load the bundled Clawd pet.' }
         if ($Version -and $state.version -ne $Version) { throw "The app calls itself $($state.version) instead of $Version." }
-        Write-Host 'Started, healthy and receiving events.'
+        Write-Host 'Started with bundled Clawd, healthy and receiving events.'
     }
     finally {
         if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit(5000) | Out-Null }

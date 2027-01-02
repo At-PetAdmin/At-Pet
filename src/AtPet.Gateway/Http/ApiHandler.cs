@@ -92,7 +92,7 @@ internal sealed class ApiHandler(Authenticator? authenticator, GatewayState stat
     ApiResponse Summon(JsonElement body)
     {
         if (body.IsTrue("all")) return Enqueue(new SummonAllCommand());
-        string pet = body.Text("petId") is { Length: > 0 } id ? id : "default";
+        string pet = body.Text("petId") is { Length: > 0 } id ? id : "builtin-clawd";
         return RequestGuard.IsPlainName(pet) ? Enqueue(new SummonCommand(pet)) : InvalidCommand;
     }
 

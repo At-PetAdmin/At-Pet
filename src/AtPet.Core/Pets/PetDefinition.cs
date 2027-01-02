@@ -20,7 +20,8 @@ public sealed record PetDefinition
     public required AnimationClip DefaultClip { get; init; }
     public required QuoteBook Quotes { get; init; }
 
-    public int Columns => Sheet.Width / Cell.Width;
+    internal PixelPoint Origin { get; init; }
+    public int Columns => (Sheet.Width - Origin.X) / Cell.Width;
 
     public AnimationClip? Find(string name) => Clips.FirstOrDefault(clip => clip.Name == name);
 
@@ -33,5 +34,5 @@ public sealed record PetDefinition
 
     /// <summary>Pixel rectangle of one frame inside the sheet.</summary>
     public PixelRect FrameBounds(int index) =>
-        new(index % Columns * Cell.Width, index / Columns * Cell.Height, Cell.Width, Cell.Height);
+        new(Origin.X + index % Columns * Cell.Width, Origin.Y + index / Columns * Cell.Height, Cell.Width, Cell.Height);
 }

@@ -63,7 +63,7 @@ Senders look for a token in this order: `AT_PET_API_TOKEN_<AGENTKEY>`, `AT_PET_A
 | `GET /events` | admin | The same document as server-sent events, on every change |
 | `POST /animation` | admin | `{"name":"sleep"}`; `idle` returns to normal |
 | `POST /say` | admin | `{"text":"Hello"}` |
-| `POST /summon` | admin | `{"petId":"builtin-claude"}` or `{"all":true}` |
+| `POST /summon` | admin | `{}` selects Clawd (`builtin-clawd`), `{"petId":"default"}` selects Octocat, and `{"all":true}` summons all pets |
 
 `/event`, `/permission`, `/question` and `/agent-event/<agent>` are older names for the same routes.
 An administrator may act for any Agent.

@@ -189,8 +189,9 @@ internal sealed partial class PetWindow : Window
         if (StretchRow.Height.Value != top / scale) StretchRow.Height = new GridLength(top / scale);
         double speechHeight = frame.SpeechHeight / scale;
         if (SpeechRow.Height.Value != speechHeight) SpeechRow.Height = new GridLength(speechHeight);
-        Say(frame.Speech);
         var definition = pet.Actor.Pet;
+        Say(frame.Speech ?? (definition.Id == PetLibrary.Clawd && frame.Clip != definition.DefaultClip
+            ? Texts.Find("Clip_" + frame.Clip.Name, texts.Culture) : null));
         if (Title != definition.Name) AutomationProperties.SetName(Sprite, Title = definition.Name);
 
         var before = sprite;

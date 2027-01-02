@@ -49,6 +49,7 @@ Windows 可能不信任项目的自签名证书。请核对发布说明中的 SH
 
 At-Pet 支持 Windows 11，以及 Windows 10 1809 及以上版本。微软只在部分 Windows 10 版本上支持 .NET 11，At-Pet 也尚未在 Windows 10 电脑上测试过。
 
+全新安装默认使用 [Clawd](assets/default/clawd/README.md)。安装包已包含静态形象和语录，无需额外下载。
 首次启动时会沿用测试版（V2）的设置和桌宠，旧文件保持不变。
 
 | 内容 | 位置 |

@@ -1,0 +1,20 @@
+{
+  "name": "Clawd",
+  "sprite": "Clawd-Still.png",
+  "cell": [2750, 1850],
+  "scale": 0.1,
+  "defaultAnimation": "idle",
+  "animations": {
+    "idle": { "frames": [0] },
+    "sleep": { "frames": [0] },
+    "interact": { "frames": [0] },
+    "thinking": { "frames": [0] },
+    "work": { "frames": [0] },
+    "tool": { "frames": [0] },
+    "review": { "frames": [0] },
+    "permission": { "frames": [0] },
+    "done": { "frames": [0] },
+    "error": { "frames": [0] },
+    "cancelled": { "frames": [0] }
+  }
+}

@@ -100,7 +100,7 @@ public sealed class EventTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Accepted, (await test.PostAsync("admin", "summon", new { petId = "claude" })).Status);
         Assert.Equal(HttpStatusCode.Accepted, (await test.PostAsync("admin", "summon", new { })).Status);
         Assert.Equal(HttpStatusCode.Accepted, (await test.PostAsync("admin", "summon", new { all = true })).Status);
-        Assert.Equal([new AnimateCommand("sleep"), new SayCommand("hi"), new SummonCommand("claude"), new SummonCommand("default"), new SummonAllCommand()],
+        Assert.Equal([new AnimateCommand("sleep"), new SayCommand("hi"), new SummonCommand("claude"), new SummonCommand("builtin-clawd"), new SummonAllCommand()],
             test.Gateway.TakeCommands());
         Assert.Empty(test.Gateway.TakeCommands());
     }

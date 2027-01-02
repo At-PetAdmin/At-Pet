@@ -27,11 +27,11 @@ public sealed class PetsViewModelTests
     [Fact]
     public void Lists_all_pets_and_selects_the_one_on_the_desktop() => Run((_, pets) =>
     {
-        Assert.Equal(["Octocat", "ChatGPT", "Claude", "DeepSeek", "Gemini"], pets.Pets.Select(pet => pet.Name));
+        Assert.Equal(["Clawd", "Octocat", "ChatGPT", "Claude", "DeepSeek", "Gemini"], pets.Pets.Select(pet => pet.Name));
         Assert.Equal(PetLibrary.DefaultPet, pets.Selected!.Id);
         Assert.True(pets.IsSelectedCurrent);
-        Assert.Equal(["On your desktop", "Included", "Included", "Included", "Included"], pets.Pets.Select(pet => pet.Caption));
-        Assert.Equal("Octocat, On your desktop", pets.Selected.Summary);
+        Assert.Equal(["On your desktop", "Included", "Included", "Included", "Included", "Included"], pets.Pets.Select(pet => pet.Caption));
+        Assert.Equal("Clawd, On your desktop", pets.Selected.Summary);
         Assert.False(pets.UseCommand.CanExecute(null));
         Assert.False(pets.CanChange);
         return Task.CompletedTask;
@@ -95,7 +95,7 @@ public sealed class PetsViewModelTests
         await pets.ImportFilesCommand.ExecuteAsync(null);
         await pets.Quotes.ImportSharedCommand.ExecuteAsync(null);
         Assert.Null(pets.Notice);
-        Assert.Equal(5, pets.Pets.Count);
+        Assert.Equal(6, pets.Pets.Count);
     });
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class PetsViewModelTests
         await ImportAsync(test, test.Profile.NewPet("Broken", "{ \"name\": \"x\",\n oops }"));
         Assert.Equal(NoticeKind.Error, pets.Notice!.Kind);
         Assert.Contains("line 2", pets.Notice.Detail);
-        Assert.Equal(5, pets.Pets.Count);
+        Assert.Equal(6, pets.Pets.Count);
         Assert.False(pets.IsImporting);
     });
 
@@ -215,7 +215,7 @@ public sealed class PetsViewModelTests
             return editor.Save();
         };
         await pets.EditCommand.ExecuteAsync(null);
-        Assert.Equal(["Amy", "Bob"], pets.Pets.Skip(5).Select(pet => pet.Name));
+        Assert.Equal(["Amy", "Bob"], pets.Pets.Where(pet => !pet.IsBundled).Select(pet => pet.Name));
         Assert.Equal("Amy", pets.SelectedName);
     });
 
@@ -235,7 +235,7 @@ public sealed class PetsViewModelTests
         test.Dialogs.Confirms = true;
         await pets.DeleteCommand.ExecuteAsync(null);
         Assert.Equal(PetLibrary.DefaultPet, OnDesktop(test));
-        Assert.Equal(5, pets.Pets.Count);
+        Assert.Equal(6, pets.Pets.Count);
         Assert.Equal(PetLibrary.DefaultPet, pets.Selected!.Id);
         Assert.Equal(new(NoticeKind.Success, "Rex was deleted"), pets.Notice);
         var settings = test.Host.Settings.Current;

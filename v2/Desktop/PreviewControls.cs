@@ -456,14 +456,12 @@ internal sealed class PetPreviewCanvas : Control
         double previewSize = Math.Max(32, Math.Min(w, h) - 16);
         var previewBox = new Rect((w - previewSize) / 2.0, (h - previewSize) / 2.0, previewSize, previewSize);
 
-        int columns = Math.Max(1, sheet.PixelSize.Width / pet.Width);
         int idx = clip.Frames[frameIndex % clip.Frames.Length];
-        double srcW = sheet.Size.Width * pet.Width / sheet.PixelSize.Width;
-        double srcH = sheet.Size.Height * pet.Height / sheet.PixelSize.Height;
-        var source = new Rect((idx % columns) * srcW, (idx / columns) * srcH, srcW, srcH);
+        var source = Sprite.FrameSource(sheet, pet, idx);
+        var view = Sprite.Viewport(pet.Id, pet.Width, pet.Height);
 
-        double targetW = pet.Width * pet.Scale;
-        double targetH = pet.Height * pet.Scale;
+        double targetW = view.Width * pet.Scale;
+        double targetH = view.Height * pet.Scale;
         double fit = Math.Min(1.0, previewSize * 0.46 / Math.Max(1.0, Math.Max(targetW, targetH)));
         double renderW = targetW * fit * sizeFactor;
         double renderH = targetH * fit * sizeFactor;

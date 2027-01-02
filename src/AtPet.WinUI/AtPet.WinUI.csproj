@@ -31,7 +31,8 @@
     <Manifest Include="$(ApplicationManifest)" />
     <Content Include="Assets\AppIcon.ico;Assets\TitleIcon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../assets/default/**/*.json;../../assets/default/**/*.png"
-             Link="Assets/pets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+             Link="Assets/pets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

@@ -31,7 +31,7 @@ public sealed class StageDirectorTests
     public async Task A_missing_pet_is_replaced_for_now_but_stays_the_choice()
     {
         await using var test = new TestStage(s => s with { SelectedPet = "Fox" });
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         Assert.Equal("I couldn't load that pet.", test.Main.Frame.Speech);
         Assert.Equal("Fox", test.Settings.Current.SelectedPet);
         test.Import("Fox");
@@ -86,13 +86,13 @@ public sealed class StageDirectorTests
     {
         await using var test = new TestStage();
         test.Show(Session("a", "tool", "Read"));
-        Assert.Equal([new("default", "Bundled", "tool", "Read")], test.Stage.Presence);
+        Assert.Equal([new("builtin-clawd", "Bundled", "tool", "Read")], test.Stage.Presence);
         test.Wait(1);
         test.Show(Session("a", "done"));
-        Assert.Equal([new("default", "Bundled", "done", "Finished!")], test.Stage.Presence);
+        Assert.Equal([new("builtin-clawd", "Bundled", "done", "Finished!")], test.Stage.Presence);
         test.Wait(5);
         test.Show();
-        Assert.Equal([new("default", "Bundled", "idle", "")], test.Stage.Presence);
+        Assert.Equal([new("builtin-clawd", "Bundled", "idle", "")], test.Stage.Presence);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class StageDirectorTests
     {
         await using var test = new TestStage(BindClaude);
         test.Show(Session("a", "tool", "Read", Claude));
-        Assert.Equal(["default", "builtin-claude"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "builtin-claude"], test.PetIds);
         Assert.Equal(PetRole.Agent, test.Stage.Pets[1].Role);
         Assert.Equal(("tool", "Read"), (test[Bound].Frame.Clip.Name, test[Bound].Frame.Speech));
         Assert.Equal("idle", test.Main.Frame.Clip.Name);
@@ -153,17 +153,17 @@ public sealed class StageDirectorTests
 
         test.Settings.Update(BindClaude);
         test.Show(session);
-        Assert.Equal(["default", "builtin-claude"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "builtin-claude"], test.PetIds);
         Assert.Equal("idle", test.Main.Frame.Clip.Name);
 
         test.Settings.Update(s => BindClaude(s, "builtin-deepseek"));
         test.Show(session);
-        Assert.Equal(["default", "builtin-deepseek"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "builtin-deepseek"], test.PetIds);
         Assert.Equal("tool", test[Bound].Frame.Clip.Name);
 
         test.Settings.Update(s => s with { AgentPets = s.AgentPets.Clear() });
         test.Show(session);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         Assert.Equal("tool", test.Main.Frame.Clip.Name);
         Assert.Equal(["+" + Bound, "-" + Bound], test.TakeLog());
     }
@@ -179,7 +179,7 @@ public sealed class StageDirectorTests
         var original = test.Stage.Main.Actor.Frame;
         test.Settings.Update(s => s with { ShowSubagents = true });
         test.Show(sessions);
-        Assert.Equal(["default", "default"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "builtin-clawd"], test.PetIds);
         var child = test["sub/client/openaicodex/s"];
         Assert.Equal("tool", child.Frame.Clip.Name);
         Assert.Equal(original.Bounds.Height, test.Stage.Main.Actor.Frame.Bounds.Height);
@@ -221,16 +221,16 @@ public sealed class StageDirectorTests
         await using var test = new TestStage(s => BindClaude(s, "Fox"));
         var session = Session("a", "tool", agent: Claude);
         test.Show(session);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         Assert.Equal("tool", test.Main.Frame.Clip.Name);
 
         // Would work now, but nobody said that something changed.
         test.Import("Fox");
         test.Show(session);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         test.Show();
         test.Show(session);
-        Assert.Equal(["default", "Fox"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "Fox"], test.PetIds);
     }
 
     [Fact]
@@ -242,12 +242,12 @@ public sealed class StageDirectorTests
         test.Import("Fox");
         test.Stage.ReloadPets();
         test.Show(session);
-        Assert.Equal(["default", "Fox"], test.PetIds);
+        Assert.Equal(["builtin-clawd", "Fox"], test.PetIds);
 
         test.Library.Delete("Fox");
         test.Stage.ReloadPets();
         test.Show(session);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         Assert.Equal("tool", test.Main.Frame.Clip.Name);
         Assert.Equal(["changed", "+" + Bound, "-" + Bound, "changed"], test.TakeLog());
     }
@@ -275,13 +275,13 @@ public sealed class StageDirectorTests
         Assert.Equal("builtin-gemini", test.Settings.Current.SelectedPet);
         Assert.Equal("I couldn't load that pet.", test.Main.Frame.Speech);
         test.Stage.ReportUndrawable(test.Stage.Main, test.Main.Pet);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         test.Stage.ReportUndrawable(test.Stage.Main, test.Main.Pet);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
 
         // Late news about a pet that is not there any more.
         test.Stage.ReportUndrawable(test.Stage.Main, broken);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
     }
 
     [Fact]
@@ -289,14 +289,14 @@ public sealed class StageDirectorTests
     {
         await using var test = new TestStage(s => s with { SelectedPet = "builtin-gemini" });
         test.Stage.ReportUndrawable(test.Stage.Main, test.Main.Pet);
-        Assert.Equal(["default"], test.PetIds);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
         Assert.Equal(["changed"], test.TakeLog());
         Assert.Equal("I couldn't load that pet.", test.Main.Frame.Speech);
         Assert.Equal("builtin-gemini", test.Settings.Current.SelectedPet);
 
         test.Stage.SelectPet("builtin-claude");
         test.Stage.ReportUndrawable(test.Stage.Main, test.Main.Pet);
-        Assert.Equal("default", test.Settings.Current.SelectedPet);
+        Assert.Equal("builtin-clawd", test.Settings.Current.SelectedPet);
     }
 
     // ---- Commands
@@ -308,8 +308,8 @@ public sealed class StageDirectorTests
         Assert.False(test.Stage.HasSummoned);
         test.Command(new SummonAllCommand(), Session("a", "tool", "Read"));
         Assert.True(test.Stage.HasSummoned);
-        Assert.Equal(["default", "builtin-chatgpt", "builtin-claude", "builtin-deepseek", "builtin-gemini", "Fox"], test.PetIds);
-        Assert.Equal([0, 200, 400, 600, 800, 1000], test.Stage.Pets.Select(pet => pet.Actor.Frame.Bounds.X));
+        Assert.Equal(["builtin-clawd", "default", "builtin-chatgpt", "builtin-claude", "builtin-deepseek", "builtin-gemini", "Fox"], test.PetIds);
+        Assert.Equal([0, 200, 400, 600, 800, 1000, 1200], test.Stage.Pets.Select(pet => pet.Actor.Frame.Bounds.X));
         Assert.All(test.Stage.Pets, pet => Assert.Equal(TestStage.Desktop.Bottom, pet.Actor.Frame.Bounds.Bottom));
         // They all take part, each as well as it can: Fox only has one clip.
         Assert.All(test.Stage.Pets.SkipLast(1), pet => Assert.Equal("tool", pet.Actor.Frame.Clip.Name));
@@ -319,8 +319,8 @@ public sealed class StageDirectorTests
         test.Command(new SummonAllCommand());
         Assert.Empty(test.TakeLog());
         test.Stage.DismissSummoned();
-        Assert.Equal(["default"], test.PetIds);
-        Assert.Equal(5, test.TakeLog().Length);
+        Assert.Equal(["builtin-clawd"], test.PetIds);
+        Assert.Equal(6, test.TakeLog().Length);
     }
 
     [Fact]
@@ -333,8 +333,8 @@ public sealed class StageDirectorTests
         var agent = test[Bound];
         test.Command(new SummonAllCommand(), session);
         Assert.Same(agent, test[Bound]);
-        Assert.Equal(6, test.Stage.Pets.Count);
-        Assert.Equal(1000, agent.Frame.Bounds.X);
+        Assert.Equal(7, test.Stage.Pets.Count);
+        Assert.Equal(1200, agent.Frame.Bounds.X);
         Assert.Equal("tool", agent.Frame.Clip.Name);
         Assert.Equal("idle", test.Main.Frame.Clip.Name);
     }
@@ -347,7 +347,7 @@ public sealed class StageDirectorTests
         var corner = test.Main.Frame.Bounds;
         test.Command(new SummonAllCommand(), session);
         test.Command(new SummonCommand("nobody"), session);
-        Assert.Equal(5, test.Stage.Pets.Count);
+        Assert.Equal(6, test.Stage.Pets.Count);
         test.Wait(6);
         test.Command(new SummonCommand("builtin-claude"), session);
         Assert.Equal(["builtin-claude"], test.PetIds);
@@ -363,10 +363,10 @@ public sealed class StageDirectorTests
         await using var test = new TestStage();
         test.Stage.SummonAll();
         test.Stage.SelectPet("builtin-deepseek");
-        Assert.Equal(["builtin-deepseek", "builtin-chatgpt", "builtin-claude", "default", "builtin-gemini"], test.PetIds);
+        Assert.Equal(["builtin-deepseek", "default", "builtin-chatgpt", "builtin-claude", "builtin-clawd", "builtin-gemini"], test.PetIds);
         test.Stage.SummonAll();
-        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
-        Assert.Equal(5, test.Stage.Pets.Select(pet => pet.Key).Distinct().Count());
+        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-clawd", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
+        Assert.Equal(6, test.Stage.Pets.Select(pet => pet.Key).Distinct().Count());
     }
 
     [Fact]
@@ -374,17 +374,17 @@ public sealed class StageDirectorTests
     {
         await using var test = new TestStage(s => s with { SelectedPet = "Fox" }, test => test.Import("Fox"));
         test.Stage.SummonAll();
-        Assert.Equal(6, test.Stage.Pets.Count);
+        Assert.Equal(7, test.Stage.Pets.Count);
         test.Library.Delete("Fox");
-        test.Stage.SelectPet("default");
-        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
+        test.Stage.SelectPet("builtin-clawd");
+        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-clawd", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
 
         test.Import("Fox");
         test.Stage.SelectPet("Fox");
         test.Stage.SummonAll();
         test.Library.Delete("Fox");
         test.Stage.ReloadPets();
-        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
+        Assert.Equal(["builtin-chatgpt", "builtin-claude", "builtin-clawd", "builtin-deepseek", "builtin-gemini", "default"], test.PetIds.Order());
     }
 
     [Fact]
@@ -419,7 +419,7 @@ public sealed class StageDirectorTests
         test.Show(Session("a", "tool", agent: Claude));
         test.Command(new SummonAllCommand(), Session("a", "tool", agent: Claude));
         Assert.True(test.Stage.IsHidden);
-        Assert.Equal(6, test.Stage.Pets.Count);
+        Assert.Equal(7, test.Stage.Pets.Count);
         Assert.All(test.Stage.Pets, pet => Assert.True(pet.Actor.Paused));
         Assert.Equal("tool", test.Stage.Presence[^1].Animation);
         test.Command(new AnimateCommand("wiggle"), Session("a", "tool", agent: Claude));

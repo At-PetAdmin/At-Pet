@@ -29,7 +29,7 @@ internal sealed record PetManifest(PixelSize Cell, double Scale, ImmutableArray<
             : throw new PetException(PetProblem.InvalidSpriteName, $"Not a plain file name: {sprite}");
     }
 
-    public static PetManifest Parse(JsonElement root, PixelSize sheet)
+    public static PetManifest Parse(JsonElement root, PixelSize sheet, double minScale = .25)
     {
         var cell = ReadCell(root);
         if (cell.Width > MaxCell || cell.Height > MaxCell || sheet.Width < cell.Width || sheet.Height < cell.Height ||
@@ -41,7 +41,7 @@ internal sealed record PetManifest(PixelSize Cell, double Scale, ImmutableArray<
         var clips = ReadClips(root, sheet.Width / cell.Width, sheet.Height / cell.Height);
         var initial = clips.GetValueOrDefault(root.Text("defaultAnimation") ?? "idle")
             ?? clips.GetValueOrDefault("idle") ?? clips.GetAt(0).Value;
-        return new(cell, Math.Clamp(scale, .25, 8), [.. clips.Values], initial);
+        return new(cell, Math.Clamp(scale, minScale, 8), [.. clips.Values], initial);
     }
 
     static PixelSize ReadCell(JsonElement root)

@@ -1,0 +1,16 @@
+{
+  "zh_CN": {
+    "poke": ["我在呢。要一起看看代码吗？", "碰到我的小爪子了！"],
+    "done": ["写好了，来看看结果吧。", "这一步完成啦。"],
+    "error": ["有点不对劲，一起看看报错吧。"],
+    "cancel": ["先停在这里，等你回来。"],
+    "idle": ["我在屏幕角落等你。", "歇一会儿，看看远处吧。"]
+  },
+  "en": {
+    "poke": ["Here I am. Want to look at some code?", "You tapped my little claw!"],
+    "done": ["Ready for a look!", "That step is done."],
+    "error": ["Something went wrong. Let's check the error."],
+    "cancel": ["Stopped here. I'll wait for you."],
+    "idle": ["I'll be in the corner of your screen.", "Time to give your eyes a break?"]
+  }
+}

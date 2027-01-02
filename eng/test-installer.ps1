@@ -31,7 +31,8 @@ function Assert-Installation {
         $registered.UninstallString.Trim('"') -ne $uninstall) {
         throw 'Wrong registration in Windows Settings.'
     }
-    foreach ($file in 'AtPet.exe', 'bridge\atpet-bridge.exe', 'Assets\pets\pet.json') {
+    foreach ($file in 'AtPet.exe', 'bridge\atpet-bridge.exe', 'Assets\pets\pet.json',
+        'Assets\pets\clawd\pet.json', 'Assets\pets\clawd\Clawd-Still.png', 'Assets\pets\clawd\quotes.json') {
         if ((Get-FileHash -LiteralPath "$destination\$file").Hash -ne (Get-FileHash -LiteralPath "$package\$file").Hash) {
             throw "Installed file differs: $file"
         }
@@ -70,6 +71,7 @@ try {
     Assert-Installation
     Write-Host 'PASS upgrade in a custom folder, shortcuts, Windows registration and shipped files.'
     Remove-Item -LiteralPath "$destination\Assets\pets\pet.json"
+    Remove-Item -LiteralPath "$destination\Assets\pets\clawd\Clawd-Still.png"
     Invoke-Setup $installer.FullName
     Assert-Installation
     Invoke-Setup $prior -ExpectRejection

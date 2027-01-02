@@ -27,7 +27,7 @@ internal sealed class TestProfile : IDisposable
             CredentialsDirectory = Path.Combine(root.FullName, "local", "api-security"),
             BundledPetsDirectory = Path.Combine(root.FullName, "app")
         };
-        foreach (string folder in (string[])["", "chatgpt", "claude", "deepseek", "gemini"])
+        foreach (string folder in (string[])["clawd", "", "chatgpt", "claude", "deepseek", "gemini"])
             WritePet(Path.Combine(Paths.BundledPetsDirectory, folder), BundledManifest);
         Directory.CreateDirectory(UserProfile);
         File.WriteAllText(BridgeSource, "the bridge");

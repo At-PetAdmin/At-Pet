@@ -57,6 +57,7 @@ With the `.sha256` file next to each zip you can check that your download is com
 At-Pet runs on Windows 11 and on Windows 10 from version 1809. Microsoft supports .NET 11 only on some editions of
 Windows 10, and At-Pet has not been tested on a Windows 10 PC yet.
 
+New profiles start with [Clawd](assets/default/clawd/README.md). The installer includes the still image and quotes, so no extra download is needed.
 Settings and pets from the beta (V2) are taken over on first start. The old file stays as it is.
 
 | What | Where |
